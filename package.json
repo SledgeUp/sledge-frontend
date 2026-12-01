@@ -15,7 +15,7 @@
     "@solana/web3.js": "1.99.0",
     "@supabase/ssr": "0.12.7",
     "@supabase/supabase-js": "2.119.2",
-    "@vertigo/consumer-contracts": "github:SledgeUp/sledge-backend#8095f70b4f914792319ee1beabffd184610cfbe1&path:/packages/consumer-contracts",
+    "@vertigo/consumer-contracts": "github:SledgeUp/sledge-backend#340c49365b744c483e12372bee9f5d23a5ab1bcd&path:/packages/consumer-contracts",
     "@wallet-standard/app": "1.1.1",
     "@wallet-standard/base": "1.1.1",
     "@wallet-standard/features": "1.1.1",

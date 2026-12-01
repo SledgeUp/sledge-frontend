@@ -24,8 +24,8 @@ importers:
         specifier: 2.119.2
         version: 2.119.2
       '@vertigo/consumer-contracts':
-        specifier: github:SledgeUp/sledge-backend#8095f70b4f914792319ee1beabffd184610cfbe1&path:/packages/consumer-contracts
-        version: git+https://github.com/SledgeUp/sledge-backend.git#8095f70b4f914792319ee1beabffd184610cfbe1&path:/packages/consumer-contracts
+        specifier: github:SledgeUp/sledge-backend#340c49365b744c483e12372bee9f5d23a5ab1bcd&path:/packages/consumer-contracts
+        version: git+https://github.com/SledgeUp/sledge-backend.git#340c49365b744c483e12372bee9f5d23a5ab1bcd&path:/packages/consumer-contracts
       '@wallet-standard/app':
         specifier: 1.1.1
         version: 1.1.1
@@ -928,8 +928,8 @@ packages:
   '@types/ws@8.18.2':
     resolution: {integrity: sha512-67MQl+fpWKVTT1NYdnmo3U4sc/xPo/zQBncVnI74qmQa0z/b+1g6iYqNmGCPbxO+zz2aklb08a0oHfegiVd0/w==}
 
-  '@vertigo/consumer-contracts@git+https://github.com/SledgeUp/sledge-backend.git#8095f70b4f914792319ee1beabffd184610cfbe1&path:/packages/consumer-contracts':
-    resolution: {commit: 8095f70b4f914792319ee1beabffd184610cfbe1, path: /packages/consumer-contracts, repo: https://github.com/SledgeUp/sledge-backend.git, type: git}
+  '@vertigo/consumer-contracts@git+https://github.com/SledgeUp/sledge-backend.git#340c49365b744c483e12372bee9f5d23a5ab1bcd&path:/packages/consumer-contracts':
+    resolution: {commit: 340c49365b744c483e12372bee9f5d23a5ab1bcd, path: /packages/consumer-contracts, repo: https://github.com/SledgeUp/sledge-backend.git, type: git}
     version: 0.1.0
 
   '@wallet-standard/app@1.1.1':
@@ -3201,7 +3201,7 @@ snapshots:
     dependencies:
       '@types/node': 24.10.1
 
-  '@vertigo/consumer-contracts@git+https://github.com/SledgeUp/sledge-backend.git#8095f70b4f914792319ee1beabffd184610cfbe1&path:/packages/consumer-contracts':
+  '@vertigo/consumer-contracts@git+https://github.com/SledgeUp/sledge-backend.git#340c49365b744c483e12372bee9f5d23a5ab1bcd&path:/packages/consumer-contracts':
     dependencies:
       zod: 3.25.76
 

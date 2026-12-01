@@ -30,6 +30,7 @@ import {
 } from "./practice";
 import { ParlayPanel, ParlayPredictions } from "./parlay";
 import { SledgePools, SledgeReceipts } from "./sledge";
+import { SledgeParlayReceipts, SledgeParlays } from "./sledge-parlays";
 import {
   discoverSolanaWallets,
   linkSolanaWallet,
@@ -264,6 +265,11 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
       sessionStorage.setItem("sledge-pool-link", sharedPool);
       history.replaceState(null, "", location.pathname + location.search);
     }
+    const sharedSlip = hash.get("slip");
+    if (sharedSlip && /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(sharedSlip)) {
+      sessionStorage.setItem("sledge-slip-link", sharedSlip);
+      history.replaceState(null, "", location.pathname + location.search);
+    }
     const sharedRound = hash.get("practice");
     if (sharedRound && /^[a-f0-9-]{36}\.[a-f0-9-]{36}$/i.test(sharedRound)) {
       sessionStorage.setItem("vertigo-practice-link", sharedRound);
@@ -482,6 +488,20 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
       .catch(() =>
         setNotice({ kind: "error", text: "Join the group to see this pool, or stake from the Blink." }),
       );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profile?.id]);
+  // A shared parlay link (#slip=<address>) opens that parlay for group members.
+  useEffect(() => {
+    const address = sessionStorage.getItem("sledge-slip-link");
+    if (!profile || !address || !solanaConfigured) return;
+    sessionStorage.removeItem("sledge-slip-link");
+    void request<{ id: string; groupId: string }>("/markets/parlays/by-address/" + address)
+      .then(async (r) => {
+        sessionStorage.setItem("sledge-open-slip", r.id);
+        setTab("Groups");
+        await refreshGroup(r.groupId);
+      })
+      .catch(() => setNotice({ kind: "error", text: "Join the group to see this parlay." }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile?.id]);
   const refreshCurrent = async () => {
@@ -1023,6 +1043,13 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
                                 profile={profile}
                               />
                             )}
+                            {profile && (
+                              <SledgeParlays
+                                key={"parlays:" + profile.id + ":" + group.id}
+                                group={group}
+                                profile={profile}
+                              />
+                            )}
                             {profile && practiceEnabled && (
                               <PracticeGroup
                                 key={profile.id + ":" + group.id}
@@ -1206,6 +1233,8 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
                                 </button>
                               </form>
                             </div>
+                            {/* On-chain parlays replace the practice slips when Solana is configured. */}
+                            {!solanaConfigured && (
                             <div className="subsection">
                               <h3>Collaborative slips</h3>
                               <p className="muted">
@@ -1457,6 +1486,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
                                 </div>
                               )}
                             </div>
+                            )}
                             <div className="subsection">
                               <h3>Members</h3>
                               {group.members.map((m) => (
@@ -1661,6 +1691,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
                   </div>
                 </div>
                 {profile && <SledgeReceipts key={"sledge-r:" + profile.id} />}
+                {profile && <SledgeParlayReceipts key={"sledge-p:" + profile.id} />}
                 {profile && practiceEnabled ? (
                   <>
                     <ParlayPredictions

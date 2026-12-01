@@ -25,8 +25,8 @@ import {
 } from "../lib/solana-wallet";
 import { blinkUrl } from "../lib/backend";
 
-const post = <T,>(path: string, data: unknown = {}) => request<T>(path, { method: "POST", body: JSON.stringify(data) });
-const errText = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong.");
+export const post = <T,>(path: string, data: unknown = {}) => request<T>(path, { method: "POST", body: JSON.stringify(data) });
+export const errText = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong.");
 const UNIT = 1_000_000n;
 export const money = (minor: string | bigint, dp = 2) => {
   const v = BigInt(minor);
@@ -34,13 +34,13 @@ export const money = (minor: string | bigint, dp = 2) => {
   const frac = (v % UNIT).toString().padStart(6, "0").slice(0, dp);
   return `${whole.toLocaleString("en-US")}${dp ? "." + frac : ""}`;
 };
-const parseMoney = (text: string) => {
+export const parseMoney = (text: string) => {
   const m = text.trim().match(/^(\d{1,9})(?:\.(\d{0,6}))?$/);
   if (!m) throw new Error("Enter an amount like 5 or 2.50");
   return BigInt(m[1]!) * UNIT + BigInt((m[2] ?? "").padEnd(6, "0") || "0");
 };
-const short = (a: string) => a.slice(0, 4) + "…" + a.slice(-4);
-function until(iso: string, now: number) {
+export const short = (a: string) => a.slice(0, 4) + "…" + a.slice(-4);
+export function until(iso: string, now: number) {
   const s = Math.round((Date.parse(iso) - now) / 1000);
   if (s <= 0) return null;
   if (s < 90) return `${s}s`;
@@ -48,7 +48,7 @@ function until(iso: string, now: number) {
   if (s < 172800) return `${Math.round(s / 3600)} h`;
   return `${Math.round(s / 86400)} d`;
 }
-function useNow(ms = 1000) {
+export function useNow(ms = 1000) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const t = window.setInterval(() => setNow(Date.now()), ms);
@@ -58,7 +58,7 @@ function useNow(ms = 1000) {
 }
 const multiplier = (side: bigint, other: bigint) => (side === 0n ? null : 1 + Number(other) / Number(side));
 
-function SledgeSheet({ title, children, onClose, error }: { title: string; children: ReactNode; onClose: () => void; error?: string }) {
+export function SledgeSheet({ title, children, onClose, error }: { title: string; children: ReactNode; onClose: () => void; error?: string }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const d = ref.current;
@@ -159,7 +159,7 @@ export function WalletPicker({ signers, onPick, onClose, busy }: { signers: Sola
   );
 }
 
-function WalletChip({ wallet, onConnect, busy }: { wallet: ReturnType<typeof useSolanaWallet>; onConnect: () => void; busy?: boolean }) {
+export function WalletChip({ wallet, onConnect, busy }: { wallet: ReturnType<typeof useSolanaWallet>; onConnect: () => void; busy?: boolean }) {
   if (!wallet.address)
     return (
       <button className="button" disabled={busy} onClick={onConnect}>
