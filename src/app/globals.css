@@ -1718,3 +1718,111 @@ details > summary {
     grid-template-columns: 1fr;
   }
 }
+
+/* Parlays (on-chain) */
+.parlay-legs-edit,
+.parlay-legs,
+.parlay-picks {
+  list-style: decimal;
+  padding-left: 1.4rem;
+  margin: 0;
+  display: grid;
+  gap: 10px;
+}
+.parlay-legs-edit li {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+.parlay-leg-fields {
+  flex: 1;
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.parlay-leg-fields input {
+  width: 100%;
+}
+.parlay-legs li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: flex-start;
+}
+.parlay-legs li > div:first-child {
+  min-width: 0;
+}
+.parlay-leg-result {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+.parlay-leg-result .actions {
+  display: flex;
+  gap: 4px;
+}
+.chip.leg-yes {
+  color: var(--yes);
+  border-color: var(--yes);
+}
+.chip.leg-no {
+  color: var(--no);
+  border-color: var(--no);
+}
+.chip.leg-void {
+  color: var(--muted);
+}
+.parlay-picks li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.parlay-picks .sledge-sides {
+  flex-shrink: 0;
+  width: auto;
+}
+.parlay-picks .sledge-side {
+  padding: 6px 14px;
+}
+.parlay-tickets {
+  display: grid;
+  gap: 10px;
+}
+.parlay-ticket {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px;
+  display: grid;
+  gap: 8px;
+  background: var(--panel2);
+}
+.parlay-ticket.mine {
+  border-color: var(--green);
+}
+.parlay-ticket.busted {
+  opacity: 0.6;
+}
+.parlay-ticket-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.parlay-ticket-picks .chip {
+  font-size: 0.75rem;
+  padding: 2px 8px;
+}
+.parlay-ticket-picks .chip.hit {
+  background: var(--green-dark);
+  color: var(--green);
+  border-color: var(--green);
+}
+.parlay-ticket-picks .chip.miss {
+  color: var(--no);
+  border-color: var(--no);
+  text-decoration: line-through;
+}
+.parlay-builder .parlay-person input {
+  width: 6rem;
+}

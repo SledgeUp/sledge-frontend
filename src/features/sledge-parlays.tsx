@@ -1,0 +1,814 @@
+"use client";
+// Engineer A: on-chain parlays inside groups. The Sledge program holds every ticket's money and
+// pays out; the leg text lives with the backend and is committed on-chain by hash, which this
+// screen recomputes. Wallets sign; the Sledge relayer pays network fees, so nobody needs SOL.
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  PARLAY_MAX_LEGS,
+  parlayLegsHash,
+  request,
+  type GroupDetail,
+  type MarketParlay,
+  type MarketParlayPrepared,
+  type MarketParlayReceipt,
+  type MarketParlaySummary,
+  type MarketTicket,
+  type Profile,
+  type WalletLink,
+} from "@vertigo/consumer-contracts";
+import { signAndSend, solanaAccountRef, solanaCluster, solanaConfigured } from "../lib/solana-wallet";
+import { SledgeSheet, WalletChip, WalletPicker, errText, money, parseMoney, post, until, useNow, useSolanaWallet } from "./sledge";
+
+type Wallet = ReturnType<typeof useSolanaWallet>;
+type Leg = { question: string; criteria: string };
+
+const legTemplates: { label: string; leg: Leg }[] = [
+  { label: "Cricket · team wins", leg: { question: "India beat Australia?", criteria: "Official match result. VOID if no result." } },
+  { label: "Cricket · player 50+", leg: { question: "Kohli scores 50+?", criteria: "Scorecard. VOID if he doesn't bat." } },
+  { label: "Cricket · total runs", leg: { question: "First innings over 300?", criteria: "Official scorecard, first innings total." } },
+  { label: "Cricket · top wicket-taker", leg: { question: "Bumrah takes 3+ wickets?", criteria: "Scorecard. VOID if he doesn't bowl." } },
+  { label: "Football · team wins", leg: { question: "Arsenal beat Chelsea?", criteria: "Regular time. A draw is NO. VOID if postponed." } },
+  { label: "Football · both score", leg: { question: "Both teams score?", criteria: "Regular time. VOID if abandoned." } },
+  { label: "Football · goals", leg: { question: "3+ goals in the match?", criteria: "Regular time, both teams combined." } },
+];
+
+const statusText = (p: Pick<MarketParlaySummary, "status" | "settlement" | "closeAt">, now: number) => {
+  const left = until(p.closeAt, now);
+  switch (p.status) {
+    case "pending":
+      return "Confirming…";
+    case "open":
+      return left ? `Open · closes in ${left}` : "Closing";
+    case "closed":
+      return "Waiting for results";
+    case "proposed":
+      return "Results proposed";
+    case "disputed":
+      return "Disputed";
+    default:
+      return p.settlement === "noWinner"
+        ? "No perfect ticket · refunded"
+        : p.settlement === "cancelled"
+          ? "Cancelled · refunded"
+          : p.settlement === "settled"
+            ? "Settled"
+            : "Scoring…";
+  }
+};
+
+function ParlayChip({ parlay, now }: { parlay: Pick<MarketParlaySummary, "status" | "settlement" | "closeAt">; now: number }) {
+  return <span className={"chip sledge-chip sledge-" + parlay.status}>{statusText(parlay, now)}</span>;
+}
+
+const modeText = (mode: "perfect" | "closest") => (mode === "perfect" ? "Every leg must hit" : "Closest ticket wins");
+
+// ------------------------------------------------------------------ parlays in a group
+
+export function SledgeParlays({ group, profile }: { group: GroupDetail; profile: Profile }) {
+  const [parlays, setParlays] = useState<MarketParlaySummary[]>([]);
+  const [linked, setLinked] = useState<WalletLink[]>([]);
+  const [open, setOpen] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const now = useNow(5000);
+  const canCreate = group.role === "owner" || group.role === "host";
+  const refreshLinked = useCallback(async () => setLinked(await request<WalletLink[]>("/wallets")), []);
+  const wallet = useSolanaWallet(linked, refreshLinked);
+  const refresh = useCallback(async () => {
+    try {
+      setParlays(await request<MarketParlaySummary[]>(`/groups/${group.id}/parlays`));
+    } catch (e) {
+      setError(errText(e));
+    }
+  }, [group.id]);
+  useEffect(() => {
+    void refresh();
+    void refreshLinked().catch(() => {});
+    const t = window.setInterval(() => void refresh(), 8000);
+    return () => window.clearInterval(t);
+  }, [refresh, refreshLinked]);
+  useEffect(() => {
+    const target = sessionStorage.getItem("sledge-open-slip");
+    if (target && parlays.some((p) => p.id === target)) {
+      sessionStorage.removeItem("sledge-open-slip");
+      setOpen(target);
+    }
+  }, [parlays]);
+  if (!solanaConfigured) return null;
+  return (
+    <section className="subsection sledge-section">
+      <div className="spread">
+        <div>
+          <h3>Parlays · on Solana</h3>
+          <p className="small muted">Pick every leg. Tickets that hit split the pot. No house, no odds.</p>
+        </div>
+        <div className="actions">
+          <WalletChip wallet={wallet} busy={busy} onConnect={() => setPicking(true)} />
+          {canCreate && (
+            <button className="button primary" disabled={busy} onClick={() => setCreating(true)}>
+              ＋ New parlay
+            </button>
+          )}
+        </div>
+      </div>
+      {error && <p className="sheet-error">{error}</p>}
+      {parlays.length ? (
+        <div className="sledge-grid">
+          {parlays.map((p) => (
+            <button key={p.id} className="sledge-card" onClick={() => setOpen(p.id)}>
+              <div className="spread">
+                <span className="small muted">
+                  {p.legCount} legs · {modeText(p.mode)}
+                </span>
+                <ParlayChip parlay={p} now={now} />
+              </div>
+              <h4>{p.title}</h4>
+              <div className="spread small">
+                <span>Ticket {money(p.entryFee)}</span>
+                <span>
+                  {p.ticketCount} {p.ticketCount === 1 ? "ticket" : "tickets"} · pot <b>{money(p.pot)}</b>
+                </span>
+              </div>
+            </button>
+          ))}
+        </div>
+      ) : (
+        <div className="empty">
+          <span className="empty-symbol">◎</span>
+          <h3>No parlays yet</h3>
+          <p>{canCreate ? "Stack a few legs from this weekend's matches." : "Hosts can start a parlay for the next matches."}</p>
+        </div>
+      )}
+      {picking && (
+        <WalletPicker
+          signers={wallet.signers}
+          busy={busy}
+          onClose={() => setPicking(false)}
+          onPick={(s) => {
+            setBusy(true);
+            void wallet
+              .connect(s)
+              .then(() => setPicking(false))
+              .catch((e) => setError(errText(e)))
+              .finally(() => setBusy(false));
+          }}
+        />
+      )}
+      {creating && (
+        <CreateParlaySheet
+          group={group}
+          wallet={wallet}
+          onConnect={() => setPicking(true)}
+          onClose={() => setCreating(false)}
+          onCreated={async (id) => {
+            setCreating(false);
+            await refresh();
+            setOpen(id);
+          }}
+        />
+      )}
+      {open && (
+        <ParlaySheet
+          id={open}
+          group={group}
+          profile={profile}
+          wallet={wallet}
+          onConnect={() => setPicking(true)}
+          onClose={() => {
+            setOpen(null);
+            void refresh();
+          }}
+        />
+      )}
+    </section>
+  );
+}
+
+// ------------------------------------------------------------------ create
+
+function CreateParlaySheet({
+  group,
+  wallet,
+  onConnect,
+  onClose,
+  onCreated,
+}: {
+  group: GroupDetail;
+  wallet: Wallet;
+  onConnect: () => void;
+  onClose: () => void;
+  onCreated: (id: string) => Promise<void>;
+}) {
+  const [title, setTitle] = useState("Weekend parlay");
+  const [legs, setLegs] = useState<Leg[]>([legTemplates[0]!.leg, legTemplates[1]!.leg, legTemplates[2]!.leg]);
+  const [price, setPrice] = useState("10");
+  const [mode, setMode] = useState<"perfect" | "closest">("perfect");
+  const [closeIn, setCloseIn] = useState(120);
+  const [objection, setObjection] = useState(30);
+  const [maxTeam, setMaxTeam] = useState(3);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const setLeg = (i: number, patch: Partial<Leg>) => setLegs((old) => old.map((l, k) => (k === i ? { ...l, ...patch } : l)));
+  const odds = 2 ** legs.length;
+  const submit = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      if (!wallet.address) throw new Error("Connect your Solana wallet first.");
+      if (!wallet.isLinked) await wallet.link();
+      const prepared = await post<MarketParlayPrepared & { id: string }>(`/groups/${group.id}/parlays`, {
+        title,
+        legs: legs.map((l) => ({ question: l.question.trim(), criteria: l.criteria.trim() })),
+        entryFee: parseMoney(price).toString(),
+        mode,
+        closeAt: new Date(Date.now() + closeIn * 60_000).toISOString(),
+        objectionMinutes: objection,
+        maxTeam,
+        wallet: solanaAccountRef(wallet.address),
+      });
+      const signature = await signAndSend(prepared.transaction);
+      await post(`/parlays/${prepared.id}/receipts`, { signature, kind: "create", wallet: solanaAccountRef(wallet.address) });
+      await onCreated(prepared.id);
+    } catch (e) {
+      setError(errText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <SledgeSheet title="New parlay" onClose={onClose} error={error}>
+      <p className="muted small">Stack 2 to {PARLAY_MAX_LEGS} Yes/No legs. Tickets close before the first match; you record results after.</p>
+      <label className="field">
+        <span>Name</span>
+        <input value={title} maxLength={64} onChange={(e) => setTitle(e.target.value)} />
+      </label>
+      <h4 className="sledge-subhead">Legs</h4>
+      <ol className="parlay-legs-edit">
+        {legs.map((l, i) => (
+          <li key={i}>
+            <div className="parlay-leg-fields">
+              <input aria-label={`Leg ${i + 1} question`} value={l.question} maxLength={160} placeholder="Will…?" onChange={(e) => setLeg(i, { question: e.target.value })} />
+              <input aria-label={`Leg ${i + 1} rule`} value={l.criteria} maxLength={500} placeholder="How it's decided" onChange={(e) => setLeg(i, { criteria: e.target.value })} />
+            </div>
+            {legs.length > 2 && (
+              <button className="icon" aria-label={`Remove leg ${i + 1}`} onClick={() => setLegs((old) => old.filter((_, k) => k !== i))}>
+                ×
+              </button>
+            )}
+          </li>
+        ))}
+      </ol>
+      {legs.length < PARLAY_MAX_LEGS && (
+        <div className="chips">
+          {legTemplates.map((t) => (
+            <button key={t.label} className="chip" onClick={() => setLegs((old) => [...old, { ...t.leg }])}>
+              ＋ {t.label}
+            </button>
+          ))}
+          <button className="chip" onClick={() => setLegs((old) => [...old, { question: "", criteria: "" }])}>
+            ＋ Blank leg
+          </button>
+        </div>
+      )}
+      <p className="small muted">
+        A random {legs.length}-leg ticket hits about 1 in {odds.toLocaleString("en-US")}. Fewer legs give friends a real chance.
+      </p>
+      <h4 className="sledge-subhead">If nobody hits every leg</h4>
+      <div className="practice-choice-grid">
+        <button className={"practice-choice" + (mode === "perfect" ? " active" : "")} onClick={() => setMode("perfect")}>
+          <b>Refund everyone</b>
+          <span className="small">A true parlay: only perfect tickets win.</span>
+        </button>
+        <button className={"practice-choice" + (mode === "closest" ? " active" : "")} onClick={() => setMode("closest")}>
+          <b>Closest ticket wins</b>
+          <span className="small">The most correct legs takes the pot.</span>
+        </button>
+      </div>
+      <div className="sledge-row">
+        <label className="field">
+          <span>Ticket price</span>
+          <input aria-label="Ticket price" value={price} inputMode="decimal" onChange={(e) => setPrice(e.target.value)} />
+        </label>
+        <label className="field">
+          <span>Tickets close in</span>
+          <select value={closeIn} onChange={(e) => setCloseIn(Number(e.target.value))}>
+            {[2, 5, 10, 30, 60, 120, 240, 720, 1440, 2880].map((m) => (
+              <option key={m} value={m}>
+                {m < 60 ? `${m} min` : `${m / 60} h`}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="field">
+          <span>Objection window</span>
+          <select value={objection} onChange={(e) => setObjection(Number(e.target.value))}>
+            {[1, 2, 5, 15, 30, 60, 180, 720].map((m) => (
+              <option key={m} value={m}>
+                {m < 60 ? `${m} min` : `${m / 60} h`}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="field">
+          <span>Owners per ticket</span>
+          <select value={maxTeam} onChange={(e) => setMaxTeam(Number(e.target.value))}>
+            {[1, 2, 3, 4, 5].map((n) => (
+              <option key={n} value={n}>
+                {n === 1 ? "Solo only" : `Up to ${n}`}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <p className="small muted">Created on Solana {solanaCluster} with test USDC. Fees are covered by Sledge.</p>
+      {wallet.address ? (
+        <button className="button primary wide" disabled={busy} onClick={() => void submit()}>
+          {busy ? "Waiting for your wallet…" : wallet.isLinked ? "Create parlay" : "Verify wallet & create parlay"}
+        </button>
+      ) : (
+        <button className="button primary wide" onClick={onConnect}>
+          ◎ Connect wallet to create
+        </button>
+      )}
+    </SledgeSheet>
+  );
+}
+
+// ------------------------------------------------------------------ detail
+
+function ParlaySheet({
+  id,
+  group,
+  profile,
+  wallet,
+  onConnect,
+  onClose,
+}: {
+  id: string;
+  group: GroupDetail;
+  profile: Profile;
+  wallet: Wallet;
+  onConnect: () => void;
+  onClose: () => void;
+}) {
+  const [parlay, setParlay] = useState<MarketParlay | null>(null);
+  const [verified, setVerified] = useState<boolean | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const now = useNow(1000);
+  const load = useCallback(async () => {
+    try {
+      setParlay(await request<MarketParlay>(`/parlays/${id}`));
+    } catch (e) {
+      setError(errText(e));
+    }
+  }, [id]);
+  useEffect(() => {
+    void load();
+    const t = window.setInterval(() => void load(), 5000);
+    return () => window.clearInterval(t);
+  }, [load]);
+  const legKey = parlay ? parlay.legsHash + JSON.stringify(parlay.legs.map((l) => [l.question, l.criteria])) : "";
+  useEffect(() => {
+    if (!parlay) return;
+    void parlayLegsHash(parlay.legs).then((h) => setVerified(h === parlay.legsHash));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [legKey]);
+  const act = async (label: string, fn: (address: string) => Promise<void>) => {
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      if (!wallet.address) throw new Error("Connect your Solana wallet first.");
+      if (!wallet.isLinked) await wallet.link();
+      await fn(wallet.address);
+      setNotice(label);
+      await load();
+    } catch (e) {
+      setError(errText(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const send = async (path: string, body: object, kind: string, address: string) => {
+    const prepared = await post<MarketParlayPrepared>(path, { ...body, wallet: solanaAccountRef(address) });
+    const signature = await signAndSend(prepared.transaction);
+    setParlay(
+      await post<MarketParlay>(`/parlays/${id}/receipts`, {
+        signature,
+        kind,
+        wallet: solanaAccountRef(address),
+        ...(prepared.entry ? { entry: prepared.entry } : {}),
+      }),
+    );
+    return prepared;
+  };
+  if (!parlay)
+    return (
+      <SledgeSheet title="Parlay" onClose={onClose} error={error}>
+        <p className="muted">Loading from Solana…</p>
+      </SledgeSheet>
+    );
+  const objectionLeft = parlay.objectionEndsAt ? until(parlay.objectionEndsAt, now) : null;
+  const myTickets = parlay.tickets.filter((t) => t.mine);
+  const myPayout = myTickets.reduce<bigint | null>((sum, t) => {
+    const mine = t.owners.filter((o) => o.mine);
+    if (mine.some((o) => o.payout === null)) return sum;
+    return (sum ?? 0n) + mine.reduce((a, o) => a + BigInt(o.payout ?? "0"), 0n);
+  }, null);
+  const myStake = myTickets.reduce((a, t) => a + t.owners.filter((o) => o.mine && o.funded).reduce((b, o) => b + BigInt(o.share), 0n), 0n);
+  const share = encodeURIComponent(`${parlay.title}: ${parlay.legs.length} legs on Sledge. Pick every leg: ${parlay.shareUrl}`);
+  return (
+    <SledgeSheet title="Parlay" onClose={onClose} error={error}>
+      <div className="sledge-detail">
+        <div className="spread">
+          <span className="small muted">
+            {modeText(parlay.mode)} · by {parlay.creatorName}
+          </span>
+          <ParlayChip parlay={parlay} now={now} />
+        </div>
+        <h3 className="sledge-question">{parlay.title}</h3>
+        <div className="spread">
+          <span>
+            Pot <b>{money(parlay.pot)}</b>
+          </span>
+          <span className="small muted">
+            {parlay.ticketCount} {parlay.ticketCount === 1 ? "ticket" : "tickets"} · {money(parlay.entryFee)} each
+          </span>
+        </div>
+        {notice && <p className="sledge-notice">{notice}</p>}
+
+        <h4 className="sledge-subhead">Legs</h4>
+        <ol className="parlay-legs">
+          {parlay.legs.map((l) => (
+            <li key={l.index}>
+              <div>
+                <b>{l.question}</b>
+                {l.criteria && <p className="small muted">{l.criteria}</p>}
+              </div>
+              <div className="parlay-leg-result">
+                <span className={"chip leg-" + l.result}>
+                  {l.result === "pending" ? "Pending" : l.result.toUpperCase()}
+                  {l.stage === "live" && " · live"}
+                  {l.stage === "proposed" && " · proposed"}
+                </span>
+                {parlay.canSetResults && (
+                  <span className="actions">
+                    {(["yes", "no", "void"] as const).map((o) => (
+                      <button
+                        key={o}
+                        className={"chip" + (l.result === o ? " selected" : "")}
+                        disabled={busy}
+                        aria-label={`Leg ${l.index + 1} ${o}`}
+                        onClick={() =>
+                          void act(`Leg ${l.index + 1}: ${o.toUpperCase()}.`, async (address) => {
+                            setParlay(await post<MarketParlay>(`/parlays/${id}/legs/${l.index}/result`, { outcome: l.result === o ? null : o, wallet: solanaAccountRef(address) }));
+                          })
+                        }
+                      >
+                        {o === "void" ? "Void" : o.toUpperCase()}
+                      </button>
+                    ))}
+                  </span>
+                )}
+              </div>
+            </li>
+          ))}
+        </ol>
+        <p className="small muted">
+          {verified === null ? "Checking legs…" : verified ? "✓ These legs match the fingerprint stored on Solana." : "⚠ These legs don't match the on-chain fingerprint."}
+        </p>
+
+        {parlay.status === "closed" && (
+          <div className="callout sledge-resolve">
+            {parlay.canSetResults ? (
+              <>
+                <p>Tickets are closed. Record each leg as it finishes; everyone sees it live. When every leg is in, propose them on-chain.</p>
+                <button
+                  className="button primary"
+                  disabled={busy || !parlay.canPropose}
+                  onClick={() => void act("Results proposed. Friends can object until the window closes.", async (address) => void (await send(`/parlays/${id}/propose`, {}, "propose", address)))}
+                >
+                  Propose results on-chain
+                </button>
+              </>
+            ) : (
+              <p>Tickets are closed. Waiting for {parlay.creatorName} to record results.</p>
+            )}
+          </div>
+        )}
+        {parlay.status === "proposed" && (
+          <div className="callout sledge-resolve">
+            <p>Results proposed. {objectionLeft ? `Objections close in ${objectionLeft}.` : "Finalizing…"}</p>
+            {parlay.canObject && (
+              <button className="button ghost" disabled={busy} onClick={() => void act("Objection sent. The Sledge arbiter will decide.", async (address) => void (await send(`/parlays/${id}/object`, {}, "object", address)))}>
+                Object to these results
+              </button>
+            )}
+          </div>
+        )}
+        {parlay.status === "disputed" && <p className="callout">Someone objected. The Sledge arbiter will decide the results.</p>}
+        {parlay.status === "final" && (
+          <div className="sledge-result">
+            <h4>
+              {parlay.settlement === "settled"
+                ? `${parlay.winners} winning ${parlay.winners === 1 ? "ticket" : "tickets"}${parlay.maxScore !== null ? ` · ${parlay.maxScore} correct` : ""}`
+                : parlay.settlement === "noWinner"
+                  ? "Nobody hit every leg: everyone refunded"
+                  : parlay.settlement === "cancelled"
+                    ? "Cancelled: everyone refunded"
+                    : "Scoring tickets…"}
+            </h4>
+            {myPayout !== null && myStake > 0n && (
+              <p>
+                Your payout: <b>{money(myPayout)}</b> (paid {money(myStake)}). Sent to your wallet automatically.
+              </p>
+            )}
+            <p className="small muted">Paid out so far: {money(parlay.paidOut)}</p>
+          </div>
+        )}
+
+        {parlay.canBuy &&
+          (wallet.address ? (
+            <TicketBuilder parlay={parlay} group={group} profile={profile} busy={busy} onBuy={(body, address) => act("Ticket bought. Good luck.", async () => {
+              const prepared = await send(`/parlays/${id}/tickets`, body, "ticket", address);
+              if (prepared.faucet) setNotice("Ticket bought. 50 free test USDC came with it.");
+            })} address={wallet.address} />
+          ) : (
+            <button className="button primary wide" onClick={onConnect}>
+              ◎ Connect wallet to buy a ticket
+            </button>
+          ))}
+
+        <h4 className="sledge-subhead">Tickets</h4>
+        {parlay.tickets.length ? (
+          <div className="parlay-tickets">
+            {parlay.tickets.map((t) => (
+              <TicketCard key={t.address} ticket={t} parlay={parlay} profile={profile} busy={busy} onFund={() => void act("Share paid. The ticket locks once every owner pays.", async (address) => void (await send(`/parlays/${id}/tickets/${t.address}/fund`, {}, "fund", address)))} />
+            ))}
+          </div>
+        ) : (
+          <p className="small muted">No tickets yet. Be first.</p>
+        )}
+
+        <details className="sledge-rules">
+          <summary>Rules</summary>
+          <p className="small">
+            {parlay.mode === "perfect"
+              ? "Only tickets that get every leg right win, and they split the pot equally. If no ticket does, every stake is refunded."
+              : "The ticket(s) with the most correct legs split the pot equally."}{" "}
+            A void leg doesn't count. Co-owners split their ticket's winnings by what each paid. A ticket only counts once every owner has paid before close.
+          </p>
+          <p className="small muted">
+            Leg fingerprint {parlay.legsHash.slice(0, 16)}… on Solana {parlay.cluster}.
+          </p>
+        </details>
+
+        <div className="sledge-share">
+          <button
+            className="button"
+            onClick={() => {
+              void navigator.clipboard?.writeText(parlay.shareUrl);
+              setNotice("Link copied. Drop it in the group chat.");
+            }}
+          >
+            Copy link
+          </button>
+          <a className="button" href={`https://wa.me/?text=${share}`} target="_blank" rel="noreferrer">
+            WhatsApp
+          </a>
+          <a className="button" href={`https://x.com/intent/post?text=${share}`} target="_blank" rel="noreferrer">
+            X
+          </a>
+          <a className="button ghost" href={parlay.explorerUrl} target="_blank" rel="noreferrer">
+            On-chain ↗
+          </a>
+        </div>
+      </div>
+    </SledgeSheet>
+  );
+}
+
+function TicketBuilder({
+  parlay,
+  group,
+  profile,
+  busy,
+  address,
+  onBuy,
+}: {
+  parlay: MarketParlay;
+  group: GroupDetail;
+  profile: Profile;
+  busy: boolean;
+  address: string;
+  onBuy: (body: object, address: string) => Promise<void>;
+}) {
+  const [picks, setPicks] = useState<("yes" | "no" | null)[]>(() => parlay.legs.map(() => null));
+  const [label, setLabel] = useState(`${profile.displayName}'s ticket`.slice(0, 32));
+  const [coOwners, setCoOwners] = useState<{ userId: string; share: string }[]>([]);
+  const price = BigInt(parlay.entryFee);
+  const others = group.members.filter((m) => m.userId !== profile.id && !coOwners.some((c) => c.userId === m.userId));
+  let coTotal = 0n;
+  let shareError = "";
+  try {
+    coTotal = coOwners.reduce((a, c) => a + parseMoney(c.share), 0n);
+  } catch (e) {
+    shareError = errText(e);
+  }
+  const myShare = price - coTotal;
+  if (!shareError && coOwners.length && (myShare < 1n || coOwners.some((c) => parseMoney(c.share) < 1n))) shareError = "Every owner pays part of the ticket.";
+  const ready = picks.every((p) => p !== null) && !shareError && label.trim().length > 0;
+  const alive = parlay.tickets.filter((t) => t.alive).length;
+  const estimate = parlay.mode === "perfect" ? (BigInt(parlay.pot) + price) / BigInt(alive + 1) : null;
+  const split = (n: number) => {
+    // Equal split across n owners; any remainder stays with you.
+    const each = price / BigInt(n);
+    return money(each, 6).replace(/\.?0+$/, "");
+  };
+  const addOwner = (userId: string) => {
+    const next = [...coOwners, { userId, share: "0" }];
+    const each = split(next.length + 1);
+    setCoOwners(next.map((c) => ({ ...c, share: each })));
+  };
+  return (
+    <div className="sledge-stake parlay-builder">
+      <h4 className="sledge-subhead">Your ticket</h4>
+      <ol className="parlay-picks">
+        {parlay.legs.map((l, i) => (
+          <li key={l.index}>
+            <span>{l.question}</span>
+            <span className="sledge-sides">
+              {(["yes", "no"] as const).map((side) => (
+                <button
+                  key={side}
+                  aria-label={`Leg ${i + 1} ${side}`}
+                  className={"sledge-side " + side + (picks[i] === side ? " active" : "")}
+                  onClick={() => setPicks((old) => old.map((p, k) => (k === i ? side : p)))}
+                >
+                  {side.toUpperCase()}
+                </button>
+              ))}
+            </span>
+          </li>
+        ))}
+      </ol>
+      <label className="field">
+        <span>Ticket name</span>
+        <input value={label} maxLength={32} onChange={(e) => setLabel(e.target.value)} />
+      </label>
+      {parlay.maxTeam > 1 && (
+        <div className="parlay-people">
+          <span className="small muted">Split it with friends (up to {parlay.maxTeam - 1}). Each pays their part; winnings split the same way.</span>
+          {coOwners.map((c) => (
+            <div className="parlay-person" key={c.userId}>
+              <span>{group.members.find((m) => m.userId === c.userId)?.displayName ?? "Member"}</span>
+              <input
+                aria-label="Co-owner share"
+                value={c.share}
+                inputMode="decimal"
+                onChange={(e) => setCoOwners((old) => old.map((x) => (x.userId === c.userId ? { ...x, share: e.target.value } : x)))}
+              />
+              <button className="icon" aria-label="Remove co-owner" onClick={() => setCoOwners((old) => old.filter((x) => x.userId !== c.userId))}>
+                ×
+              </button>
+            </div>
+          ))}
+          {coOwners.length < parlay.maxTeam - 1 && others.length > 0 && (
+            <select aria-label="Add a co-owner" value="" onChange={(e) => e.target.value && addOwner(e.target.value)}>
+              <option value="">＋ Add a friend to this ticket</option>
+              {others.map((m) => (
+                <option key={m.userId} value={m.userId}>
+                  {m.displayName}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
+      )}
+      <p className="small">
+        You pay <b>{shareError ? "…" : money(myShare)}</b>
+        {coOwners.length > 0 && <> of {money(price)}</>}.{" "}
+        {estimate !== null && <>If every leg hits, the ticket gets about <b>{money(estimate)}</b> as of now. </>}
+        <span className="muted">Max loss is what you pay.</span>
+      </p>
+      {shareError && <p className="sheet-error">{shareError}</p>}
+      <button
+        className="button primary wide"
+        disabled={busy || !ready}
+        onClick={() =>
+          void onBuy(
+            {
+              label: label.trim(),
+              picks,
+              share: myShare.toString(),
+              coOwners: coOwners.map((c) => ({ userId: c.userId, share: parseMoney(c.share).toString() })),
+            },
+            address,
+          )
+        }
+      >
+        {busy ? "Waiting for your wallet…" : ready ? `Buy ticket · pay ${money(myShare)}` : "Pick every leg"}
+      </button>
+      <p className="small muted">First ticket? It comes with 50 free test USDC. No SOL needed. Co-owners need a verified Solana wallet.</p>
+    </div>
+  );
+}
+
+function TicketCard({ ticket, parlay, profile, busy, onFund }: { ticket: MarketTicket; parlay: MarketParlay; profile: Profile; busy: boolean; onFund: () => void }) {
+  const myShare = useMemo(() => ticket.owners.find((o) => o.mine && !o.funded)?.share ?? null, [ticket]);
+  const state = !ticket.locked
+    ? parlay.status === "open"
+      ? "Waiting for owners to pay"
+      : "Didn't lock in time · refunded"
+    : parlay.status === "final" && parlay.settlement === "settled"
+      ? ticket.score !== null && ticket.score === parlay.maxScore
+        ? "Winner"
+        : "Didn't win"
+      : ticket.alive
+        ? parlay.mode === "perfect"
+          ? "Still alive"
+          : "Leading"
+        : parlay.mode === "perfect"
+          ? "Busted"
+          : "Behind";
+  return (
+    <div className={"parlay-ticket" + (ticket.mine ? " mine" : "") + (ticket.locked && !ticket.alive && parlay.status !== "final" ? " busted" : "")}>
+      <div className="spread">
+        <b>{ticket.label}</b>
+        <span className="small">{state}</span>
+      </div>
+      <div className="parlay-ticket-picks">
+        {ticket.picks.map((p, i) => {
+          const r = parlay.legs[i]?.result ?? "pending";
+          const cls = r === "pending" || r === "void" ? "" : r === p ? " hit" : " miss";
+          return (
+            <span key={i} className={"chip " + p + cls} title={parlay.legs[i]?.question}>
+              {i + 1}·{p === "yes" ? "Y" : "N"}
+            </span>
+          );
+        })}
+      </div>
+      <p className="small muted">
+        {ticket.owners.map((o, i) => (
+          <span key={o.wallet}>
+            {i > 0 && " · "}
+            {o.mine ? `${profile.displayName} (you)` : o.label} {money(o.share)}
+            {o.funded ? " ✓" : " · unpaid"}
+            {o.payout !== null && BigInt(o.payout) > 0n && <b> → {money(o.payout)}</b>}
+          </span>
+        ))}
+      </p>
+      {ticket.estimate && parlay.status !== "final" && <p className="small">If it wins from here: about {money(ticket.estimate)}</p>}
+      {ticket.canFund && myShare && (
+        <button className="button primary" disabled={busy} onClick={onFund}>
+          Pay my share · {money(myShare)}
+        </button>
+      )}
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ receipts
+
+export function SledgeParlayReceipts() {
+  const [rows, setRows] = useState<MarketParlayReceipt[] | null>(null);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    if (!solanaConfigured) return;
+    request<MarketParlayReceipt[]>("/markets/parlay-receipts")
+      .then(setRows)
+      .catch((e) => setError(errText(e)));
+  }, []);
+  if (!solanaConfigured) return null;
+  return (
+    <section className="subsection sledge-section">
+      <h3>Solana parlays</h3>
+      {error && <p className="sheet-error">{error}</p>}
+      {rows && !rows.length && <p className="small muted">No tickets yet. Open a group and pick a parlay.</p>}
+      {rows?.map((r) => (
+        <div className="list-row" key={r.id}>
+          <div>
+            <b>{r.title}</b>
+            <p className="small muted">
+              {r.kind === "ticket" ? "Ticket" : "Share"} {money(r.amount)} ·{" "}
+              {r.status === "final"
+                ? r.settlement === "noWinner" || r.settlement === "cancelled"
+                  ? "refunded"
+                  : r.settlement === "settled"
+                    ? "settled · paid out"
+                    : "scoring"
+                : r.status}
+            </p>
+          </div>
+          <a className="button ghost" href={r.explorerUrl} target="_blank" rel="noreferrer">
+            Receipt ↗
+          </a>
+        </div>
+      ))}
+    </section>
+  );
+}
