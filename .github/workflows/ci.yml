@@ -10,8 +10,28 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       # @vertigo/consumer-contracts is a git dependency on the private sledge-backend repository.
-      # BACKEND_READ_TOKEN: a fine-grained token with read access to SledgeUp/sledge-backend.
-      - run: git config --global url."https://x-access-token:${{ secrets.BACKEND_READ_TOKEN }}@github.com/".insteadOf "https://github.com/"
+      # Preferred: BACKEND_DEPLOY_KEY, the private half of a read-only deploy key on
+      # SledgeUp/sledge-backend (it can read that one repository and nothing else).
+      # Fallback: BACKEND_READ_TOKEN, a fine-grained token with read access to sledge-backend.
+      - name: Read access to sledge-backend
+        env:
+          DEPLOY_KEY: ${{ secrets.BACKEND_DEPLOY_KEY }}
+          READ_TOKEN: ${{ secrets.BACKEND_READ_TOKEN }}
+        run: |
+          if [ -n "$DEPLOY_KEY" ]; then
+            mkdir -p ~/.ssh
+            printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/sledge_backend
+            chmod 600 ~/.ssh/sledge_backend
+            # GitHub's published SSH host key.
+            echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" >> ~/.ssh/known_hosts
+            git config --global core.sshCommand "ssh -i ~/.ssh/sledge_backend -o IdentitiesOnly=yes"
+            git config --global url."git@github.com:SledgeUp/sledge-backend".insteadOf "https://github.com/SledgeUp/sledge-backend"
+          elif [ -n "$READ_TOKEN" ]; then
+            git config --global url."https://x-access-token:${READ_TOKEN}@github.com/SledgeUp/sledge-backend".insteadOf "https://github.com/SledgeUp/sledge-backend"
+          else
+            echo "::error::Add BACKEND_DEPLOY_KEY (or BACKEND_READ_TOKEN) to read the private sledge-backend dependency. See README."
+            exit 1
+          fi
       - uses: pnpm/action-setup@v4
         with:
           version: 11.18.0
