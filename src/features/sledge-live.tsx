@@ -15,6 +15,7 @@ import {
 } from "@vertigo/consumer-contracts";
 import { solanaConfigured } from "../lib/solana-wallet";
 import { Bar, PoolCard, PoolSheet, SledgeSheet, WalletPicker, errText, money, until, useNow, useSolanaWallet } from "./sledge";
+import { StreamViewer } from "./sledge-stream";
 
 type OpenGroup = (groupId: string, slipId?: string) => Promise<void>;
 
@@ -70,6 +71,7 @@ export function ExploreLive({ profile, onLogin, onOpenGroup }: { profile: Profil
   const [error, setError] = useState("");
   const [room, setRoom] = useState<string | null>(null);
   const [pool, setPool] = useState<ExplorePool | null>(null);
+  const [watching, setWatching] = useState<string | null>(null);
   const now = useNow(1000);
   const load = useCallback(async () => {
     try {
@@ -87,6 +89,31 @@ export function ExploreLive({ profile, onLogin, onOpenGroup }: { profile: Profil
   if (!solanaConfigured) return null;
   return (
     <>
+      {feed && feed.streams.length > 0 && (
+        <>
+          <section className="section-head">
+            <div>
+              <h2>Live streams</h2>
+              <p className="muted">Hosts call the action live. Watch, chat and back their quick bets.</p>
+            </div>
+          </section>
+          <div className="sledge-grid">
+            {feed.streams.map((s) => (
+              <button key={s.id} className="sledge-card live-card stream-card" onClick={() => setWatching(s.id)}>
+                <div className="spread">
+                  <span className="small muted">{s.groupName}</span>
+                  <span className="live-badge">LIVE</span>
+                </div>
+                <h4>{s.title}</h4>
+                <span className="small muted">
+                  {s.hostName} · 👀 {s.viewers} watching
+                </span>
+                {s.current ? <p className="small">Open bet: {s.current.question}</p> : <p className="small muted">Waiting for the next bet…</p>}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
       <section className="section-head">
         <div>
           <h2>Live now</h2>
@@ -164,13 +191,14 @@ export function ExploreLive({ profile, onLogin, onOpenGroup }: { profile: Profil
       )}
 
       {room && <MatchRoom id={room} profile={profile} onLogin={onLogin} onClose={() => setRoom(null)} />}
+      {watching && <StreamViewer id={watching} profile={profile} onLogin={onLogin} onClose={() => setWatching(null)} />}
       {pool && profile && <JoinAndStake poolId={pool.id} groupId={pool.groupId} profile={profile} onClose={() => setPool(null)} />}
     </>
   );
 }
 
 /** Opens a pool from a public group: signs the wallet in if needed, joins the group, then stakes. */
-function JoinAndStake({ poolId, groupId, profile, onClose }: { poolId: string; groupId: string; profile: Profile; onClose: () => void }) {
+export function JoinAndStake({ poolId, groupId, profile, onClose }: { poolId: string; groupId: string; profile: Profile; onClose: () => void }) {
   const [linked, setLinked] = useState<WalletLink[]>([]);
   const [picking, setPicking] = useState(false);
   const refreshLinked = useCallback(async () => setLinked(await request<WalletLink[]>("/wallets")), []);
