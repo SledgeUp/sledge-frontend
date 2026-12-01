@@ -1826,3 +1826,136 @@ details > summary {
 .parlay-builder .parlay-person input {
   width: 6rem;
 }
+
+/* Live rooms, Explore and stats */
+.live-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--no);
+}
+.live-badge::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: live-pulse 1.4s ease-in-out infinite;
+}
+.live-badge.replay {
+  color: var(--green);
+}
+@keyframes live-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.25; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .live-badge::before { animation: none; }
+}
+.live-card {
+  display: grid;
+  gap: 8px;
+}
+.live-score {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.live-score.big {
+  font-size: 1.6rem;
+}
+.live-header {
+  display: grid;
+  gap: 6px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--panel2);
+}
+.live-overs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.live-overs .chip {
+  font-size: 0.75rem;
+  padding: 2px 8px;
+}
+.live-overs .chip.hit {
+  color: var(--green);
+  border-color: var(--green);
+}
+.live-overs .chip.wicket {
+  color: var(--no);
+}
+.live-market {
+  display: grid;
+  gap: 6px;
+}
+.live-current {
+  display: grid;
+  gap: 10px;
+}
+.live-history {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.link-row {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+.link-row:disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+.live-scores {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin: 8px 0 4px;
+}
+.explore-item {
+  display: grid;
+  gap: 4px;
+}
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+  margin: 16px 0;
+}
+.stat-grid div {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px;
+  display: grid;
+  gap: 4px;
+  background: var(--panel2);
+}
+.stat-grid strong {
+  font-size: 1.5rem;
+  color: var(--green);
+  font-variant-numeric: tabular-nums;
+}
+.stat-grid span {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.stats-page .pool-landing-card {
+  max-width: 760px;
+}

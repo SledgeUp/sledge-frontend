@@ -85,7 +85,7 @@ export function SledgeSheet({ title, children, onClose, error }: { title: string
   );
 }
 
-function Bar({ yes, no, large }: { yes: bigint; no: bigint; large?: boolean }) {
+export function Bar({ yes, no, large }: { yes: bigint; no: bigint; large?: boolean }) {
   const total = yes + no;
   const pct = total === 0n ? 50 : Number((yes * 100n) / total);
   return (
@@ -95,7 +95,7 @@ function Bar({ yes, no, large }: { yes: bigint; no: bigint; large?: boolean }) {
   );
 }
 
-function StatusChip({ status, outcome, closeAt, now }: { status: MarketPool["status"]; outcome: string; closeAt: string; now: number }) {
+export function StatusChip({ status, outcome, closeAt, now }: { status: MarketPool["status"]; outcome: string; closeAt: string; now: number }) {
   const left = until(closeAt, now);
   const text =
     status === "pending"
@@ -296,7 +296,7 @@ export function SledgePools({ group, profile }: { group: GroupDetail; profile: P
   );
 }
 
-function PoolCard({ pool, now, onOpen }: { pool: MarketPoolSummary; now: number; onOpen: () => void }) {
+export function PoolCard({ pool, now, onOpen }: { pool: MarketPoolSummary; now: number; onOpen: () => void }) {
   const yes = BigInt(pool.yesTotal);
   const no = BigInt(pool.noTotal);
   const my = multiplier(yes, no);
@@ -475,19 +475,23 @@ function CreatePoolSheet({
 
 // ------------------------------------------------------------------ pool detail
 
-function PoolSheet({
+export function PoolSheet({
   id,
   profile,
   wallet,
   onConnect,
   onClose,
+  joinGroupId,
 }: {
   id: string;
   profile: Profile;
   wallet: ReturnType<typeof useSolanaWallet>;
   onConnect: () => void;
   onClose: () => void;
+  /** A public group to join before the first action (Explore and live rooms). */
+  joinGroupId?: string;
 }) {
+  const joined = useRef(false);
   const [pool, setPool] = useState<MarketPool | null>(null);
   const [side, setSide] = useState<"yes" | "no">("yes");
   const [amount, setAmount] = useState("5");
@@ -514,6 +518,10 @@ function PoolSheet({
     try {
       if (!wallet.address) throw new Error("Connect your Solana wallet first.");
       if (!wallet.isLinked) await wallet.link();
+      if (joinGroupId && !joined.current) {
+        await post(`/groups/${joinGroupId}/join`);
+        joined.current = true;
+      }
       await fn(wallet.address);
       setNotice(label);
       await load();

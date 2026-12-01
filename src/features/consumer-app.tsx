@@ -31,6 +31,7 @@ import {
 import { ParlayPanel, ParlayPredictions } from "./parlay";
 import { SledgePools, SledgeReceipts } from "./sledge";
 import { SledgeParlayReceipts, SledgeParlays } from "./sledge-parlays";
+import { ExploreLive } from "./sledge-live";
 import {
   discoverSolanaWallets,
   linkSolanaWallet,
@@ -650,7 +651,8 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
           </button>
           <div className="sidebar-bottom">
             <span className="small muted">
-              A prediction market for friends.
+              A prediction market for friends.{" "}
+              {solanaConfigured && <a href="/stats">Live stats ↗</a>}
             </span>
             <button
               className={
@@ -757,6 +759,22 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
                     Start a group <span>↗</span>
                   </button>
                 </section>
+                {solanaConfigured && (
+                  <ExploreLive
+                    key={profile?.id ?? "guest"}
+                    profile={profile}
+                    onLogin={login}
+                    onOpenGroup={async (groupId, slipId) => {
+                      await post("/groups/" + groupId + "/join").catch(() => undefined);
+                      if (slipId) sessionStorage.setItem("sledge-open-slip", slipId);
+                      setTab("Groups");
+                      await refreshGroup(groupId);
+                      await refreshGroups();
+                    }}
+                  />
+                )}
+                {(practiceEnabled || !solanaConfigured) && (
+                <>
                 <section className="section-head">
                   <div>
                     <h2>Explore predictions</h2>
@@ -874,6 +892,8 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
                       </Empty>
                     )}
                   </>
+                )}
+                </>
                 )}
                 {practiceEnabled && (
                   <PracticeExplore
@@ -1635,6 +1655,14 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
                                     >
                                       Copy
                                     </button>
+                                    <a
+                                      className="button"
+                                      href={`https://wa.me/?text=${encodeURIComponent("Join my Sledge group: " + newInvite)}`}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                    >
+                                      WhatsApp
+                                    </a>
                                   </div>
                                 )}
                                 {invites.map((i) => (
@@ -1706,7 +1734,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
                       onGroups={() => openTab("Groups")}
                     />
                   </>
-                ) : (
+                ) : !solanaConfigured || !profile ? (
                   <div className="panel">
                     <Empty
                       title={
@@ -1734,7 +1762,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
                       )}
                     </div>
                   </div>
-                )}
+                ) : null}
               </>
             )}
             {tab === "Activity" && (
@@ -1862,7 +1890,10 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
                             <b>
                               {w.address.slice(0, 8)}…{w.address.slice(-6)}
                             </b>
-                            <p>Base Sepolia · ownership verified</p>
+                            <p>
+                              {w.namespace === "solana" ? `Solana ${w.network}` : "Base Sepolia"} · ownership
+                              verified
+                            </p>
                           </div>
                           <button
                             className="button small"
