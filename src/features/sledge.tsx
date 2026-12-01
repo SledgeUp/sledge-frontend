@@ -23,6 +23,7 @@ import {
   solanaConfigured,
   type SolanaSigner,
 } from "../lib/solana-wallet";
+import { blinkUrl } from "../lib/backend";
 
 const post = <T,>(path: string, data: unknown = {}) => request<T>(path, { method: "POST", body: JSON.stringify(data) });
 const errText = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong.");
@@ -562,7 +563,7 @@ function PoolSheet({
             ? 0n
             : myNo + (yes * myNo) / no;
   const share = encodeURIComponent(`${pool.question} Back YES or NO on Sledge: ${pool.shareUrl}`);
-  const blink = `https://dial.to/?action=solana-action:${encodeURIComponent(pool.shareUrl.replace("/pool/", "/api/actions/pool/"))}&cluster=devnet`;
+  const blink = `https://dial.to/?action=solana-action:${encodeURIComponent(blinkUrl(pool.address))}&cluster=devnet`;
   return (
     <SledgeSheet title={pool.kind === "live" ? "Live pool" : "Pool"} onClose={onClose} error={error}>
       <div className="sledge-detail">

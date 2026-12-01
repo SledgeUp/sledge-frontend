@@ -1,10 +1,6 @@
 import type { NextConfig } from "next";
 const config: NextConfig = {
-  transpilePackages: [
-    "@vertigo/consumer-contracts",
-    "@vertigo/consumer-api",
-    "@vertigo/prediction-core",
-  ],
-  serverExternalPackages: ["pg"],
+  // Shared schemas and the request client come from sledge-backend as TypeScript source.
+  transpilePackages: ["@vertigo/consumer-contracts"],
 };
 export default config;

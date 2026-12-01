@@ -1,9 +1,10 @@
 import { actionHeaders } from "../../lib/actions";
+import { API_URL } from "../../lib/backend";
 
-/** Maps shareable pool links to their Action API so they unfurl as Blinks. */
+/** Shared pool links (/pool/<address>) unfurl as Blinks served by sledge-backend. */
 export function GET() {
   return Response.json(
-    { rules: [{ pathPattern: "/pool/*", apiPath: "/api/actions/pool/*" }, { pathPattern: "/api/actions/**", apiPath: "/api/actions/**" }] },
+    { rules: [{ pathPattern: "/pool/*", apiPath: `${API_URL}/api/actions/pool/*` }] },
     { headers: actionHeaders() },
   );
 }

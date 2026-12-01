@@ -1,5 +1,5 @@
 {
-  "name": "@vertigo/consumer-web",
+  "name": "sledge-frontend",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -15,8 +15,7 @@
     "@solana/web3.js": "1.99.0",
     "@supabase/ssr": "0.12.7",
     "@supabase/supabase-js": "2.119.2",
-    "@vertigo/consumer-api": "workspace:*",
-    "@vertigo/consumer-contracts": "workspace:*",
+    "@vertigo/consumer-contracts": "github:SledgeUp/sledge-backend#8095f70b4f914792319ee1beabffd184610cfbe1&path:/packages/consumer-contracts",
     "@wallet-standard/app": "1.1.1",
     "@wallet-standard/base": "1.1.1",
     "@wallet-standard/features": "1.1.1",
@@ -28,6 +27,14 @@
   },
   "devDependencies": {
     "@types/react": "19.2.2",
-    "@types/react-dom": "19.2.2"
+    "@types/react-dom": "19.2.2",
+    "typescript": "5.9.3",
+    "@types/node": "24.10.1",
+    "playwright-core": "1.58.2"
+  },
+  "packageManager": "pnpm@11.18.0",
+  "engines": {
+    "node": ">=24.0.0",
+    "pnpm": ">=11 <12"
   }
 }

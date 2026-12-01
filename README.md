@@ -1,0 +1,30 @@
+# Sledge frontend
+
+The Sledge web app (Next.js 16): sign-in (Google, Sign in with Solana, Ethereum wallets), groups, rooms, teams and invites, Solana pools (create, stake, resolve, share as Blinks), competitions and parlays. **It talks only to [sledge-backend](https://github.com/SledgeUp/sledge-backend)** over HTTPS, sending the Supabase access token as a Bearer header; wallets sign transactions in the browser, and the backend's relayer pays the fees.
+
+| Path | What it is |
+| --- | --- |
+| `src/features/` | Screens: `consumer-app.tsx` (shell and tabs), `practice*.tsx` and `parlay.tsx` (B), `sledge.tsx` (Solana pools) |
+| `src/lib/api.ts` | Points the shared `request()` client at `NEXT_PUBLIC_API_URL` with the user's token |
+| `src/lib/solana-wallet.ts` | Wallet Standard wallets (Phantom, Solflare, ...), plus a localnet-only burner for development |
+| `src/app/pool/[address]`, `src/app/api/og/pool/[address]`, `src/app/actions.json` | Public share page, live card image, and the Blink mapping to the backend's Actions |
+| `scripts/e2e-solana-pool.mjs` | Browser end-to-end check (two people, a group, a pool, stakes, result, payout) |
+
+Shared schemas come from the backend as a git dependency pinned to a commit: `@vertigo/consumer-contracts` → `github:SledgeUp/sledge-backend#<sha>&path:/packages/consumer-contracts`. Bump the commit when the backend contract changes. CI needs a `BACKEND_READ_TOKEN` secret with read access to sledge-backend.
+
+```sh
+gh auth setup-git            # lets git (and pnpm) read the private sledge-backend repo
+pnpm install --frozen-lockfile
+cp .env.example .env.local   # NEXT_PUBLIC_API_URL, Supabase, Solana values
+pnpm dev                     # http://localhost:3200 (use localhost, not 127.0.0.1, for Sign in with Solana)
+pnpm typecheck && pnpm build
+```
+
+## Sledge repositories
+
+| Repository | Role |
+| --- | --- |
+| **sledge-frontend** (this) | Web app |
+| [sledge-backend](https://github.com/SledgeUp/sledge-backend) | API, ledger, economics, chain adapters |
+| [sledge-svm](https://github.com/SledgeUp/sledge-svm) | Solana program |
+| [sledge-evm](https://github.com/SledgeUp/sledge-evm) | EVM contracts (Engineer B) |

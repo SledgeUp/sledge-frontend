@@ -1,7 +1,6 @@
 import "server-only";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
-import type { VerifiedIdentity } from "@vertigo/consumer-api";
 export function configuredOrigin() {
   const raw = process.env.CONSUMER_APP_ORIGIN ?? "http://127.0.0.1:3200";
   const u = new URL(raw);
@@ -34,31 +33,4 @@ export async function serverAuth() {
       },
     },
   });
-}
-export async function verifiedIdentity(): Promise<VerifiedIdentity | null> {
-  const auth = await serverAuth();
-  if (!auth) return null;
-  const { data, error } = await auth.auth.getUser();
-  if (error) {
-    if (
-      error.status === 401 ||
-      error.name === "AuthSessionMissingError" ||
-      error.code === "session_not_found" ||
-      error.code === "refresh_token_not_found"
-    )
-      return null;
-    throw new Error("Authentication service unavailable.");
-  }
-  if (!data.user) return null;
-  const { data: claims, error: claimError } = await auth.auth.getClaims();
-  if (
-    claimError ||
-    claims?.claims.sub !== data.user.id ||
-    typeof claims.claims.session_id !== "string"
-  )
-    throw new Error("Verified session claim unavailable.");
-  return {
-    subject: process.env.NEXT_PUBLIC_SUPABASE_URL + "|" + data.user.id,
-    sessionId: claims.claims.session_id,
-  };
 }

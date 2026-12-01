@@ -1,19 +1,13 @@
-import { PublicKey } from "@solana/web3.js";
 import type { Metadata } from "next";
 import { money } from "../../../lib/actions";
-import { solanaMarketsServer } from "../../../lib/solana-server";
+import { blinkUrl, publicPool } from "../../../lib/backend";
 
 export const dynamic = "force-dynamic";
 
 type Props = { params: Promise<{ address: string }> };
 
 async function load(address: string) {
-  try {
-    const [pool] = (await solanaMarketsServer()?.chain.readPools([new PublicKey(address).toBase58()])) ?? [];
-    return pool ?? null;
-  } catch {
-    return null;
-  }
+  return publicPool(address);
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -32,8 +26,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function PoolPage({ params }: Props) {
   const { address } = await params;
   const pool = await load(address);
-  const origin = process.env.CONSUMER_APP_ORIGIN ?? "";
-  const blink = `https://dial.to/?action=solana-action:${encodeURIComponent(`${origin}/api/actions/pool/${address}`)}&cluster=devnet`;
+  const blink = `https://dial.to/?action=solana-action:${encodeURIComponent(blinkUrl(address))}&cluster=devnet`;
   const yes = BigInt(pool?.yesTotal ?? "0");
   const no = BigInt(pool?.noTotal ?? "0");
   const total = yes + no;

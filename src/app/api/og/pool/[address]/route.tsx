@@ -1,7 +1,6 @@
 import { ImageResponse } from "next/og";
-import { PublicKey } from "@solana/web3.js";
 import { money as formatUsdc } from "../../../../../lib/actions";
-import { solanaMarketsServer } from "../../../../../lib/solana-server";
+import { publicPool } from "../../../../../lib/backend";
 
 export const runtime = "nodejs";
 
@@ -14,7 +13,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ address
   let people = 0;
   let status = "open";
   try {
-    const [p] = (await solanaMarketsServer()?.chain.readPools([new PublicKey(pool).toBase58()])) ?? [];
+    const p = await publicPool(pool);
     if (p) {
       question = p.question;
       yes = BigInt(p.yesTotal);
