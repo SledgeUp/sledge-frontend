@@ -58,7 +58,19 @@ export function useNow(ms = 1000) {
 }
 const multiplier = (side: bigint, other: bigint) => (side === 0n ? null : 1 + Number(other) / Number(side));
 
-export function SledgeSheet({ title, children, onClose, error }: { title: string; children: ReactNode; onClose: () => void; error?: string }) {
+export function SledgeSheet({
+  title,
+  children,
+  onClose,
+  error,
+  className,
+}: {
+  title: string;
+  children: ReactNode;
+  onClose: () => void;
+  error?: string;
+  className?: string;
+}) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const d = ref.current;
@@ -68,7 +80,7 @@ export function SledgeSheet({ title, children, onClose, error }: { title: string
     };
   }, []);
   return (
-    <dialog ref={ref} className="sheet sledge-sheet" onCancel={onClose}>
+    <dialog ref={ref} className={"sheet sledge-sheet" + (className ? " " + className : "")} onCancel={onClose}>
       <div className="sheet-header">
         <h2>{title}</h2>
         <button className="icon" aria-label="Close" onClick={onClose}>

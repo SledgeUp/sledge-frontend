@@ -1959,3 +1959,179 @@ details > summary {
 .stats-page .pool-landing-card {
   max-width: 760px;
 }
+
+/* Live streams */
+.sheet.stream-sheet {
+  width: min(1200px, 96vw);
+  max-width: 96vw;
+  max-height: 94vh;
+}
+.stream-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 16px;
+  align-items: start;
+}
+@media (max-width: 860px) {
+  .stream-layout {
+    grid-template-columns: 1fr;
+  }
+}
+.stream-main,
+.stream-side {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.stream-video {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  background: #000;
+  border-radius: 14px;
+  overflow: hidden;
+}
+.stream-video video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.stream-placeholder {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+}
+.stream-overlay {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.stream-overlay .chip,
+.stream-overlay .live-badge {
+  background: rgba(0, 0, 0, 0.55);
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+.stream-unmute {
+  position: absolute;
+  bottom: 12px;
+  right: 12px;
+}
+.stream-bursts {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.stream-bursts span {
+  position: absolute;
+  bottom: 8px;
+  font-size: 1.8rem;
+  animation: stream-burst 2.2s ease-out forwards;
+}
+@keyframes stream-burst {
+  from { transform: translateY(0) scale(0.8); opacity: 1; }
+  to { transform: translateY(-260px) scale(1.4); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stream-bursts span { animation: none; opacity: 0; }
+}
+.stream-reactions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.stream-alert {
+  border: 1px solid var(--green);
+  background: var(--green-dark);
+  color: var(--green);
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-weight: 600;
+}
+.stream-bet {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px;
+  display: grid;
+  gap: 8px;
+  background: var(--panel2);
+}
+.stream-bet-builder {
+  display: grid;
+  gap: 8px;
+}
+.stream-bet-builder input {
+  width: 100%;
+}
+.stream-leaders ol {
+  margin: 0;
+  padding-left: 1.2rem;
+  display: grid;
+  gap: 4px;
+}
+.stream-leaders li {
+  display: flex;
+  justify-content: space-between;
+}
+.stream-chat {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  display: grid;
+  grid-template-rows: minmax(160px, 260px) auto;
+}
+.stream-chat-list {
+  overflow-y: auto;
+  padding: 10px;
+  display: grid;
+  gap: 6px;
+  align-content: start;
+}
+.stream-chat-list p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.stream-chat-list p.mine b {
+  color: var(--green);
+}
+.stream-chat-list .link {
+  margin-left: 6px;
+  background: none;
+  border: none;
+  color: var(--muted);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.stream-chat-form {
+  display: flex;
+  gap: 6px;
+  padding: 8px;
+  border-top: 1px solid var(--border);
+}
+.stream-chat-form input {
+  flex: 1;
+  min-width: 0;
+}
+.stream-setup {
+  display: grid;
+  gap: 10px;
+}
+.stream-banner {
+  width: 100%;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  border: 1px solid var(--no);
+  border-radius: 12px;
+  background: var(--panel2);
+  color: var(--ink);
+  cursor: pointer;
+  text-align: left;
+}

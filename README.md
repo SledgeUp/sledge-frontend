@@ -4,12 +4,13 @@ The Sledge web app (Next.js 16): sign-in (Google, Sign in with Solana, Ethereum 
 
 | Path | What it is |
 | --- | --- |
-| `src/features/` | Screens: `consumer-app.tsx` (shell and tabs), `practice*.tsx` and `parlay.tsx` (B), `sledge.tsx` (Solana pools), `sledge-live.tsx` (public Explore feed and live match rooms), `sledge-parlays.tsx` (on-chain parlays; it recomputes each parlay's leg fingerprint against the one stored on Solana). B's practice slips are hidden when Solana is configured |
+| `src/features/` | Screens: `consumer-app.tsx` (shell and tabs), `practice*.tsx` and `parlay.tsx` (B), `sledge.tsx` (Solana pools), `sledge-live.tsx` (public Explore feed and live match rooms), `sledge-stream.tsx` (group live streams: host studio with quick bets, viewer with chat, reactions, win alerts and leaderboard), `sledge-parlays.tsx` (on-chain parlays; it recomputes each parlay's leg fingerprint against the one stored on Solana). B's practice slips are hidden when Solana is configured |
 | `src/lib/api.ts` | Points the shared `request()` client at `NEXT_PUBLIC_API_URL` with the user's token |
 | `src/lib/solana-wallet.ts` | Wallet Standard wallets (Phantom, Solflare, ...), plus a localnet-only burner for development |
 | `src/app/pool/[address]`, `src/app/api/og/pool/[address]`, `src/app/actions.json` | Public share page, live card image, and the Blink mapping to the backend's Actions |
 | `scripts/e2e-solana-pool.mjs` | Browser end-to-end check (two people, a group, a pool, stakes, result, payout) |
 | `scripts/e2e-live.mjs`, `scripts/e2e-explore.mjs` | Browser end-to-end checks. Live rooms: a signed-out visitor watches a replay, signs in from Back YES and stakes, and the keeper settles the pool with no human. Explore: a signed-out visitor finds a public group's pool and parlay and joins by staking. |
+| `scripts/e2e-stream.mjs` | Browser end-to-end check of live streams, with Chrome's fake camera and the LiveKit dev server. A host goes live and fires a bet, and a signed-out visitor watches. Viewers sign in, stake, chat and react. The host removes a heckler, calls the result, and the winner gets an alert. |
 | `src/app/stats/page.tsx` | Public live stats page (`/stats`) |
 | `scripts/e2e-solana-parlay.mjs` | Browser end-to-end check of parlays: a co-owned ticket (6/4), a solo ticket, live leg results, the proposal and a 12/8 payout |
 

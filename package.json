@@ -15,22 +15,23 @@
     "@solana/web3.js": "1.99.0",
     "@supabase/ssr": "0.12.7",
     "@supabase/supabase-js": "2.119.2",
-    "@vertigo/consumer-contracts": "github:SledgeUp/sledge-backend#b88a4b49be723e89b160f169a3109adb4e1b2efa&path:/packages/consumer-contracts",
+    "@vertigo/consumer-contracts": "github:SledgeUp/sledge-backend#fb1faec2336dbaf0e296b694fdcad1c2d99034d0&path:/packages/consumer-contracts",
     "@wallet-standard/app": "1.1.1",
     "@wallet-standard/base": "1.1.1",
     "@wallet-standard/features": "1.1.1",
     "@walletconnect/ethereum-provider": "2.26.0",
+    "livekit-client": "2.24.1",
     "next": "16.4.5",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "viem": "2.57.16"
   },
   "devDependencies": {
+    "@types/node": "24.10.1",
     "@types/react": "19.2.2",
     "@types/react-dom": "19.2.2",
-    "typescript": "5.9.3",
-    "@types/node": "24.10.1",
-    "playwright-core": "1.58.2"
+    "playwright-core": "1.58.2",
+    "typescript": "5.9.3"
   },
   "packageManager": "pnpm@11.18.0",
   "engines": {

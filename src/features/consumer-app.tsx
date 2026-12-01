@@ -32,6 +32,7 @@ import { ParlayPanel, ParlayPredictions } from "./parlay";
 import { SledgePools, SledgeReceipts } from "./sledge";
 import { SledgeParlayReceipts, SledgeParlays } from "./sledge-parlays";
 import { ExploreLive } from "./sledge-live";
+import { GroupStreamBar, StreamViewer } from "./sledge-stream";
 import {
   discoverSolanaWallets,
   linkSolanaWallet,
@@ -152,6 +153,8 @@ function Sheet({
 const categories = ["All", "Cricket", "Football", "Culture", "Technology"];
 export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
   const [tab, setTab] = useState<Tab>("Explore");
+  // A live stream opened from a shared #stream=<id> link or a group's live banner.
+  const [streamLink, setStreamLink] = useState<string | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null),
     [checking, setChecking] = useState(true);
   const [catalog, setCatalog] = useState<Catalog | null>(null),
@@ -264,6 +267,11 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
     const sharedPool = hash.get("pool");
     if (sharedPool && /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(sharedPool)) {
       sessionStorage.setItem("sledge-pool-link", sharedPool);
+      history.replaceState(null, "", location.pathname + location.search);
+    }
+    const sharedStream = hash.get("stream");
+    if (sharedStream && /^[0-9a-f-]{36}$/i.test(sharedStream)) {
+      setStreamLink(sharedStream);
       history.replaceState(null, "", location.pathname + location.search);
     }
     const sharedSlip = hash.get("slip");
@@ -1056,6 +1064,14 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
                                 <span>Teams</span>
                               </div>
                             </div>
+                            {profile && solanaConfigured && (
+                              <GroupStreamBar
+                                key={"stream:" + profile.id + ":" + group.id}
+                                group={group}
+                                profile={profile}
+                                onWatch={setStreamLink}
+                              />
+                            )}
                             {profile && (
                               <SledgePools
                                 key={"sledge:" + profile.id + ":" + group.id}
@@ -1961,6 +1977,15 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
                 <span className="google-mark">G</span> Continue with Google{" "}
                 <span>→</span>
               </button>
+            )}
+            {streamLink && solanaConfigured && (
+              <StreamViewer
+                key={"viewer:" + streamLink}
+                id={streamLink}
+                profile={profile}
+                onLogin={login}
+                onClose={() => setStreamLink(null)}
+              />
             )}
             {modal === "login" && solanaConfigured && (
               <>
