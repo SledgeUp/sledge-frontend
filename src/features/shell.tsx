@@ -1,0 +1,482 @@
+"use client";
+// The Discord-style shell: a rail of groups on the far left, a channel list for the open group
+// (or the home list), the main column, and a members panel. Navigation lives in the URL hash
+// (#/g/<id>/<channel>) so a reload or a shared link lands in the same place.
+import { useCallback, useEffect, useRef, useState } from "react";
+import { request, type ChatHead, type Group, type GroupDetail, type Profile, type StreamSummary } from "@vertigo/consumer-contracts";
+import { onSolanaAccount, solanaCluster, solanaConfigured } from "../lib/solana-wallet";
+import { short } from "./sledge";
+
+export type Channel =
+  | { kind: "general" }
+  | { kind: "room"; roomId: string }
+  | { kind: "pools" }
+  | { kind: "parlays" }
+  | { kind: "live" }
+  | { kind: "settings" }
+  | { kind: "practice" }
+  | { kind: "slips" };
+export type Nav =
+  | { view: "home" }
+  | { view: "discover" }
+  | { view: "group"; groupId: string; channel: Channel }
+  | { view: "match"; matchId: string }
+  | { view: "stream"; streamId: string }
+  | { view: "predictions" }
+  | { view: "activity" }
+  | { view: "account" };
+export const GENERAL: Channel = { kind: "general" };
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export const channelKey = (c: Channel) => (c.kind === "room" ? "room:" + c.roomId : c.kind);
+export function navHash(n: Nav): string {
+  switch (n.view) {
+    case "home":
+      return "";
+    case "group":
+      return `#/g/${n.groupId}/${n.channel.kind === "room" ? "room/" + n.channel.roomId : n.channel.kind}`;
+    case "match":
+      return `#/match/${n.matchId}`;
+    case "stream":
+      return `#/stream/${n.streamId}`;
+    default:
+      return `#/${n.view}`;
+  }
+}
+export function parseNav(hash: string): Nav | null {
+  if (!hash.startsWith("#/")) return null;
+  const [a, b, c, d] = hash.slice(2).split("/");
+  if (a === "g" && b && UUID.test(b)) {
+    if (c === "room" && d && UUID.test(d)) return { view: "group", groupId: b, channel: { kind: "room", roomId: d } };
+    const kinds = ["general", "pools", "parlays", "live", "settings", "practice", "slips"] as const;
+    const kind = kinds.find((k) => k === c) ?? "general";
+    return { view: "group", groupId: b, channel: { kind } as Channel };
+  }
+  if (a === "match" && b && /^[A-Za-z0-9_-]{1,80}$/.test(b)) return { view: "match", matchId: b };
+  if (a === "stream" && b && UUID.test(b)) return { view: "stream", streamId: b };
+  if (a === "discover" || a === "predictions" || a === "activity" || a === "account") return { view: a };
+  return null;
+}
+
+export const initials = (s: string) =>
+  s
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((x) => x[0]?.toUpperCase())
+    .join("") || "S";
+
+/** Newest message and live state per group, for rail badges. Seen marks are per browser. */
+export function useChatHeads(enabled: boolean, viewingGroupId: string | null) {
+  const [heads, setHeads] = useState<ChatHead[]>([]);
+  const [seen, setSeen] = useState<Record<string, number>>({});
+  const load = useCallback(async () => {
+    try {
+      setHeads(await request<ChatHead[]>("/chat/heads"));
+    } catch {
+      /* badges are best effort */
+    }
+  }, []);
+  useEffect(() => {
+    if (!enabled) return setHeads([]);
+    try {
+      setSeen(JSON.parse(localStorage.getItem("sledge-seen") ?? "{}") as Record<string, number>);
+    } catch {
+      setSeen({});
+    }
+    void load();
+    const t = window.setInterval(() => {
+      if (!document.hidden) void load();
+    }, 15000);
+    return () => window.clearInterval(t);
+  }, [enabled, load]);
+  // Opening a group marks everything in it as seen.
+  useEffect(() => {
+    if (!viewingGroupId) return;
+    const head = heads.find((h) => h.groupId === viewingGroupId);
+    if (!head || (seen[viewingGroupId] ?? 0) >= head.lastSeq) return;
+    const next = { ...seen, [viewingGroupId]: head.lastSeq };
+    setSeen(next);
+    try {
+      localStorage.setItem("sledge-seen", JSON.stringify(next));
+    } catch {
+      /* private mode */
+    }
+  }, [heads, viewingGroupId, seen]);
+  const state = new Map(heads.map((h) => [h.groupId, { unread: h.lastSeq > (seen[h.groupId] ?? 0), live: h.live }]));
+  return { state, reload: load };
+}
+
+// ------------------------------------------------------------------ rail
+
+export function Rail({
+  groups,
+  currentGroupId,
+  homeActive,
+  discoverActive,
+  heads,
+  onHome,
+  onDiscover,
+  onCreate,
+  onGroup,
+}: {
+  groups: Group[];
+  currentGroupId: string | null;
+  homeActive: boolean;
+  discoverActive: boolean;
+  heads: Map<string, { unread: boolean; live: boolean }>;
+  onHome: () => void;
+  onDiscover: () => void;
+  onCreate: () => void;
+  onGroup: (id: string) => void;
+}) {
+  return (
+    <nav className="rail" aria-label="Groups">
+      <button className={"rail-item rail-home" + (homeActive ? " active" : "")} aria-label="Home" aria-current={homeActive ? "page" : undefined} title="Home" onClick={onHome}>
+        <span className="rail-logo">S</span>
+      </button>
+      <span className="rail-divider" aria-hidden />
+      {groups.map((g) => {
+        const h = heads.get(g.id);
+        const active = currentGroupId === g.id;
+        return (
+          <button
+            key={g.id}
+            className={"rail-item rail-group" + (active ? " active" : "") + (h?.unread && !active ? " unread" : "")}
+            aria-label={g.name}
+            aria-current={active ? "page" : undefined}
+            data-role={g.role ?? ""}
+            title={g.name}
+            onClick={() => onGroup(g.id)}
+          >
+            <span className="rail-initials">{initials(g.name)}</span>
+            {h?.live && <span className="rail-live" aria-label="Live now" />}
+          </button>
+        );
+      })}
+      <button className="rail-item rail-create" aria-label="Create group" title="Create group" onClick={onCreate}>
+        ＋
+      </button>
+      <button className={"rail-item rail-discover" + (discoverActive ? " active" : "")} aria-label="Discover groups" title="Discover groups" onClick={onDiscover}>
+        🧭
+      </button>
+    </nav>
+  );
+}
+
+// ------------------------------------------------------------------ sidebars
+
+export function HomeSidebar({ nav, signedIn, unread, go }: { nav: Nav; signedIn: boolean; unread: number; go: (n: Nav) => void }) {
+  const item = (view: "home" | "discover" | "predictions" | "activity" | "account", icon: string, label: string, badge?: number) => (
+    <button
+      className={"channel home-link" + (nav.view === view ? " active" : "")}
+      aria-current={nav.view === view ? "page" : undefined}
+      onClick={() => go({ view } as Nav)}
+    >
+      <span className="channel-icon" aria-hidden>
+        {icon}
+      </span>
+      {label}
+      {!!badge && <span className="channel-badge">{badge}</span>}
+    </button>
+  );
+  return (
+    <div className="side-scroll">
+      <header className="side-header">
+        <b>Sledge</b>
+        <span className="badge subtle">{solanaConfigured ? (solanaCluster === "localnet" ? "local test" : "devnet") : "preview"}</span>
+      </header>
+      <div className="channel-list">
+        {item("home", "◉", "Explore")}
+        {item("discover", "🧭", "Discover groups")}
+        {signedIn && item("predictions", "◇", "My predictions")}
+        {signedIn && item("activity", "🔔", "Activity", unread)}
+        {signedIn && item("account", "⚙", "Account")}
+        {solanaConfigured && (
+          <a className="channel home-link" href="/stats">
+            <span className="channel-icon" aria-hidden>
+              ↗
+            </span>
+            Live stats
+          </a>
+        )}
+      </div>
+      <p className="side-note small muted">Talk is cheap. Sledge with stakes: test USDC on Solana, no real money.</p>
+    </div>
+  );
+}
+
+export function ChannelSidebar({
+  group,
+  channel,
+  live,
+  studioLive,
+  practiceEnabled,
+  onChannel,
+  onInvite,
+  onEdit,
+  onCreateRoom,
+}: {
+  group: GroupDetail;
+  channel: Channel | null;
+  live: StreamSummary | null;
+  studioLive: boolean;
+  practiceEnabled: boolean;
+  onChannel: (c: Channel) => void;
+  onInvite: () => void;
+  onEdit: () => void;
+  onCreateRoom: () => void;
+}) {
+  const [menu, setMenu] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const canManage = group.role === "owner" || group.role === "host";
+  const member = !!group.role;
+  useEffect(() => {
+    if (!menu) return;
+    const close = (e: MouseEvent) => {
+      if (!menuRef.current?.contains(e.target as Node)) setMenu(false);
+    };
+    const esc = (e: globalThis.KeyboardEvent) => e.key === "Escape" && setMenu(false);
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("mousedown", close);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [menu]);
+  const key = channel ? channelKey(channel) : "";
+  const ch = (c: Channel, icon: string, label: string, extra?: React.ReactNode) => (
+    <button
+      className={"channel" + (key === channelKey(c) ? " active" : "")}
+      data-channel={channelKey(c)}
+      aria-current={key === channelKey(c) ? "page" : undefined}
+      onClick={() => onChannel(c)}
+    >
+      <span className="channel-icon" aria-hidden>
+        {icon}
+      </span>
+      <span className="channel-name">{label}</span>
+      {extra}
+    </button>
+  );
+  const pick = (fn: () => void) => () => {
+    setMenu(false);
+    fn();
+  };
+  return (
+    <div className="side-scroll">
+      <div className="group-menu" ref={menuRef}>
+        <button className="side-header group-header" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu((m) => !m)}>
+          <b>{group.name}</b>
+          <span aria-hidden>{menu ? "×" : "▾"}</span>
+        </button>
+        {menu && (
+          <div className="menu" role="menu">
+            {canManage && (
+              <button role="menuitem" className="menu-item accent" onClick={pick(onInvite)}>
+                Invite people
+              </button>
+            )}
+            {member && (
+              <button role="menuitem" className="menu-item" onClick={pick(() => onChannel({ kind: "settings" }))}>
+                Group settings
+              </button>
+            )}
+            {canManage && (
+              <button role="menuitem" className="menu-item" onClick={pick(onEdit)}>
+                Edit group
+              </button>
+            )}
+            {canManage && (
+              <button role="menuitem" className="menu-item" onClick={pick(onCreateRoom)}>
+                Create room
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+      <div className="channel-list">
+        <p className="channel-cat">Text</p>
+        {ch(GENERAL, "#", "general")}
+        {solanaConfigured && (
+          <>
+            <p className="channel-cat">Markets</p>
+            {ch({ kind: "pools" }, "◎", "pools")}
+            {ch({ kind: "parlays" }, "▤", "parlays")}
+          </>
+        )}
+        {(group.rooms.length > 0 || canManage) && (
+          <p className="channel-cat">
+            Rooms
+            {canManage && (
+              <button className="cat-add" aria-label="Create room" title="Create room" onClick={onCreateRoom}>
+                ＋
+              </button>
+            )}
+          </p>
+        )}
+        {group.rooms.map((r) => ch({ kind: "room", roomId: r.id }, "#", r.name))}
+        {solanaConfigured && member && (
+          <>
+            <p className="channel-cat">Stage</p>
+            {ch(
+              { kind: "live" },
+              live || studioLive ? "🔴" : "🎙",
+              live || studioLive ? "LIVE" : "watch-along",
+              live ? (
+                <span className="channel-live">
+                  <span>{live.hostName}</span>
+                  <span>👀 {live.viewers}</span>
+                </span>
+              ) : studioLive ? (
+                <span className="channel-live">
+                  <span>You</span>
+                </span>
+              ) : null,
+            )}
+          </>
+        )}
+        {practiceEnabled && member && ch({ kind: "practice" }, "◇", "practice")}
+        {!solanaConfigured && member && ch({ kind: "slips" }, "▤", "slips")}
+      </div>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ user panel
+
+export function UserPanel({
+  profile,
+  checking,
+  onLogin,
+  onAccount,
+  liveBar,
+}: {
+  profile: Profile | null;
+  checking: boolean;
+  onLogin: () => void;
+  onAccount: () => void;
+  liveBar: { viewers: number; onReturn: () => void } | null;
+}) {
+  const [address, setAddress] = useState<string | null>(null);
+  useEffect(() => {
+    const off = onSolanaAccount(setAddress);
+    return () => {
+      off();
+    };
+  }, []);
+  return (
+    <div className="user-panel">
+      {liveBar && (
+        <div className="live-bar" role="status">
+          <span>
+            <span className="live-badge">LIVE</span> 👀 {liveBar.viewers} watching
+          </span>
+          <button className="button small" onClick={liveBar.onReturn}>
+            Return
+          </button>
+        </div>
+      )}
+      <div className="user-row">
+        {checking ? (
+          <span className="muted small">Loading account…</span>
+        ) : profile ? (
+          <>
+            <span className="avatar mini">{initials(profile.displayName)}</span>
+            <span className="user-meta">
+              <b>{profile.displayName}</b>
+              <small className="muted">{address ? "◎ " + short(address) : solanaConfigured ? "No wallet connected" : "Signed in"}</small>
+            </span>
+            <button className="icon" aria-label="Account settings" title="Account settings" onClick={onAccount}>
+              ⚙
+            </button>
+          </>
+        ) : (
+          <button className="button primary wide" onClick={onLogin}>
+            Sign in
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ members
+
+export function MembersPanel({
+  group,
+  profileId,
+  busy,
+  onRole,
+  onRemove,
+}: {
+  group: GroupDetail;
+  profileId: string | null;
+  busy: boolean;
+  onRole: (userId: string, role: "host" | "member") => void;
+  onRemove: (userId: string) => void;
+}) {
+  const [open, setOpen] = useState<string | null>(null);
+  const canManage = group.role === "owner" || group.role === "host";
+  if (!group.role)
+    return (
+      <aside className="members" aria-label="Members">
+        <p className="channel-cat">Members</p>
+        <p className="small muted">Join to see who's in.</p>
+      </aside>
+    );
+  const sections = [
+    { label: "Owner", role: "owner" },
+    { label: "Hosts", role: "host" },
+    { label: "Members", role: "member" },
+  ] as const;
+  return (
+    <aside className="members" aria-label="Members">
+      {sections.map(({ label, role }) => {
+        const list = group.members.filter((m) => m.role === role);
+        if (!list.length) return null;
+        return (
+          <div key={role}>
+            <p className="channel-cat">
+              {label} — {list.length}
+            </p>
+            {list.map((m) => {
+              const canRole = group.role === "owner" && m.role !== "owner";
+              const canRemove = canManage && m.role !== "owner" && (group.role === "owner" || m.role === "member");
+              const actions = (canRole || canRemove) && m.userId !== profileId;
+              return (
+                <div key={m.userId} className="member">
+                  <button
+                    className={"member-row role-" + m.role}
+                    aria-expanded={actions ? open === m.userId : undefined}
+                    onClick={() => actions && setOpen((o) => (o === m.userId ? null : m.userId))}
+                  >
+                    <span className="avatar mini">{initials(m.displayName)}</span>
+                    <span className="member-name">
+                      {m.displayName}
+                      {m.userId === profileId && <small className="muted"> (you)</small>}
+                    </span>
+                  </button>
+                  {actions && open === m.userId && (
+                    <div className="member-menu" role="menu">
+                      {canRole && (
+                        <button role="menuitem" className="menu-item" disabled={busy} onClick={() => (setOpen(null), onRole(m.userId, m.role === "host" ? "member" : "host"))}>
+                          {m.role === "host" ? "Make member" : "Make host"}
+                        </button>
+                      )}
+                      {canRemove && (
+                        <button role="menuitem" className="menu-item danger" disabled={busy} onClick={() => (setOpen(null), onRemove(m.userId))}>
+                          Remove from group
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        );
+      })}
+    </aside>
+  );
+}

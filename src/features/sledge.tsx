@@ -57,7 +57,15 @@ export function useNow(ms = 1000) {
   }, [ms]);
   return now;
 }
-const multiplier = (side: bigint, other: bigint) => (side === 0n ? null : 1 + Number(other) / Number(side));
+export const multiplier = (side: bigint, other: bigint) => (side === 0n ? null : 1 + Number(other) / Number(side));
+/** Implied chance of YES from the pool split (50% when nobody has staked). */
+export const chance = (yes: bigint, no: bigint) => (yes + no === 0n ? 50 : Number((yes * 100n) / (yes + no)));
+export const fmtMult = (m: number | null) => (m === null ? "" : m >= 10 ? `${m.toFixed(0)}×` : `${m.toFixed(1)}×`);
+/** Volume in whole test USDC, with a k suffix from 10,000. */
+export const volume = (minor: bigint) => {
+  const whole = Number(minor / UNIT);
+  return whole >= 10_000 ? `${(whole / 1000).toFixed(whole >= 100_000 ? 0 : 1)}k` : whole.toLocaleString("en-US");
+};
 
 export function SledgeSheet({
   title,
@@ -98,6 +106,50 @@ export function SledgeSheet({
       )}
       {children}
     </dialog>
+  );
+}
+
+/** A sheet (modal dialog) or a pane inside the main column, with the same content. */
+export function Surface({
+  variant = "sheet",
+  title,
+  onClose,
+  closeLabel,
+  error,
+  className,
+  testId,
+  children,
+}: {
+  variant?: "sheet" | "pane";
+  title: string;
+  onClose: () => void;
+  closeLabel?: string;
+  error?: string;
+  className?: string;
+  testId?: string;
+  children: ReactNode;
+}) {
+  if (variant === "sheet")
+    return (
+      <SledgeSheet title={title} onClose={onClose} error={error} className={className}>
+        {children}
+      </SledgeSheet>
+    );
+  return (
+    <section className={"pane" + (className ? " " + className : "")} data-testid={testId} aria-label={title}>
+      <header className="pane-header">
+        <h2>{title}</h2>
+        <button className="button ghost small" onClick={onClose}>
+          {closeLabel ?? "Leave"}
+        </button>
+      </header>
+      {error && (
+        <p className="sheet-error" role="alert">
+          {error}
+        </p>
+      )}
+      {children}
+    </section>
   );
 }
 
@@ -196,10 +248,12 @@ export function WalletChip({ wallet, onConnect, busy }: { wallet: ReturnType<typ
 
 // ------------------------------------------------------------------ pools in a group
 
-export function SledgePools({ group, profile }: { group: GroupDetail; profile: Profile }) {
-  const [pools, setPools] = useState<MarketPoolSummary[]>([]);
+export function SledgePools({ group, profile, roomId, compact }: { group: GroupDetail; profile: Profile; roomId?: string; compact?: boolean }) {
+  const [all, setPools] = useState<MarketPoolSummary[]>([]);
+  const pools = roomId ? all.filter((p) => p.roomId === roomId) : all;
   const [linked, setLinked] = useState<WalletLink[]>([]);
-  const [open, setOpen] = useState<string | null>(null);
+  const [openPool, setOpenPool] = useState<{ id: string; side?: "yes" | "no" } | null>(null);
+  const setOpen = (id: string | null, side?: "yes" | "no") => setOpenPool(id ? { id, side } : null);
   const [creating, setCreating] = useState(false);
   const [picking, setPicking] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -240,12 +294,13 @@ export function SledgePools({ group, profile }: { group: GroupDetail; profile: P
     }
   };
   if (!solanaConfigured) return null;
+  if (compact && !pools.length && !canCreate) return null;
   return (
-    <section className="subsection sledge-section">
+    <section className={"subsection sledge-section" + (compact ? " compact" : "")}>
       <div className="spread">
         <div>
-          <h3>Pools · on Solana</h3>
-          <p className="small muted">Back Yes or No. Winners split the losing side. No house.</p>
+          <h3>{compact ? "Pools in this room" : "Pools · on Solana"}</h3>
+          {!compact && <p className="small muted">Back Yes or No. Winners split the losing side. No house.</p>}
         </div>
         <div className="actions">
           <WalletChip wallet={wallet} busy={busy} onConnect={() => setPicking(true)} />
@@ -258,11 +313,13 @@ export function SledgePools({ group, profile }: { group: GroupDetail; profile: P
       </div>
       {error && <p className="sheet-error">{error}</p>}
       {pools.length ? (
-        <div className="sledge-grid">
+        <div className="pm-grid">
           {pools.map((p) => (
-            <PoolCard key={p.id} pool={p} now={now} onOpen={() => setOpen(p.id)} />
+            <MarketCard key={p.id} pool={p} now={now} onOpen={() => setOpen(p.id)} onBack={(side) => setOpen(p.id, side)} />
           ))}
         </div>
+      ) : compact ? (
+        <p className="small muted">No pools in this room yet.</p>
       ) : (
         <div className="empty">
           <span className="empty-symbol">◎</span>
@@ -286,6 +343,7 @@ export function SledgePools({ group, profile }: { group: GroupDetail; profile: P
       {creating && (
         <CreatePoolSheet
           group={group}
+          initialRoomId={roomId}
           wallet={wallet}
           onConnect={() => setPicking(true)}
           onClose={() => setCreating(false)}
@@ -296,9 +354,11 @@ export function SledgePools({ group, profile }: { group: GroupDetail; profile: P
           }}
         />
       )}
-      {open && (
+      {openPool && (
         <PoolSheet
-          id={open}
+          key={openPool.id}
+          id={openPool.id}
+          initialSide={openPool.side}
           profile={profile}
           wallet={wallet}
           onConnect={() => setPicking(true)}
@@ -312,33 +372,64 @@ export function SledgePools({ group, profile }: { group: GroupDetail; profile: P
   );
 }
 
-export function PoolCard({ pool, now, onOpen }: { pool: MarketPoolSummary; now: number; onOpen: () => void }) {
+/** Polymarket-style market card: chance, Yes/No with the current payout, volume. */
+export function MarketCard({
+  pool,
+  now,
+  groupName,
+  compact,
+  onOpen,
+  onBack,
+}: {
+  pool: MarketPoolSummary;
+  now: number;
+  groupName?: string;
+  compact?: boolean;
+  onOpen: () => void;
+  onBack?: (side: "yes" | "no") => void;
+}) {
   const yes = BigInt(pool.yesTotal);
   const no = BigInt(pool.noTotal);
-  const my = multiplier(yes, no);
-  const mn = multiplier(no, yes);
+  const empty = yes + no === 0n;
+  const pct = chance(yes, no);
+  const left = until(pool.closeAt, now);
+  const open = pool.status === "open" && !!left;
   return (
-    <button className="sledge-card" onClick={onOpen}>
-      <div className="spread">
-        <span className="small muted">
+    <article className={"pm-card" + (compact ? " compact" : "")} data-pool-id={pool.id}>
+      <div className="pm-top">
+        <span className="pm-cat">
+          {groupName && <b className="pm-group">{groupName}</b>}
           {pool.category}
-          {pool.kind === "live" && <b className="sledge-live"> · LIVE</b>}
+          {pool.kind === "live" && <b className="pm-live">LIVE</b>}
         </span>
-        <StatusChip status={pool.status} outcome={pool.outcome} closeAt={pool.closeAt} now={now} />
-      </div>
-      <h4>{pool.question}</h4>
-      <Bar yes={yes} no={no} />
-      <div className="spread small">
-        <span className="yes">
-          YES {money(yes, 0)} · {pool.yesPeople}
-          {my ? ` · ${my.toFixed(2)}×` : ""}
-        </span>
-        <span className="no">
-          {mn ? `${mn.toFixed(2)}× · ` : ""}
-          {pool.noPeople} · NO {money(no, 0)}
+        <span className={"pm-chance" + (empty ? " empty" : "")} style={{ ["--pct" as string]: pct }} aria-label={`${pct}% chance of YES`}>
+          <b>{pct}%</b>
+          <small>chance</small>
         </span>
       </div>
-    </button>
+      <button className="pm-title" onClick={onOpen}>
+        {pool.question}
+      </button>
+      {open && onBack ? (
+        <div className="pm-buttons">
+          <button className="pm-yes" onClick={() => onBack("yes")} aria-label={`Back YES on ${pool.question}`}>
+            Yes <span>{fmtMult(multiplier(yes, no))}</span>
+          </button>
+          <button className="pm-no" onClick={() => onBack("no")} aria-label={`Back NO on ${pool.question}`}>
+            No <span>{fmtMult(multiplier(no, yes))}</span>
+          </button>
+        </div>
+      ) : (
+        <div className="pm-status">
+          <StatusChip status={pool.status} outcome={pool.outcome} closeAt={pool.closeAt} now={now} />
+        </div>
+      )}
+      <div className="pm-foot">
+        <span className="pm-vol">{volume(yes + no)} USDC Vol.</span>
+        <span>{pool.yesPeople + pool.noPeople} in</span>
+        <span>{open ? `closes in ${left}` : pool.status === "final" ? "settled" : "closed"}</span>
+      </div>
+    </article>
   );
 }
 
@@ -352,14 +443,16 @@ const templates = [
   { category: "Football", label: "Goal in 10 min", question: "Goal in the next 10 minutes?", criteria: "YES if any goal is scored in the next 10 minutes of play. NO otherwise. VOID if play is suspended.", source: "Live match centre", kind: "live" as const, closeIn: 10 },
 ];
 
-function CreatePoolSheet({
+export function CreatePoolSheet({
   group,
+  initialRoomId,
   wallet,
   onConnect,
   onClose,
   onCreated,
 }: {
   group: GroupDetail;
+  initialRoomId?: string;
   wallet: ReturnType<typeof useSolanaWallet>;
   onConnect: () => void;
   onClose: () => void;
@@ -372,7 +465,7 @@ function CreatePoolSheet({
   const [closeIn, setCloseIn] = useState(t.closeIn);
   const [objection, setObjection] = useState(t.kind === "live" ? 2 : 30);
   const [maxStake, setMaxStake] = useState("100");
-  const [roomId, setRoomId] = useState("");
+  const [roomId, setRoomId] = useState(initialRoomId ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const pick = (next: (typeof templates)[number]) => {
@@ -498,8 +591,10 @@ export function PoolSheet({
   onConnect,
   onClose,
   joinGroupId,
+  initialSide,
 }: {
   id: string;
+  initialSide?: "yes" | "no";
   profile: Profile;
   wallet: ReturnType<typeof useSolanaWallet>;
   onConnect: () => void;
@@ -509,7 +604,7 @@ export function PoolSheet({
 }) {
   const joined = useRef(false);
   const [pool, setPool] = useState<MarketPool | null>(null);
-  const [side, setSide] = useState<"yes" | "no">("yes");
+  const [side, setSide] = useState<"yes" | "no">(initialSide ?? "yes");
   const [amount, setAmount] = useState("5");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");

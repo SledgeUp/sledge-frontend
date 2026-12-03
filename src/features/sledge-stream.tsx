@@ -28,7 +28,7 @@ import {
   type WalletLink,
 } from "@vertigo/consumer-contracts";
 import { signAndSend, solanaAccountRef } from "../lib/solana-wallet";
-import { Bar, SledgeSheet, WalletPicker, errText, money, post, until, useNow, useSolanaWallet } from "./sledge";
+import { MarketCard, Surface, WalletPicker, errText, money, post, until, useNow, useSolanaWallet } from "./sledge";
 import { JoinAndStake } from "./sledge-live";
 
 type ChatMessage = { id: string; from: string; name: string; text: string; mine?: boolean };
@@ -155,22 +155,20 @@ function Chat({ messages, canChat, onSend, onRemove }: { messages: ChatMessage[]
   );
 }
 
-function BetCard({ bet, now, children }: { bet: MarketPoolSummary; now: number; children?: React.ReactNode }) {
-  const yes = BigInt(bet.yesTotal);
-  const no = BigInt(bet.noTotal);
-  const left = until(bet.closeAt, now);
+function BetCard({
+  bet,
+  now,
+  onBack,
+  children,
+}: {
+  bet: MarketPoolSummary;
+  now: number;
+  onBack?: (side: "yes" | "no") => void;
+  children?: React.ReactNode;
+}) {
   return (
     <div className="stream-bet">
-      <div className="spread">
-        <b>{bet.question}</b>
-        <span className="small muted">{bet.status === "open" && left ? `closes in ${left}` : bet.status === "final" ? `Settled · ${bet.outcome.toUpperCase()}` : bet.status === "proposed" ? "Result proposed" : "Closed"}</span>
-      </div>
-      <Bar yes={yes} no={no} />
-      <div className="spread small">
-        <span className="yes">YES {money(yes, 0)}</span>
-        <span className="muted">{bet.yesPeople + bet.noPeople} in</span>
-        <span className="no">NO {money(no, 0)}</span>
-      </div>
+      <MarketCard pool={bet} now={now} compact onOpen={() => onBack?.("yes")} onBack={onBack} />
       {children}
     </div>
   );
@@ -188,12 +186,24 @@ function useBursts() {
 
 // ------------------------------------------------------------------ viewer
 
-export function StreamViewer({ id, profile, onLogin, onClose }: { id: string; profile: Profile | null; onLogin: () => void; onClose: () => void }) {
+export function StreamViewer({
+  id,
+  profile,
+  onLogin,
+  onClose,
+  variant = "sheet",
+}: {
+  id: string;
+  profile: Profile | null;
+  onLogin: () => void;
+  onClose: () => void;
+  variant?: "sheet" | "pane";
+}) {
   const [stream, setStream] = useState<MarketStream | null>(null);
   const [credentials, setCredentials] = useState<StreamToken | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [alerts, setAlerts] = useState<{ id: string; text: string }[]>([]);
-  const [staking, setStaking] = useState<string | null>(null);
+  const [staking, setStaking] = useState<{ id: string; side: "yes" | "no" } | null>(null);
   const [error, setError] = useState("");
   const seenWins = useRef<Set<string> | null>(null);
   const { bursts, add } = useBursts();
@@ -241,10 +251,10 @@ export function StreamViewer({ id, profile, onLogin, onClose }: { id: string; pr
     add(emoji);
     void room.send({ type: "reaction", emoji }, "reaction");
   };
-  const back = (bet: MarketPoolSummary) => (profile ? setStaking(bet.id) : onLogin());
+  const back = (bet: MarketPoolSummary, side: "yes" | "no") => (profile ? setStaking({ id: bet.id, side }) : onLogin());
   return (
     <>
-    <SledgeSheet title={stream?.title ?? "Live stream"} onClose={onClose} error={error} className="stream-sheet">
+    <Surface variant={variant} title={stream?.title ?? "Live stream"} onClose={onClose} error={error} className="stream-sheet" testId="stream-pane">
       <div className="stream-layout">
         <div className="stream-main">
           <div className="stream-video">
@@ -282,18 +292,7 @@ export function StreamViewer({ id, profile, onLogin, onClose }: { id: string; pr
         </div>
         <aside className="stream-side">
           {stream?.current ? (
-            <BetCard bet={stream.current} now={now}>
-              {until(stream.current.closeAt, now) && (
-                <div className="sledge-sides">
-                  <button className="sledge-side yes" onClick={() => back(stream.current!)}>
-                    Back YES
-                  </button>
-                  <button className="sledge-side no" onClick={() => back(stream.current!)}>
-                    Back NO
-                  </button>
-                </div>
-              )}
-            </BetCard>
+            <BetCard bet={stream.current} now={now} onBack={until(stream.current.closeAt, now) ? (side) => back(stream.current!, side) : undefined} />
           ) : (
             <p className="callout small">No bet open right now. The host fires them during the stream.</p>
           )}
@@ -301,8 +300,8 @@ export function StreamViewer({ id, profile, onLogin, onClose }: { id: string; pr
             <div className="stream-leaders">
               <h4 className="sledge-subhead">Top this stream</h4>
               <ol>
-                {stream.leaderboard.map((l) => (
-                  <li key={l.label}>
+                {stream.leaderboard.map((l, i) => (
+                  <li key={i + ":" + l.label}>
                     <span>{l.label}</span>
                     <b className={BigInt(l.net) >= 0n ? "yes" : "no"}>
                       {BigInt(l.net) >= 0n ? "+" : "−"}
@@ -316,9 +315,11 @@ export function StreamViewer({ id, profile, onLogin, onClose }: { id: string; pr
           <Chat messages={messages} canChat={!!credentials?.canChat} onSend={sendChat} />
         </aside>
       </div>
-    </SledgeSheet>
+    </Surface>
     {/* The stake sheet opens on top, so the video and chat keep running underneath. */}
-    {staking && profile && stream && <JoinAndStake poolId={staking} groupId={stream.groupId} profile={profile} onClose={() => setStaking(null)} />}
+    {staking && profile && stream && (
+      <JoinAndStake poolId={staking.id} groupId={stream.groupId} initialSide={staking.side} profile={profile} onClose={() => setStaking(null)} />
+    )}
     </>
   );
 }
@@ -327,7 +328,20 @@ export function StreamViewer({ id, profile, onLogin, onClose }: { id: string; pr
 
 const BET_TEMPLATES = ["Wicket this over?", "10+ runs this over?", "Boundary next ball?", "Six this over?", "Goal in the next 5 minutes?", "Card in the next 10 minutes?", "Penalty given before half time?"];
 
-export function StreamStudio({ group, profile, onClose }: { group: GroupDetail; profile: Profile; onClose: () => void }) {
+export function StreamStudio({
+  group,
+  profile,
+  onClose,
+  onLive,
+  variant = "sheet",
+}: {
+  group: GroupDetail;
+  profile: Profile;
+  onClose: () => void;
+  /** Reports whether the host is live (and how many watch), for the shell's live bar. */
+  onLive?: (state: { live: boolean; viewers: number } | null) => void;
+  variant?: "sheet" | "pane";
+}) {
   const [linked, setLinked] = useState<WalletLink[]>([]);
   const refreshLinked = useCallback(async () => setLinked(await request<WalletLink[]>("/wallets")), []);
   const wallet = useSolanaWallet(linked, refreshLinked);
@@ -388,6 +402,9 @@ export function StreamStudio({ group, profile, onClose }: { group: GroupDetail; 
     }
   }, [live]);
   useEffect(() => {
+    onLive?.(live ? { live: true, viewers: stream?.viewers ?? 0 } : null);
+  }, [live, stream?.viewers, onLive]);
+  useEffect(() => {
     void loadStream();
     if (!live) return;
     const t = window.setInterval(() => void loadStream(), 3000);
@@ -428,6 +445,7 @@ export function StreamStudio({ group, profile, onClose }: { group: GroupDetail; 
   const end = async () => {
     if (live) await post(`/streams/${live.id}/end`).catch(() => undefined);
     tracks.forEach((t) => t.stop());
+    onLive?.(null);
     onClose();
   };
   const sendChat = (text: string) => {
@@ -444,7 +462,15 @@ export function StreamStudio({ group, profile, onClose }: { group: GroupDetail; 
   };
   const shareUrl = live ? `${window.location.origin}/#stream=${live.id}` : "";
   return (
-    <SledgeSheet title={live ? "You're live" : "Go live"} onClose={() => void end()} error={error} className="stream-sheet">
+    <Surface
+      variant={variant}
+      title={live ? "You're live" : "Go live"}
+      onClose={() => void end()}
+      closeLabel={live ? "End stream" : "Cancel"}
+      error={error}
+      className="stream-sheet"
+      testId="studio"
+    >
       <div className="stream-layout">
         <div className="stream-main">
           <div className="stream-video">
@@ -542,62 +568,29 @@ export function StreamStudio({ group, profile, onClose }: { group: GroupDetail; 
       {picking && (
         <WalletPicker signers={wallet.signers} onClose={() => setPicking(false)} onPick={(s) => void wallet.connect(s).then(() => setPicking(false))} />
       )}
-    </SledgeSheet>
+    </Surface>
   );
 }
 
-// ------------------------------------------------------------------ group banner
+// ------------------------------------------------------------------ group stream
 
-/** Shown inside a group: a live banner for members, and "Go live" for owners and hosts. */
-export function GroupStreamBar({ group, profile, onWatch }: { group: GroupDetail; profile: Profile; onWatch: (id: string) => void }) {
+/** The group's live stream (if any), refreshed every few seconds for the channel list. */
+export function useGroupStream(groupId: string | null, enabled = true) {
   const [live, setLive] = useState<StreamSummary | null>(null);
-  const [studio, setStudio] = useState(false);
-  const canHost = group.role === "owner" || group.role === "host";
   const load = useCallback(async () => {
+    if (!groupId) return setLive(null);
     try {
-      setLive(await request<StreamSummary | null>(`/groups/${group.id}/stream`));
+      setLive(await request<StreamSummary | null>(`/groups/${groupId}/stream`));
     } catch {
       setLive(null);
     }
-  }, [group.id]);
+  }, [groupId]);
   useEffect(() => {
+    setLive(null);
+    if (!enabled || !groupId) return;
     void load();
     const t = window.setInterval(() => void load(), 8000);
     return () => window.clearInterval(t);
-  }, [load]);
-  return (
-    <section className="subsection stream-bar">
-      {live ? (
-        <button className="stream-banner" onClick={() => onWatch(live.id)}>
-          <span className="live-badge">LIVE</span>
-          <span>
-            <b>{live.hostName}</b> is live: {live.title}
-          </span>
-          <span className="small muted">👀 {live.viewers} · Watch ›</span>
-        </button>
-      ) : (
-        <div className="spread">
-          <div>
-            <h3>Live streams</h3>
-            <p className="small muted">{canHost ? "Go live, call the action and fire quick bets your group backs on Solana." : "When a host goes live, the stream shows up here."}</p>
-          </div>
-          {canHost && (
-            <button className="button primary" onClick={() => setStudio(true)}>
-              🔴 Go live
-            </button>
-          )}
-        </div>
-      )}
-      {studio && (
-        <StreamStudio
-          group={group}
-          profile={profile}
-          onClose={() => {
-            setStudio(false);
-            void load();
-          }}
-        />
-      )}
-    </section>
-  );
+  }, [load, enabled, groupId]);
+  return { live, reload: load };
 }

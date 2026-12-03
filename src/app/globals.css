@@ -1,16 +1,43 @@
 :root {
-  --bg: #0f1310;
-  --side: #111612;
-  --panel: #171e19;
-  --panel2: #1b231d;
-  --border: #2a362d;
-  --ink: #edf2eb;
-  --muted: #a5b0a6;
-  --green: #b9f28c;
-  --green-dark: #21351b;
-  --danger: #ffadab;
+  /* Discord-style dark layers with Sledge's lime accent; Yes/No in market green and red. */
+  --rail: #0e0f11;
+  --side: #16171a;
+  --main: #1c1d21;
+  --elev: #232429;
+  --elev2: #2a2c32;
+  --hover: #2f3138;
+  --input: #141518;
+  --border: #2c2e34;
+  --border-strong: #3a3d45;
+  --ink: #f2f3f5;
+  --ink-soft: #dbdee3;
+  --muted: #a3a6ad;
+  --faint: #6d717a;
+  --accent: #b9f28c;
+  --accent-hover: #cdf7a9;
+  --accent-ink: #13210b;
+  --accent-soft: rgba(185, 242, 140, 0.12);
+  --accent-line: rgba(185, 242, 140, 0.45);
+  --yes: #3dd68c;
+  --yes-soft: rgba(61, 214, 140, 0.14);
+  --no: #f2555a;
+  --no-soft: rgba(242, 85, 90, 0.14);
+  --no-line: rgba(242, 85, 90, 0.5);
+  --live: #ff3b3b;
+  --gold: #f5c451;
+  --warn: #ffd27a;
+  --role-owner: var(--accent);
+  --role-host: #7cc4ff;
+  /* Older names, so existing styles pick up the new palette. */
+  --bg: var(--main);
+  --panel: var(--elev);
+  --panel2: var(--elev2);
+  --green: var(--accent);
+  --green-dark: var(--accent-soft);
+  --danger: #ff9b9e;
   color-scheme: dark;
   font-family:
+    var(--font-sans),
     Inter,
     ui-sans-serif,
     system-ui,
@@ -114,16 +141,16 @@ small,
     border-color 0.15s;
 }
 .button:hover:not(:disabled) {
-  background: #27382a;
-  border-color: #456045;
+  background: var(--hover);
+  border-color: var(--border-strong);
 }
 .button.primary {
   background: var(--green);
   border-color: var(--green);
-  color: #1b3013;
+  color: var(--accent-ink);
 }
 .button.primary:hover:not(:disabled) {
-  background: #d0ffad;
+  background: var(--accent-hover);
 }
 .button.ghost {
   background: transparent;
@@ -146,13 +173,13 @@ small,
   line-height: 1.2;
 }
 .icon:hover {
-  background: #303c32;
+  background: var(--hover);
   color: var(--ink);
 }
 input,
 select,
 textarea {
-  background: #101711;
+  background: var(--input);
   color: var(--ink);
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -166,7 +193,7 @@ textarea {
 }
 input::placeholder,
 textarea::placeholder {
-  color: #829184;
+  color: var(--muted);
 }
 label.field {
   display: grid;
@@ -207,7 +234,7 @@ label.field {
 }
 .brand-symbol {
   background: var(--green);
-  color: #203616;
+  color: var(--accent-soft);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -246,7 +273,7 @@ label.field {
 }
 .nav-button:hover,
 .nav-active {
-  background: #222f24;
+  background: var(--hover);
   color: var(--ink);
 }
 .nav-active {
@@ -286,7 +313,7 @@ label.field {
 }
 .breadcrumb span {
   margin: 0 7px;
-  color: #536456;
+  color: var(--faint);
 }
 .mobile-brand {
   display: none;
@@ -307,8 +334,8 @@ label.field {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  background: #334632;
-  border: 1px solid #435a40;
+  background: var(--elev2);
+  border: 1px solid var(--border-strong);
   color: var(--green);
   font-size: 13px;
   font-weight: 750;
@@ -339,8 +366,8 @@ label.field {
 .hero {
   position: relative;
   overflow: hidden;
-  border: 1px solid #304333;
-  background: linear-gradient(120deg, #223b22 0%, #152817 58%, #101910 100%);
+  border: 1px solid var(--border);
+  background: linear-gradient(120deg, var(--elev2) 0%, var(--elev) 58%, var(--main) 100%);
   border-radius: 18px;
   padding: 35px;
   isolation: isolate;
@@ -356,9 +383,9 @@ label.field {
   background: repeating-radial-gradient(
     circle at center,
     transparent 0 30px,
-    #93c97530 31px 32px
+    var(--accent-soft) 31px 32px
   );
-  border: 1px solid #739f653b;
+  border: 1px solid var(--accent-soft);
   border-radius: 50%;
   transform: rotate(-26deg) scaleX(0.72);
   opacity: 0.8;
@@ -372,7 +399,7 @@ label.field {
   height: 320px;
   left: 60px;
   top: 8px;
-  border: 1px solid #93c97547;
+  border: 1px solid var(--accent-soft);
   transform: rotate(58deg);
 }
 .hero-art:after {
@@ -384,10 +411,10 @@ label.field {
   margin: 10px 0 14px;
 }
 .hero .eyebrow {
-  color: #c5e4b7;
+  color: var(--ink-soft);
 }
 .hero p {
-  color: #ccd9c9;
+  color: var(--ink-soft);
   max-width: 390px;
   margin-bottom: 24px;
 }
@@ -415,10 +442,10 @@ label.field {
   margin-top: 4px;
 }
 .badge {
-  border: 1px solid #41583d;
-  background: #233824;
+  border: 1px solid var(--border-strong);
+  background: var(--hover);
   border-radius: 99px;
-  color: #c1d9b7;
+  color: var(--ink-soft);
   font-size: 11px;
   padding: 4px 10px;
   white-space: nowrap;
@@ -458,11 +485,11 @@ label.field {
 }
 .chip.selected {
   background: var(--green-dark);
-  border-color: #56754c;
+  border-color: var(--accent-line);
   color: var(--green);
 }
 .chip:hover:not(:disabled) {
-  border-color: #729965;
+  border-color: var(--accent-line);
   color: var(--ink);
 }
 .search {
@@ -497,7 +524,7 @@ label.field {
     border-color 0.15s;
 }
 .market-card:hover {
-  border-color: #67865a;
+  border-color: var(--accent-line);
   transform: translateY(-2px);
 }
 .market-mark {
@@ -507,7 +534,7 @@ label.field {
   align-items: center;
   justify-content: center;
   border-radius: 11px;
-  background: #2d442b;
+  background: var(--hover);
   color: var(--green);
   font-size: 12px;
   font-weight: 700;
@@ -553,8 +580,8 @@ label.field {
   width: 48px;
   height: 48px;
   border-radius: 14px;
-  background: #253429;
-  color: #b2d2a5;
+  background: var(--hover);
+  color: var(--ink-soft);
   font-size: 25px;
   margin-bottom: 14px;
 }
@@ -614,8 +641,8 @@ label.field {
 .group-item.current,
 .draft-row:hover,
 .draft-row.current {
-  background: #253525;
-  border-color: #415c3c;
+  background: var(--hover);
+  border-color: var(--border-strong);
 }
 .group-heading {
   display: flex;
@@ -638,7 +665,7 @@ label.field {
   gap: 10px;
 }
 .stats > div {
-  background: #111912;
+  background: var(--elev);
   border-radius: 10px;
   border: 1px solid var(--border);
   padding: 12px;
@@ -698,7 +725,7 @@ label.field {
 }
 .draft-row {
   justify-content: space-between;
-  background: #121a14;
+  background: var(--elev);
   border-color: var(--border);
   font-size: 13px;
 }
@@ -708,8 +735,8 @@ label.field {
 }
 .draft-panel {
   padding: 14px;
-  border: 1px solid #3b5136;
-  background: #131e15;
+  border: 1px solid var(--border-strong);
+  background: var(--elev);
   border-radius: 12px;
   margin-top: 15px;
 }
@@ -730,9 +757,9 @@ label.field {
   font-weight: 550;
 }
 .callout {
-  border: 1px solid #455d42;
-  background: #203122;
-  color: #d8e5d5;
+  border: 1px solid var(--border-strong);
+  background: var(--hover);
+  color: var(--ink-soft);
   border-radius: 10px;
   display: flex;
   align-items: center;
@@ -769,9 +796,9 @@ label.field {
 }
 .sheet {
   color: var(--ink);
-  border: 1px solid #3e5140;
+  border: 1px solid var(--border-strong);
   border-radius: 18px;
-  background: #161e18;
+  background: var(--elev);
   width: min(540px, calc(100% - 28px));
   padding: 25px;
   max-height: 85dvh;
@@ -800,7 +827,7 @@ label.field {
 }
 .google-mark {
   font-size: 19px;
-  color: #b9f28c;
+  color: var(--accent);
 }
 .divider {
   text-align: center;
@@ -814,8 +841,8 @@ label.field {
   bottom: 22px;
   right: 22px;
   max-width: min(420px, calc(100vw - 36px));
-  background: #203624;
-  border: 1px solid #648a58;
+  background: var(--elev2);
+  border: 1px solid var(--accent-line);
   color: var(--ink);
   border-radius: 12px;
   padding: 13px 15px;
@@ -825,8 +852,8 @@ label.field {
   box-shadow: 0 12px 28px #0007;
 }
 .toast.error {
-  background: #452725;
-  border-color: #97605c;
+  background: var(--no-soft);
+  border-color: var(--no-line);
 }
 .toast > span {
   color: var(--green);
@@ -842,9 +869,9 @@ label.field {
   position: fixed;
   top: 89px;
   right: 24px;
-  background: #2d3c2e;
+  background: var(--elev2);
   padding: 8px 14px;
-  border: 1px solid #536d4a;
+  border: 1px solid var(--border-strong);
   border-radius: 99px;
   z-index: 22;
   font-size: 12px;
@@ -900,7 +927,7 @@ footer {
     padding: 4px 7px;
     border-right: 0;
     border-top: 1px solid var(--border);
-    background: #151e17;
+    background: var(--elev);
   }
   .sidebar > .brand,
   .sidebar > .side-label,
@@ -1038,8 +1065,8 @@ footer {
   }
 }
 .sheet-error {
-  background: #452725;
-  border: 1px solid #97605c;
+  background: var(--no-soft);
+  border: 1px solid var(--no-line);
   padding: 9px 12px;
   border-radius: 8px;
   color: var(--danger);
@@ -1070,9 +1097,9 @@ details > summary {
 }
 .practice-sample-note {
   padding: 11px 13px;
-  color: #c1d9b7;
-  background: #203122;
-  border: 1px solid #3b5136;
+  color: var(--ink-soft);
+  background: var(--hover);
+  border: 1px solid var(--border-strong);
   border-radius: 10px;
   font-size: 12px;
   margin: 14px 0;
@@ -1194,7 +1221,7 @@ details > summary {
   background: #1e3221;
   border-radius: 10px;
   padding: 12px;
-  color: #b9f28c;
+  color: var(--accent);
 }
 .practice-side-grid > div:last-child {
   background: #322421;
@@ -1309,7 +1336,7 @@ details > summary {
   z-index: 25;
   max-width: min(440px, calc(100vw - 34px));
   padding: 13px 16px;
-  border: 1px solid #536d4a;
+  border: 1px solid var(--border-strong);
   background: #243629;
   border-radius: 12px;
   box-shadow: 0 12px 28px #0007;
@@ -1318,8 +1345,8 @@ details > summary {
   display: flex;
   align-items: center;
   gap: 12px;
-  background: #452725;
-  border-color: #97605c;
+  background: var(--no-soft);
+  border-color: var(--no-line);
   color: var(--danger);
 }
 @media (max-width: 760px) {
@@ -1464,7 +1491,7 @@ details > summary {
 .parlay-metrics {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
-.skip-link { position: fixed; top: 10px; left: 10px; z-index: 100; transform: translateY(-160%); background: var(--green); color: #172312; padding: 12px 18px; border-radius: 8px; font-weight: 700; }
+.skip-link { position: fixed; top: 10px; left: 10px; z-index: 100; transform: translateY(-160%); background: var(--green); color: var(--accent-ink); padding: 12px 18px; border-radius: 8px; font-weight: 700; }
 .skip-link:focus { transform: translateY(0); }
 summary:focus-visible, [tabindex="0"]:focus-visible { outline: 2px solid var(--green); outline-offset: 3px; }
 .release-label { white-space: nowrap; }
@@ -1578,10 +1605,6 @@ summary:focus-visible, [tabindex="0"]:focus-visible { outline: 2px solid var(--g
 }
 
 /* Sledge: Solana-settled pools (Engineer A) */
-:root {
-  --yes: var(--green);
-  --no: #ff8f7a;
-}
 .yes {
   color: var(--yes);
 }
@@ -1651,7 +1674,7 @@ summary:focus-visible, [tabindex="0"]:focus-visible { outline: 2px solid var(--g
 .sledge-proposed,
 .sledge-disputed,
 .sledge-closed {
-  color: #ffd27a;
+  color: var(--warn);
 }
 .sledge-sheet {
   max-width: 560px;
@@ -1694,7 +1717,7 @@ summary:focus-visible, [tabindex="0"]:focus-visible { outline: 2px solid var(--g
   color: var(--yes);
 }
 .sledge-side.no.active {
-  background: #3a1d18;
+  background: var(--no-soft);
   border-color: var(--no);
   color: var(--no);
 }

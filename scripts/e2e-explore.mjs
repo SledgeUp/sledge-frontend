@@ -40,13 +40,13 @@ try {
   await host.page.getByRole("button", { name: "Sign in" }).first().click();
   await host.page.getByRole("button", { name: /Local burner/ }).click();
   await host.page.waitForFunction(() => !document.querySelector("dialog[open]"), null, { timeout: 30000 });
-  await host.page.getByRole("button", { name: /Groups/ }).first().click();
-  await host.page.getByRole("button", { name: "＋ Create group" }).last().click();
+  await host.page.locator(".rail-create").click();
   await dialog(host).locator('input[name="name"]').fill(GROUP);
   await dialog(host).locator('textarea[name="description"]').fill("Anyone can join. Cricket calls all season.");
   await dialog(host).locator('select[name="visibility"]').selectOption("public");
   await dialog(host).getByRole("button", { name: /Create group/ }).click();
   await host.page.waitForFunction(() => !document.querySelector("dialog[open]"), null, { timeout: 20000 });
+  await host.page.locator('.channel[data-channel="pools"]').click();
   await host.page.getByText("Pools · on Solana").waitFor({ timeout: 20000 });
 
   log("host creates a pool and a parlay in it");
@@ -54,27 +54,28 @@ try {
   await dialog(host).getByRole("button", { name: /Create pool/ }).click();
   await dialog(host).getByText("Back YES").waitFor({ timeout: 45000 });
   await dialog(host).getByRole("button", { name: "Close" }).click();
+  await host.page.locator('.channel[data-channel="parlays"]').click();
   await host.page.getByRole("button", { name: "＋ New parlay" }).click();
   await dialog(host).getByRole("button", { name: /Create parlay/ }).click();
-  await dialog(host).getByText("Your ticket").waitFor({ timeout: 45000 });
+  await dialog(host).getByText("Your ticket", { exact: true }).waitFor({ timeout: 45000 });
   await dialog(host).getByRole("button", { name: "Close" }).click();
 
   log("a signed-out visitor finds both on Explore");
   await visitor.page.goto(APP + "/", { waitUntil: "networkidle" });
-  const poolItem = visitor.page.locator(".explore-item", { hasText: GROUP }).first();
+  const poolItem = visitor.page.locator(".pm-card[data-pool-id]", { hasText: GROUP }).first();
   await poolItem.waitFor({ timeout: 30000 });
-  const parlayCard = visitor.page.locator(".sledge-card", { hasText: GROUP }).filter({ hasText: "legs" }).first();
+  const parlayCard = visitor.page.locator(".pm-parlay", { hasText: GROUP }).first();
   await parlayCard.waitFor({ timeout: 30000 });
   await poolItem.scrollIntoViewIfNeeded();
   await shot(visitor, "explore-signed-out");
 
   log("the pool card asks them to sign in; then they stake 3 on NO and join the group");
-  await poolItem.locator(".sledge-card").click();
+  await poolItem.locator(".pm-no").click();
   await visitor.page.getByRole("button", { name: /Local burner/ }).click();
   await visitor.page.waitForFunction(() => !document.querySelector("dialog[open]"), null, { timeout: 30000 });
   await visitor.page.waitForTimeout(1500);
-  await visitor.page.locator(".explore-item", { hasText: GROUP }).first().locator(".sledge-card").click();
-  await dialog(visitor).getByRole("button", { name: "Back NO" }).click();
+  await visitor.page.locator(".pm-card[data-pool-id]", { hasText: GROUP }).first().locator(".pm-no").click();
+  await dialog(visitor).getByRole("button", { name: /Stake 5\.00 on NO/ }).waitFor({ timeout: 20000 });
   await dialog(visitor).locator('input[aria-label="Amount"]').fill("3");
   await dialog(visitor).getByRole("button", { name: /Stake 3\.00 on NO/ }).click();
   await dialog(visitor).locator(".sledge-notice").waitFor({ timeout: 45000 });
@@ -83,11 +84,11 @@ try {
   await dialog(visitor).getByRole("button", { name: "Close" }).click();
 
   log("the parlay card opens the parlay inside the group");
-  await visitor.page.locator(".sledge-card", { hasText: GROUP }).filter({ hasText: "legs" }).first().click();
-  await dialog(visitor).getByText("Your ticket").waitFor({ timeout: 30000 });
+  await visitor.page.locator(".pm-parlay", { hasText: GROUP }).first().click();
+  await dialog(visitor).getByText("Your ticket", { exact: true }).waitFor({ timeout: 30000 });
   await shot(visitor, "parlay");
   await dialog(visitor).getByRole("button", { name: "Close" }).click();
-  await visitor.page.locator(".group-list", { hasText: GROUP }).waitFor({ timeout: 20000 });
+  await visitor.page.locator(`.rail-group[aria-label="${GROUP}"][data-role="member"]`).waitFor({ timeout: 20000 });
   console.log("E2E EXPLORE FLOW OK");
 } catch (e) {
   console.log("FAILED:", e.message.split("\n")[0]);
