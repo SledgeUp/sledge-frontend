@@ -14,10 +14,12 @@ import {
   type WalletLink,
 } from "@vertigo/consumer-contracts";
 import { solanaConfigured } from "../lib/solana-wallet";
-import { Bar, PoolCard, PoolSheet, SledgeSheet, WalletPicker, errText, money, until, useNow, useSolanaWallet } from "./sledge";
-import { StreamViewer } from "./sledge-stream";
+import { Bar, MarketCard, PoolSheet, Surface, WalletPicker, chance, errText, money, until, useNow, useSolanaWallet, volume } from "./sledge";
 
 type OpenGroup = (groupId: string, slipId?: string) => Promise<void>;
+type Side = "yes" | "no";
+const FILTERS = ["All", "Live", "Streams", "Cricket", "Football", "Ending soon", "Parlays"] as const;
+type Filter = (typeof FILTERS)[number];
 
 function LiveBadge({ replay }: { replay: boolean }) {
   return <span className={"live-badge" + (replay ? " replay" : "")}>{replay ? "REPLAY" : "LIVE"}</span>;
@@ -32,13 +34,13 @@ function MarketLine({ market, now }: { market: LiveMarket; now: number }) {
     <div className="live-market">
       <div className="spread">
         <b>{market.question}</b>
-        <span className="small muted">{left ? `closes in ${left}` : "closed"}</span>
+        <span className="pm-mini-chance">{chance(yes, no)}%</span>
       </div>
       <Bar yes={yes} no={no} />
       <div className="spread small">
-        <span className="yes">YES {money(yes, 0)}</span>
+        <span className="muted">{volume(yes + no)} USDC Vol.</span>
         <span className="muted">{(pool?.yesPeople ?? 0) + (pool?.noPeople ?? 0)} in</span>
-        <span className="no">NO {money(no, 0)}</span>
+        <span className="muted">{left ? `closes in ${left}` : "closed"}</span>
       </div>
     </div>
   );
@@ -66,12 +68,23 @@ function LiveCard({ match, now, onOpen }: { match: LiveMatchSummary; now: number
 
 // ------------------------------------------------------------------ explore
 
-export function ExploreLive({ profile, onLogin, onOpenGroup }: { profile: Profile | null; onLogin: () => void; onOpenGroup: OpenGroup }) {
+export function ExploreLive({
+  profile,
+  onLogin,
+  onOpenGroup,
+  onWatch,
+  onRoom,
+}: {
+  profile: Profile | null;
+  onLogin: () => void;
+  onOpenGroup: OpenGroup;
+  onWatch: (streamId: string) => void;
+  onRoom: (matchId: string) => void;
+}) {
   const [feed, setFeed] = useState<ExploreFeed | null>(null);
   const [error, setError] = useState("");
-  const [room, setRoom] = useState<string | null>(null);
-  const [pool, setPool] = useState<ExplorePool | null>(null);
-  const [watching, setWatching] = useState<string | null>(null);
+  const [pool, setPool] = useState<{ p: ExplorePool; side?: Side } | null>(null);
+  const [filter, setFilter] = useState<Filter>("All");
   const now = useNow(1000);
   const load = useCallback(async () => {
     try {
@@ -87,9 +100,30 @@ export function ExploreLive({ profile, onLogin, onOpenGroup }: { profile: Profil
     return () => window.clearInterval(t);
   }, [load]);
   if (!solanaConfigured) return null;
+  const show = (section: "streams" | "live" | "pools" | "parlays") =>
+    filter === "All" ||
+    (filter === "Streams" && section === "streams") ||
+    (filter === "Live" && (section === "live" || section === "streams")) ||
+    (filter === "Parlays" && section === "parlays") ||
+    ((filter === "Cricket" || filter === "Football" || filter === "Ending soon") && (section === "pools" || section === "live"));
+  const live = (feed?.live ?? []).filter((m) => filter !== "Cricket" && filter !== "Football" ? true : (m.sport === "cricket") === (filter === "Cricket"));
+  const pools = (feed?.pools ?? [])
+    .filter((p) => (filter === "Cricket" || filter === "Football" ? p.category === filter : true))
+    .filter((p) => (filter === "Ending soon" ? p.status === "open" && Date.parse(p.closeAt) - now < 86_400_000 : true))
+    .sort((a, b) => (filter === "Ending soon" ? Date.parse(a.closeAt) - Date.parse(b.closeAt) : 0));
+  const back = (p: ExplorePool, side?: Side) => (profile ? setPool({ p, side }) : onLogin());
   return (
     <>
-      {feed && feed.streams.length > 0 && (
+      <div className="chips explore-filters" role="group" aria-label="Filter markets">
+        {FILTERS.map((f) => (
+          <button key={f} className={"chip" + (filter === f ? " selected" : "")} aria-pressed={filter === f} onClick={() => setFilter(f)}>
+            {f === "Live" && <span className="live-dot" aria-hidden />}
+            {f}
+          </button>
+        ))}
+      </div>
+      {error && <p className="sheet-error">{error}</p>}
+      {show("streams") && feed && feed.streams.length > 0 && (
         <>
           <section className="section-head">
             <div>
@@ -97,16 +131,16 @@ export function ExploreLive({ profile, onLogin, onOpenGroup }: { profile: Profil
               <p className="muted">Hosts call the action live. Watch, chat and back their quick bets.</p>
             </div>
           </section>
-          <div className="sledge-grid">
+          <div className="stream-row">
             {feed.streams.map((s) => (
-              <button key={s.id} className="sledge-card live-card stream-card" onClick={() => setWatching(s.id)}>
-                <div className="spread">
-                  <span className="small muted">{s.groupName}</span>
+              <button key={s.id} className="sledge-card live-card stream-card" onClick={() => onWatch(s.id)}>
+                <div className="stream-thumb" aria-hidden>
                   <span className="live-badge">LIVE</span>
+                  <span className="chip">👀 {s.viewers}</span>
                 </div>
                 <h4>{s.title}</h4>
                 <span className="small muted">
-                  {s.hostName} · 👀 {s.viewers} watching
+                  {s.hostName} · {s.groupName} · 👀 {s.viewers} watching
                 </span>
                 {s.current ? <p className="small">Open bet: {s.current.question}</p> : <p className="small muted">Waiting for the next bet…</p>}
               </button>
@@ -114,56 +148,58 @@ export function ExploreLive({ profile, onLogin, onOpenGroup }: { profile: Profil
           </div>
         </>
       )}
-      <section className="section-head">
-        <div>
-          <h2>Live now</h2>
-          <p className="muted">Back a side every over or 10 minutes. Sledge opens and settles each micro-pool on Solana.</p>
-        </div>
-        <a className="button ghost small" href="/stats">
-          Live stats ↗
-        </a>
-      </section>
-      {error && <p className="sheet-error">{error}</p>}
-      {feed?.live.length ? (
-        <div className="sledge-grid">
-          {feed.live.map((m) => (
-            <LiveCard key={m.id} match={m} now={now} onOpen={() => setRoom(m.id)} />
-          ))}
-        </div>
-      ) : (
-        <p className="small muted">{feed ? "No live rooms right now." : "Loading live rooms…"}</p>
-      )}
-      {feed && feed.scores.length > 0 && (
-        <div className="live-scores">
-          {feed.scores.map((s) => (
-            <span key={s.id} className="chip">
-              <LiveBadge replay={false} /> {s.title}: {s.scoreline || s.status}
-            </span>
-          ))}
-          <span className="small muted">Scores: {feed.scores[0]!.source}</span>
-        </div>
-      )}
-
-      <section className="section-head">
-        <div>
-          <h2>Open pools</h2>
-          <p className="muted">Questions from public groups. Join in one tap and back a side.</p>
-        </div>
-      </section>
-      {feed?.pools.length ? (
-        <div className="sledge-grid">
-          {feed.pools.map((p) => (
-            <div key={p.id} className="explore-item">
-              <span className="small muted">{p.groupName}</span>
-              <PoolCard pool={p} now={now} onOpen={() => (profile ? setPool(p) : onLogin())} />
+      {show("live") && (
+        <>
+          <section className="section-head">
+            <div>
+              <h2>Live now</h2>
+              <p className="muted">Back a side every over or 10 minutes. Sledge opens and settles each micro-pool on Solana.</p>
             </div>
-          ))}
-        </div>
-      ) : (
-        <p className="small muted">{feed ? "No public pools yet. Start a public group and ask the first question." : ""}</p>
+            <a className="button ghost small" href="/stats">
+              Live stats ↗
+            </a>
+          </section>
+          {live.length ? (
+            <div className="sledge-grid">
+              {live.map((m) => (
+                <LiveCard key={m.id} match={m} now={now} onOpen={() => onRoom(m.id)} />
+              ))}
+            </div>
+          ) : (
+            <p className="small muted">{feed ? "No live rooms right now." : "Loading live rooms…"}</p>
+          )}
+          {feed && feed.scores.length > 0 && (
+            <div className="live-scores">
+              {feed.scores.map((s) => (
+                <span key={s.id} className="chip">
+                  <LiveBadge replay={false} /> {s.title}: {s.scoreline || s.status}
+                </span>
+              ))}
+              <span className="small muted">Scores: {feed.scores[0]!.source}</span>
+            </div>
+          )}
+        </>
       )}
-
-      {feed && feed.parlays.length > 0 && (
+      {show("pools") && (
+        <>
+          <section className="section-head">
+            <div>
+              <h2>{filter === "Ending soon" ? "Ending soon" : "Open pools"}</h2>
+              <p className="muted">Questions from public groups. Join in one tap and back a side.</p>
+            </div>
+          </section>
+          {pools.length ? (
+            <div className="pm-grid">
+              {pools.map((p) => (
+                <MarketCard key={p.id} pool={p} now={now} groupName={p.groupName} onOpen={() => back(p)} onBack={(side) => back(p, side)} />
+              ))}
+            </div>
+          ) : (
+            <p className="small muted">{feed ? "No public pools yet. Start a public group and ask the first question." : ""}</p>
+          )}
+        </>
+      )}
+      {show("parlays") && feed && feed.parlays.length > 0 && (
         <>
           <section className="section-head">
             <div>
@@ -171,34 +207,48 @@ export function ExploreLive({ profile, onLogin, onOpenGroup }: { profile: Profil
               <p className="muted">Pick every leg; tickets that hit split the pot.</p>
             </div>
           </section>
-          <div className="sledge-grid">
+          <div className="pm-grid">
             {feed.parlays.map((p) => (
-              <button key={p.id} className="sledge-card" onClick={() => (profile ? void onOpenGroup(p.groupId, p.id) : onLogin())}>
-                <span className="small muted">
-                  {p.groupName} · {p.legCount} legs
+              <button key={p.id} className="pm-card pm-parlay" onClick={() => (profile ? void onOpenGroup(p.groupId, p.id) : onLogin())}>
+                <span className="pm-cat">
+                  <b className="pm-group">{p.groupName}</b>
+                  {p.legCount} legs
                 </span>
-                <h4>{p.title}</h4>
-                <div className="spread small">
+                <span className="pm-title">{p.title}</span>
+                <div className="pm-foot">
                   <span>Ticket {money(p.entryFee)}</span>
-                  <span>
-                    {p.ticketCount} tickets · pot <b>{money(p.pot)}</b>
-                  </span>
+                  <span>{p.ticketCount} tickets</span>
+                  <span className="pm-vol">pot {money(p.pot)}</span>
                 </div>
               </button>
             ))}
           </div>
         </>
       )}
-
-      {room && <MatchRoom id={room} profile={profile} onLogin={onLogin} onClose={() => setRoom(null)} />}
-      {watching && <StreamViewer id={watching} profile={profile} onLogin={onLogin} onClose={() => setWatching(null)} />}
-      {pool && profile && <JoinAndStake poolId={pool.id} groupId={pool.groupId} profile={profile} onClose={() => setPool(null)} />}
+      {pool && profile && (
+        <JoinAndStake poolId={pool.p.id} groupId={pool.p.groupId} initialSide={pool.side} profile={profile} onClose={() => setPool(null)} />
+      )}
     </>
   );
 }
 
 /** Opens a pool from a public group: signs the wallet in if needed, joins the group, then stakes. */
-export function JoinAndStake({ poolId, groupId, profile, onClose }: { poolId: string; groupId: string; profile: Profile; onClose: () => void }) {
+export function JoinAndStake({
+  poolId,
+  groupId,
+  profile,
+  onClose,
+  initialSide,
+  join = true,
+}: {
+  poolId: string;
+  groupId: string;
+  profile: Profile;
+  onClose: () => void;
+  initialSide?: Side;
+  /** Join the (public) group before staking. Off for people already in the group. */
+  join?: boolean;
+}) {
   const [linked, setLinked] = useState<WalletLink[]>([]);
   const [picking, setPicking] = useState(false);
   const refreshLinked = useCallback(async () => setLinked(await request<WalletLink[]>("/wallets")), []);
@@ -208,7 +258,16 @@ export function JoinAndStake({ poolId, groupId, profile, onClose }: { poolId: st
   }, [refreshLinked]);
   return (
     <>
-      <PoolSheet id={poolId} profile={profile} wallet={wallet} joinGroupId={groupId} onConnect={() => setPicking(true)} onClose={onClose} />
+      <PoolSheet
+        key={poolId}
+        id={poolId}
+        initialSide={initialSide}
+        profile={profile}
+        wallet={wallet}
+        joinGroupId={join ? groupId : undefined}
+        onConnect={() => setPicking(true)}
+        onClose={onClose}
+      />
       {picking && (
         <WalletPicker
           signers={wallet.signers}
@@ -222,10 +281,22 @@ export function JoinAndStake({ poolId, groupId, profile, onClose }: { poolId: st
 
 // ------------------------------------------------------------------ match room
 
-export function MatchRoom({ id, profile, onLogin, onClose }: { id: string; profile: Profile | null; onLogin: () => void; onClose: () => void }) {
+export function MatchRoom({
+  id,
+  profile,
+  onLogin,
+  onClose,
+  variant = "sheet",
+}: {
+  id: string;
+  profile: Profile | null;
+  onLogin: () => void;
+  onClose: () => void;
+  variant?: "sheet" | "pane";
+}) {
   const [match, setMatch] = useState<LiveMatch | null>(null);
   const [error, setError] = useState("");
-  const [stake, setStake] = useState<{ poolId: string; groupId: string } | null>(null);
+  const [stake, setStake] = useState<{ poolId: string; groupId: string; side?: Side } | null>(null);
   const now = useNow(1000);
   const load = useCallback(async () => {
     try {
@@ -239,21 +310,25 @@ export function MatchRoom({ id, profile, onLogin, onClose }: { id: string; profi
     const t = window.setInterval(() => void load(), 3000);
     return () => window.clearInterval(t);
   }, [load]);
-  if (stake && profile) return <JoinAndStake poolId={stake.poolId} groupId={stake.groupId} profile={profile} onClose={() => setStake(null)} />;
+  // The stake sheet opens over the room, so the scoreboard keeps updating underneath.
+  const stakeSheet = stake && profile && (
+    <JoinAndStake poolId={stake.poolId} groupId={stake.groupId} initialSide={stake.side} profile={profile} onClose={() => setStake(null)} />
+  );
   if (!match)
     return (
-      <SledgeSheet title="Match room" onClose={onClose} error={error}>
+      <Surface variant={variant} title="Match room" onClose={onClose} error={error} testId="match-pane" className="match-pane">
         <p className="muted">Loading the match…</p>
-      </SledgeSheet>
+      </Surface>
     );
-  const back = (m: LiveMarket) => {
+  const back = (m: LiveMarket, side?: Side) => {
     if (!m.pool) return;
     if (!profile) return onLogin();
-    setStake({ poolId: m.pool.id, groupId: match.groupId });
+    setStake({ poolId: m.pool.id, groupId: match.groupId, side });
   };
   const opensIn = match.next ? until(match.next.opensAt, now) : null;
   return (
-    <SledgeSheet title={match.title} onClose={onClose} error={error}>
+    <>
+    <Surface variant={variant} title={match.title} onClose={onClose} error={error} testId="match-pane" className="match-pane">
       <div className="sledge-detail">
         <div className="live-header">
           <div className="spread">
@@ -289,19 +364,19 @@ export function MatchRoom({ id, profile, onLogin, onClose }: { id: string; profi
         {match.current ? (
           <div className="live-current">
             <h4 className="sledge-subhead">Open now</h4>
-            <MarketLine market={match.current} now={now} />
+            {match.current.pool ? (
+              <MarketCard
+                pool={match.current.pool}
+                now={now}
+                compact
+                onOpen={() => back(match.current!)}
+                onBack={until(match.current.closeAt, now) ? (side) => back(match.current!, side) : undefined}
+              />
+            ) : (
+              <MarketLine market={match.current} now={now} />
+            )}
             {until(match.current.closeAt, now) ? (
-              <>
-                <div className="sledge-sides">
-                  <button className="sledge-side yes" onClick={() => back(match.current!)}>
-                    Back YES
-                  </button>
-                  <button className="sledge-side no" onClick={() => back(match.current!)}>
-                    Back NO
-                  </button>
-                </div>
-                <p className="small muted">First stake comes with 50 free test USDC. No SOL needed.</p>
-              </>
+              <p className="small muted">First stake comes with 50 free test USDC. No SOL needed.</p>
             ) : (
               <p className="small muted">Entries closed. The next micro-pool opens with the next {match.sport === "cricket" ? "over" : "window"}.</p>
             )}
@@ -341,6 +416,8 @@ export function MatchRoom({ id, profile, onLogin, onClose }: { id: string; profi
           . Results are proposed by Sledge from this data; anyone who staked can object during the window.
         </p>
       </div>
-    </SledgeSheet>
+    </Surface>
+    {stakeSheet}
+    </>
   );
 }

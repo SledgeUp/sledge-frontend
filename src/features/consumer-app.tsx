@@ -33,8 +33,22 @@ import { ParlayPanel, ParlayPredictions } from "./parlay";
 import { CareAccount, GroupCare, Onboarding } from "./care";
 import { SledgePools, SledgeReceipts } from "./sledge";
 import { SledgeParlayReceipts, SledgeParlays } from "./sledge-parlays";
-import { ExploreLive } from "./sledge-live";
-import { GroupStreamBar, StreamViewer } from "./sledge-stream";
+import { ExploreLive, MatchRoom } from "./sledge-live";
+import { StreamStudio, StreamViewer, useGroupStream } from "./sledge-stream";
+import { ChatChannel } from "./chat";
+import {
+  ChannelSidebar,
+  GENERAL,
+  HomeSidebar,
+  MembersPanel,
+  Rail,
+  UserPanel,
+  navHash,
+  parseNav,
+  useChatHeads,
+  type Channel,
+  type Nav,
+} from "./shell";
 import {
   discoverSolanaWallets,
   linkSolanaWallet,
@@ -54,7 +68,6 @@ import {
   type Provider,
 } from "../lib/wallet";
 
-type Tab = "Explore" | "Groups" | "Predictions" | "Activity" | "Account";
 type MiniDraft = { id: string; name: string; revision: number };
 type Invite = {
   id: string;
@@ -158,9 +171,16 @@ function Sheet({
 }
 const categories = ["All", "Cricket", "Football", "Culture", "Technology"];
 export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
-  const [tab, setTab] = useState<Tab>("Explore");
-  // A live stream opened from a shared #stream=<id> link or a group's live banner.
-  const [streamLink, setStreamLink] = useState<string | null>(null);
+  // Where we are: home lists, a group channel, or a live pane. Mirrored in the URL hash.
+  const [nav, setNav] = useState<Nav>({ view: "home" });
+  const [navReady, setNavReady] = useState(false);
+  const lastChannel = useRef<Record<string, Channel>>({});
+  const routedOnLoad = useRef(false);
+  const [drawer, setDrawer] = useState(false);
+  const [showMembers, setShowMembers] = useState(true);
+  // The host's studio stays mounted while they browse other channels, so the stream keeps going.
+  const [studio, setStudio] = useState<{ group: GroupDetail } | null>(null);
+  const [studioLive, setStudioLive] = useState<{ live: boolean; viewers: number } | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null),
     [checking, setChecking] = useState(true);
   const [catalog, setCatalog] = useState<Catalog | null>(null),
@@ -192,7 +212,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
     roundId: string;
   } | null>(null);
   const [modal, setModal] = useState<
-    "login" | "wallet" | "create-group" | "edit-group" | null
+    "login" | "wallet" | "create-group" | "edit-group" | "invite" | "create-room" | null
   >(null);
   const [choices, setChoices] = useState<WalletChoice[]>([]);
   const [solanaSigners, setSolanaSigners] = useState<SolanaSigner[]>([]);
@@ -266,6 +286,12 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
   useEffect(() => {
     void refreshCatalog();
     void refreshIdentity();
+    const routed = parseNav(location.hash);
+    if (routed) {
+      routedOnLoad.current = true;
+      setNav(routed);
+    }
+    if (window.innerWidth < 1120) setShowMembers(false);
     const hash = new URLSearchParams(location.hash.slice(1));
     const token = hash.get("invite");
     if (token && /^[A-Za-z0-9_-]{43}$/.test(token)) {
@@ -280,8 +306,8 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
     }
     const sharedStream = hash.get("stream");
     if (sharedStream && /^[0-9a-f-]{36}$/i.test(sharedStream)) {
-      setStreamLink(sharedStream);
       history.replaceState(null, "", location.pathname + location.search);
+      setNav({ view: "stream", streamId: sharedStream });
     }
     const sharedSlip = hash.get("slip");
     if (sharedSlip && /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(sharedSlip)) {
@@ -315,6 +341,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
       });
       history.replaceState(null, "", location.pathname);
     }
+    setNavReady(true);
     if (!authConfigured) return;
     const {
       data: { subscription },
@@ -365,13 +392,20 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
       };
     }
   }, [invite]);
-  const refreshGroup = useCallback(async (id: string) => {
+  const refreshGroup = useCallback(async (id: string, channel?: Channel) => {
     const epoch = ++groupEpoch.current;
     const detail = await request<GroupDetail>("/groups/" + id);
     if (epoch !== groupEpoch.current) return;
     setGroup(detail);
     setDraft(old=>detail.role&&old?.groupId===id?old:null);
-    setTab("Groups");
+    // Open the group, keeping the current channel when we are already in it.
+    setNav((prev) =>
+      channel
+        ? { view: "group", groupId: id, channel }
+        : prev.view === "group" && prev.groupId === id
+          ? prev
+          : { view: "group", groupId: id, channel: lastChannel.current[id] ?? GENERAL },
+    );
     if (detail.role) {
       const list = await request<MiniDraft[]>("/groups/" + id + "/drafts");
       if (epoch === groupEpoch.current) setDrafts(list);
@@ -387,7 +421,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
   useEffect(()=>{
     if(checking||!profile||restoredWorkspace.current===profile.id)return;
     restoredWorkspace.current=profile.id;
-    if(invite||draftLink||practiceLink||sessionStorage.getItem("sledge-pool-link")||sessionStorage.getItem("sledge-slip-link"))return;
+    if(routedOnLoad.current||invite||draftLink||practiceLink||sessionStorage.getItem("sledge-pool-link")||sessionStorage.getItem("sledge-slip-link"))return;
     const key="vertigo-workspace:"+profile.id;
     const saved=sessionStorage.getItem(key);
     if(!saved)return;
@@ -408,12 +442,12 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
     })();
   },[checking,profile?.id,invite,draftLink,practiceLink,refreshGroup]);
   useEffect(()=>{
-    if(profile&&group?.role&&tab==="Groups")sessionStorage.setItem("vertigo-workspace:"+profile.id,JSON.stringify({groupId:group.id,draftId:draft?.groupId===group.id?draft.id:null}));
-  },[profile?.id,group?.id,group?.role,draft?.id,tab]);
+    if(profile&&group?.role&&nav.view==="group"&&nav.groupId===group.id)sessionStorage.setItem("vertigo-workspace:"+profile.id,JSON.stringify({groupId:group.id,draftId:draft?.groupId===group.id?draft.id:null}));
+  },[profile?.id,group?.id,group?.role,draft?.id,nav]);
   useEffect(() => {
     if (!checking && profile && practiceLink) {
       sessionStorage.removeItem("vertigo-practice-link");
-      void refreshGroup(practiceLink.groupId).catch((e) => {
+      void refreshGroup(practiceLink.groupId, { kind: "practice" }).catch((e) => {
         setPracticeLink(null);
         setNotice({ kind: "error", text: errText(e) });
       });
@@ -430,7 +464,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
           if (d.groupId !== link.groupId)
             throw new Error("This slip does not belong to that group.");
           if (epoch !== authEpoch.current) return;
-          await refreshGroup(link.groupId);
+          await refreshGroup(link.groupId, { kind: "slips" });
           if (epoch === authEpoch.current) setDraft(d);
         } catch (e) {
           if (epoch === authEpoch.current)
@@ -460,15 +494,14 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
     setNotice(null);
     setModal("login");
   };
-  const openTab = (next: Tab) => {
-    setTab(next);
+  const go = (next: Nav) => {
     setMarket(null);
     setModal(null);
-    if (next === "Activity" && profile)
-      void run(async () => setInbox(await request<Inbox[]>("/inbox")));
-    if (next === "Account" && profile)
-      void run(async () => setWallets(await request<WalletLink[]>("/wallets")));
-    if (next === "Groups") void refreshGroups();
+    setDrawer(false);
+    if (next.view === "group") lastChannel.current[next.groupId] = next.channel;
+    // Staking in a public group joins it, so refresh the rail when heading home or browsing.
+    if (next.view === "discover" || next.view === "home") void refreshGroups();
+    setNav(next);
   };
   const walletAction = (provider: Provider) =>
     run(async () => {
@@ -492,7 +525,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
       profileId.current = null;
       setProfile(null);
       clearPrivate();
-      setTab("Explore");
+      setNav({ view: "home" });
       setChecking(false);
       await refreshGroups();
     }, "Signed out.");
@@ -511,15 +544,16 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
         }, "You've joined the group.")
       : login();
   const canManage = group?.role === "owner" || group?.role === "host";
-  const selectGroup = (id: string) =>
-    run(async () => {
-      setPracticeLink(null);
-      setDraftLink(null);
-      setDraft(null);
-      setModerationReason("");
-      setNewInvite("");
-      await refreshGroup(id);
-    });
+  const selectGroup = (id: string) => {
+    setPracticeLink(null);
+    setDraftLink(null);
+    setDraft(null);
+    setModerationReason("");
+    setNewInvite("");
+    // Re-opening the group that is already loaded refreshes it (roles, rooms).
+    if (group?.id === id) void run(() => refreshGroup(id));
+    go({ view: "group", groupId: id, channel: lastChannel.current[id] ?? GENERAL });
+  };
   // A shared pool link (/pool/<address> -> #pool=<address>) opens that pool for group members.
   useEffect(() => {
     const address = sessionStorage.getItem("sledge-pool-link");
@@ -528,8 +562,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
     void request<{ id: string; groupId: string }>("/markets/by-address/" + address)
       .then(async (r) => {
         sessionStorage.setItem("sledge-open-pool", r.id);
-        setTab("Groups");
-        await refreshGroup(r.groupId);
+        await refreshGroup(r.groupId, { kind: "pools" });
       })
       .catch(() =>
         setNotice({ kind: "error", text: "Join the group to see this pool, or stake from the Blink." }),
@@ -544,8 +577,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
     void request<{ id: string; groupId: string }>("/markets/parlays/by-address/" + address)
       .then(async (r) => {
         sessionStorage.setItem("sledge-open-slip", r.id);
-        setTab("Groups");
-        await refreshGroup(r.groupId);
+        await refreshGroup(r.groupId, { kind: "parlays" });
       })
       .catch(() => setNotice({ kind: "error", text: "Join the group to see this parlay." }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -660,167 +692,164 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
     }, "Draft saved.");
   };
 
-  return (
-    <SheetStatus.Provider
-      value={{
-        error: notice?.kind === "error" ? notice.text : undefined,
-        busy,
-      }}
-    >
-      <div className="app">
-        <a className="skip-link" href="#main-content">Skip to main content</a>
-        <aside className="sidebar">
-          <a className="brand" href="/" aria-label="Sledge home">
-            <span className="brand-symbol">S</span>sledge<span>.</span>
-          </a>
-          <p className="eyebrow side-label">Workspace</p>
-          <nav aria-label="Main navigation">
-            {(["Explore", "Groups", "Predictions", "Activity"] as Tab[]).map(
-              (item, i) => (
-                <button
-                  key={item}
-                  className={"nav-button " + (tab === item ? "nav-active" : "")}
-                  aria-current={tab === item ? "page" : undefined}
-                  onClick={() => openTab(item)}
-                >
-                  <span aria-hidden>{["◉", "◫", "◇", "◴"][i]}</span>
-                  {item === "Predictions" ? "My predictions" : item}
-                </button>
-              ),
-            )}
-          </nav>
-          <button
-            className="button primary side-create"
-            onClick={() => (profile ? setModal("create-group") : login())}
-          >
-            ＋ Create group
-          </button>
-          <div className="sidebar-bottom">
-            <span className="small muted">
-              A prediction market for friends.{" "}
-              {solanaConfigured && <a href="/stats">Live stats ↗</a>}
-            </span>
-            <button
-              className={
-                "nav-button " + (tab === "Account" ? "nav-active" : "")
-              }
-              onClick={() => (profile ? openTab("Account") : login())}
-            >
-              <span className="avatar mini">
-                {profile ? initials(profile.displayName) : "○"}
-              </span>
-              {profile ? profile.displayName : "Sign in"}
-            </button>
-          </div>
-        </aside>
-        <main className="main" id="main-content" tabIndex={-1}>
-          <header className="topbar">
-            <div className="mobile-brand">
-              <b>
-                sledge<span>.</span>
-              </b>
-            </div>
-            <div className="breadcrumb">
-              Sledge <span>/</span>{" "}
-              {tab === "Predictions" ? "My predictions" : tab}
-            </div>
-            <div className="top-actions">
-              <span className="badge release-label" title={solanaConfigured?"Test USDC only; no real funds":practiceEnabled?"Non-redeemable practice credits; no real funds":"Execution is not connected"}>{solanaConfigured?(solanaCluster==="localnet"?"Solana local test":"Solana devnet"):practiceEnabled?"Practice":"Read only"}</span>
-              {checking ? (
-                <span className="muted small">Loading account…</span>
-              ) : profile ? (
-                <button
-                  className="account-button"
-                  onClick={() => openTab("Account")}
-                >
-                  <span className="avatar mini">
-                    {initials(profile.displayName)}
-                  </span>
-                  <span>{profile.displayName}</span>
-                </button>
-              ) : (
-                <button className="button primary" onClick={login}>
-                  Sign in
-                </button>
-              )}
-            </div>
-          </header>
-          <div className="content">
-            {invite && (
-              <section className="callout invite-banner">
-                <div>
-                  <b>
-                    {inviteName
-                      ? "You're invited to " + inviteName
-                      : "Group invitation"}
-                  </b>
-                  <p>
-                    {inviteError ||
-                      (inviteName
-                        ? "Join the group to see its rooms and predictions."
-                        : "Checking the invitation…")}
-                  </p>
-                </div>
-                <div className="actions">
-                  <button
-                    className="button primary"
-                    disabled={busy || !inviteName}
-                    onClick={acceptInvite}
-                  >
-                    {profile ? "Accept invite" : "Sign in to join"}
-                  </button>
-                  <button
-                    className="button ghost"
-                    onClick={() => {
-                      sessionStorage.removeItem("vertigo-invite");
-                      setInvite(null);
-                      setInviteName("");
-                      setInviteError("");
-                    }}
-                  >
-                    Dismiss
-                  </button>
-                </div>
-              </section>
-            )}
-            {tab === "Explore" && (
-              <>
-                <section className="hero">
-                  <div className="hero-art" aria-hidden />
-                  <span className="eyebrow">Predict together</span>
-                  <h1>
-                    Big calls.
-                    <br />
-                    Better company.
-                  </h1>
-                  <p>
-                    Pick a side, challenge your friends and create your own
-                    prediction group.
-                  </p>
-                  <button
-                    className="button primary"
-                    onClick={() =>
-                      profile ? setModal("create-group") : login()
-                    }
-                  >
-                    Start a group <span>↗</span>
-                  </button>
-                </section>
-                {profile&&<Onboarding key={profile.id} profile={profile} onGroup={()=>setModal("create-group")} onAccount={()=>openTab("Account")} onExploreGroups={()=>openTab("Groups")}/>}
-                {solanaConfigured && (
-                  <ExploreLive
-                    key={profile?.id ?? "guest"}
-                    profile={profile}
-                    onLogin={login}
-                    onOpenGroup={async (groupId, slipId) => {
-                      await post("/groups/" + groupId + "/join").catch(() => undefined);
-                      if (slipId) sessionStorage.setItem("sledge-open-slip", slipId);
-                      setTab("Groups");
-                      await refreshGroup(groupId);
-                      await refreshGroups();
-                    }}
-                  />
-                )}
+  // ---------------------------------------------------------------- navigation side effects
+  // Mirror navigation in the hash (no reloads: a reload would drop a local burner wallet).
+  useEffect(() => {
+    if (!navReady) return;
+    const next = navHash(nav);
+    if (location.hash !== next) history.pushState(null, "", next || location.pathname + location.search);
+  }, [nav, navReady]);
+  useEffect(() => {
+    const onPop = () => setNav(parseNav(location.hash) ?? { view: "home" });
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+  // Load the group a route points at (first visit, back/forward, or after signing in).
+  const groupLoad = useRef<string | null>(null);
+  useEffect(() => {
+    if (checking || nav.view !== "group" || group?.id === nav.groupId || groupLoad.current === nav.groupId) return;
+    const id = nav.groupId;
+    groupLoad.current = id;
+    void refreshGroup(id)
+      .catch((e) => {
+        setNotice({ kind: "error", text: errText(e) });
+        setNav({ view: "home" });
+      })
+      .finally(() => {
+        if (groupLoad.current === id) groupLoad.current = null;
+      });
+  }, [checking, nav, group?.id, refreshGroup]);
+  useEffect(() => {
+    if (!profile) return;
+    if (nav.view === "account") void request<WalletLink[]>("/wallets").then(setWallets).catch(() => undefined);
+    if (nav.view === "activity" || nav.view === "home") void request<Inbox[]>("/inbox").then(setInbox).catch(() => undefined);
+  }, [nav.view, profile?.id]);
+  // Keep the open group's members and rooms current (someone joins, a room is added).
+  useEffect(() => {
+    if (!profile || nav.view !== "group" || group?.id !== nav.groupId || !group.role) return;
+    const id = group.id;
+    const t = window.setInterval(() => {
+      if (document.hidden) return;
+      void request<GroupDetail>("/groups/" + id)
+        .then((d) => setGroup((g) => (g?.id === id ? d : g)))
+        .catch(() => undefined);
+    }, 20000);
+    return () => window.clearInterval(t);
+  }, [profile?.id, nav, group?.id, group?.role]);
+  // A studio that never went live closes when the host leaves the stage.
+  useEffect(() => {
+    if (!studio || studioLive) return;
+    if (!(nav.view === "group" && nav.groupId === studio.group.id && nav.channel.kind === "live")) setStudio(null);
+  }, [nav, studio, studioLive]);
+
+  const inGroup = nav.view === "group" ? nav : null;
+  const shownGroup = inGroup && group?.id === inGroup.groupId ? group : null;
+  const heads = useChatHeads(!!profile, shownGroup?.role ? shownGroup.id : null);
+  const groupStream = useGroupStream(shownGroup?.role && profile && solanaConfigured ? shownGroup.id : null);
+  const myGroups = groups.filter((g) => g.role);
+  const unreadInbox = inbox.filter((i) => !i.readAt).length;
+  const joinGroup = (g: GroupDetail) =>
+    profile
+      ? void run(async () => {
+          await post("/groups/" + g.id + "/join");
+          await refreshCurrent();
+          await refreshGroups();
+        }, "Group joined.")
+      : login();
+  const reasonBody = () => (moderationReason.trim().length >= 3 ? { reason: moderationReason.trim() } : {});
+  const changeRole = (userId: string, role: "host" | "member") => {
+    if (!group) return;
+    const g = group;
+    void run(async () => {
+      await post("/groups/" + g.id + "/members/" + userId + "/role", { role, ...reasonBody() });
+      await refreshCurrent();
+    }, "Role updated.");
+  };
+  const removeMember = (userId: string) => {
+    if (!group || !window.confirm("Remove this member from the group?")) return;
+    const g = group;
+    void run(async () => {
+      await post("/groups/" + g.id + "/members/" + userId + "/remove", reasonBody());
+      await refreshCurrent();
+    }, "Member removed.");
+  };
+  const channelNames: Record<Channel["kind"], string> = {
+    general: "general",
+    room: "room",
+    pools: "pools",
+    parlays: "parlays",
+    live: "watch-along",
+    settings: "Group settings",
+    practice: "practice",
+    slips: "slips",
+  };
+  const head = (() => {
+    if (inGroup) {
+      const c = inGroup.channel;
+      const room = c.kind === "room" ? shownGroup?.rooms.find((r) => r.id === c.roomId) : undefined;
+      return {
+        icon: c.kind === "live" ? "🎙" : c.kind === "settings" ? "⚙" : c.kind === "pools" ? "◎" : c.kind === "parlays" ? "▤" : "#",
+        title: room?.name ?? channelNames[c.kind],
+        topic:
+          c.kind === "general"
+            ? shownGroup?.description
+            : c.kind === "room"
+              ? room?.description
+              : c.kind === "pools"
+                ? "Back Yes or No. Winners split the losing side. No house."
+                : c.kind === "parlays"
+                  ? "Pick every leg; tickets that hit split the pot."
+                  : c.kind === "live"
+                    ? "The host's camera or commentary, with quick bets"
+                    : undefined,
+      };
+    }
+    const titles: Record<Exclude<Nav["view"], "group">, { icon: string; title: string; topic?: string }> = {
+      home: { icon: "◉", title: "Explore", topic: "Live streams, live matches and open pools from public groups" },
+      discover: { icon: "🧭", title: "Discover groups", topic: "Public groups you can join, and the ones you're in" },
+      predictions: { icon: "◇", title: "My predictions", topic: "Your entries, results and receipts" },
+      activity: { icon: "🔔", title: "Activity", topic: "Updates from your groups and predictions" },
+      account: { icon: "⚙", title: "Account", topic: "Your identity and linked wallets" },
+      match: { icon: "🏏", title: "Live match" },
+      stream: { icon: "🔴", title: "Live stream" },
+    };
+    return titles[nav.view as Exclude<Nav["view"], "group">];
+  })();
+  const membersAllowed = !!shownGroup && !!inGroup && !["live", "settings"].includes(inGroup.channel.kind);
+  const bleed =
+    nav.view === "match" ||
+    nav.view === "stream" ||
+    (!!shownGroup && !!inGroup && ["general", "room", "live"].includes(inGroup.channel.kind) && !!profile);
+
+
+  const homeView = (
+    <div className="pad home">
+      <section className="home-hero">
+        <div>
+          <span className="eyebrow">Predict together</span>
+          <h2>Big calls. Better company.</h2>
+          <p className="muted">Watch together, talk trash and back it. Test USDC on Solana, settled on-chain, no house.</p>
+        </div>
+        <button className="button primary" onClick={() => (profile ? setModal("create-group") : login())}>
+          Start a group <span>↗</span>
+        </button>
+      </section>
+      {profile&&<Onboarding key={"onboarding:"+profile.id} profile={profile} onGroup={()=>setModal("create-group")} onAccount={()=>go({ view: "account" })} onExploreGroups={()=>go({ view: "discover" })}/>}
+      {solanaConfigured && (
+        <ExploreLive
+          key={"explore:" + (profile?.id ?? "guest")}
+          profile={profile}
+          onLogin={login}
+          onWatch={(streamId) => go({ view: "stream", streamId })}
+          onRoom={(matchId) => go({ view: "match", matchId })}
+          onOpenGroup={async (groupId, slipId) => {
+            await post("/groups/" + groupId + "/join").catch(() => undefined);
+            if (slipId) sessionStorage.setItem("sledge-open-slip", slipId);
+            await refreshGroup(groupId, slipId ? { kind: "parlays" } : GENERAL);
+            await refreshGroups();
+          }}
+        />
+      )}
                 {(practiceEnabled || !solanaConfigured) && (
                 <>
                 <section className="section-head">
@@ -945,7 +974,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
                 )}
                 {practiceEnabled && (
                   <PracticeExplore
-                    key={profile?.id ?? "guest"}
+                    key={"practice:" + (profile?.id ?? "guest")}
                     profile={profile}
                     category={category}
                     query={query}
@@ -961,183 +990,80 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
                     }}
                   />
                 )}
-              </>
-            )}
-            {tab === "Groups" && (
-              <>
-                <div className="page-head">
-                  <div>
-                    <p className="eyebrow">Your community</p>
-                    <h1>Groups</h1>
-                    <p>Spaces to make predictions with friends.</p>
-                  </div>
-                  <button
-                    className="button primary"
-                    onClick={() =>
-                      profile ? setModal("create-group") : login()
-                    }
-                  >
-                    ＋ Create group
-                  </button>
-                </div>
-                {groupsError && (
-                  <div className="callout">
-                    <p>{groupsError}</p>
-                    <button
-                      className="button"
-                      onClick={() => void refreshGroups()}
-                    >
-                      Retry
-                    </button>
-                  </div>
-                )}
-                <div className="group-layout">
-                  <section className="group-list">
-                    <h3>Discover &amp; joined</h3>
-                    {groups.length ? (
-                      groups.map((g) => (
-                        <button
-                          className={
-                            "group-item " +
-                            (group?.id === g.id ? "current" : "")
-                          }
-                          key={g.id}
-                          disabled={busy}
-                          onClick={() => selectGroup(g.id)}
-                        >
-                          <span className="avatar">{initials(g.name)}</span>
-                          <span>
-                            <b>{g.name}</b>
-                            <small>
-                              {g.visibility === "private"
-                                ? "Invite-only"
-                                : "Public"}{" "}
-                              · {g.role ?? "Discover"}
-                            </small>
-                          </span>
-                          <span>›</span>
-                        </button>
-                      ))
-                    ) : (
-                      <Empty title="No groups yet">
-                        Create one, or join with an invitation.
-                      </Empty>
-                    )}
-                  </section>
-                  <section className="group-panel">
-                    {!group ? (
-                      <Empty title="Choose a group">
-                        Your rooms, teams and shared drafts will appear here.
-                      </Empty>
-                    ) : (
-                      <>
-                        <div className="group-heading">
-                          <span className="avatar large">
-                            {initials(group.name)}
-                          </span>
-                          <div>
-                            <span className="badge">
-                              {group.visibility === "private"
-                                ? "Invite-only"
-                                : "Open group"}
-                            </span>
-                            <h2>{group.name}</h2>
-                            <p>
-                              {group.description ||
-                                "A space for your predictions."}
-                            </p>
-                          </div>
-                          {canManage && (
-                            <button
-                              className="button ghost"
-                              onClick={() => setModal("edit-group")}
-                            >
-                              Edit
-                            </button>
-                          )}
-                        </div>
-                        {!group.role ? (
-                          <>
-                            <div className="callout">
-                              <p>
-                                Join this public group to see member details and
-                                participate.
-                              </p>
-                              <button
-                                className="button primary"
-                                disabled={busy}
-                                onClick={() =>
-                                  profile
-                                    ? void run(async () => {
-                                        await post(
-                                          "/groups/" + group.id + "/join",
-                                        );
-                                        await refreshCurrent();
-                                      }, "Group joined.")
-                                    : login()
-                                }
-                              >
-                                Join group
-                              </button>
-                            </div>
-                            {profile && practiceEnabled && (
-                              <PracticeGroup
-                                key={profile.id + ":" + group.id}
-                                group={group}
-                                profile={profile}
-                              />
-                            )}
-                          </>
-                        ) : (
-                          <>
-                            <div className="stats">
-                              <div>
-                                <strong>{group.members.length}</strong>
-                                <span>Members</span>
-                              </div>
-                              <div>
-                                <strong>{group.rooms.length}</strong>
-                                <span>Rooms</span>
-                              </div>
-                              <div>
-                                <strong>{group.teams.length}</strong>
-                                <span>Teams</span>
-                              </div>
-                            </div>
-                            {profile && solanaConfigured && (
-                              <GroupStreamBar
-                                key={"stream:" + profile.id + ":" + group.id}
-                                group={group}
-                                profile={profile}
-                                onWatch={setStreamLink}
-                              />
-                            )}
-                            {profile && (
-                              <SledgePools
-                                key={"sledge:" + profile.id + ":" + group.id}
-                                group={group}
-                                profile={profile}
-                              />
-                            )}
-                            {profile && (
-                              <SledgeParlays
-                                key={"parlays:" + profile.id + ":" + group.id}
-                                group={group}
-                                profile={profile}
-                              />
-                            )}
-                            {profile && practiceEnabled && (
-                              <PracticeGroup
-                                key={profile.id + ":" + group.id}
-                                group={group}
-                                profile={profile}
-                                initialRoundId={
-                                  practiceLink?.groupId === group.id
-                                    ? practiceLink.roundId
-                                    : undefined
-                                }
-                              />
-                            )}
+    </div>
+  );
+
+  const discoverView = (
+    <div className="pad">
+      {groupsError && (
+        <div className="callout">
+          <p>{groupsError}</p>
+          <button className="button" onClick={() => void refreshGroups()}>
+            Retry
+          </button>
+        </div>
+      )}
+      <div className="spread discover-head">
+        <p className="muted">Open a public group to read its chat, or join with an invitation.</p>
+        <button className="button primary" onClick={() => (profile ? setModal("create-group") : login())}>
+          ＋ Create group
+        </button>
+      </div>
+      <section className="group-list">
+        {groups.length ? (
+          groups.map((g) => (
+            <button className={"group-item " + (group?.id === g.id ? "current" : "")} key={g.id} disabled={busy} onClick={() => selectGroup(g.id)}>
+              <span className="avatar">{initials(g.name)}</span>
+              <span>
+                <b>{g.name}</b>
+                <small>
+                  {g.visibility === "private" ? "Invite-only" : "Public"} · {g.role ?? "Discover"}
+                </small>
+              </span>
+              <span>›</span>
+            </button>
+          ))
+        ) : (
+          <Empty title="No groups yet">Create one, or join with an invitation.</Empty>
+        )}
+      </section>
+    </div>
+  );
+
+  const settingsView = (group: GroupDetail) => (
+    <div className="pad settings">
+      <div className="group-heading">
+        <span className="avatar large">{initials(group.name)}</span>
+        <div>
+          <span className="badge">{group.visibility === "private" ? "Invite-only" : "Open group"}</span>
+          <h2>{group.name}</h2>
+          <p>{group.description || "A space for your predictions."}</p>
+        </div>
+        {canManage && (
+          <div className="actions">
+            <button className="button" onClick={() => setModal("invite")}>
+              Invite people
+            </button>
+            <button className="button ghost" onClick={() => setModal("edit-group")}>
+              Edit
+            </button>
+          </div>
+        )}
+      </div>
+      <div className="stats">
+        <div>
+          <strong>{group.members.length}</strong>
+          <span>Members</span>
+        </div>
+        <div>
+          <strong>{group.rooms.length}</strong>
+          <span>Rooms</span>
+        </div>
+        <div>
+          <strong>{group.teams.length}</strong>
+          <span>Teams</span>
+        </div>
+      </div>
                             <div className="subsection">
                               <div className="spread">
                                 <h3>Rooms</h3>
@@ -1309,6 +1235,233 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
                                 </button>
                               </form>
                             </div>
+                            <div className="subsection">
+                              <h3>Members</h3>
+                              {canManage&&<label className="field"><span>Moderation reason (optional; recorded in host audit)</span><input maxLength={500} value={moderationReason} onChange={e=>setModerationReason(e.target.value)} placeholder="Why are you changing this member's access?"/></label>}
+                              {group.members.map((m) => (
+                                <div className="list-row" key={m.userId}>
+                                  <div className="row">
+                                    <span className="avatar mini">
+                                      {initials(m.displayName)}
+                                    </span>
+                                    <div>
+                                      <b>{m.displayName}</b>
+                                      <p>{m.role}</p>
+                                    </div>
+                                  </div>
+                                  <div className="actions">
+                                    {group.role === "owner" &&
+                                      m.role !== "owner" && (
+                                        <button
+                                          className="button small"
+                                          disabled={busy}
+                                          onClick={() =>
+                                            void run(async () => {
+                                              await post(
+                                                "/groups/" +
+                                                  group.id +
+                                                  "/members/" +
+                                                  m.userId +
+                                                  "/role",
+                                                {
+                                                  role:
+                                                    m.role === "host"
+                                                      ? "member"
+                                                      : "host",
+                                                  ...(moderationReason.trim().length>=3?{reason:moderationReason.trim()}:{}),
+                                                },
+                                              );
+                                              await refreshCurrent();
+                                            }, "Role updated.")
+                                          }
+                                        >
+                                          {m.role === "host"
+                                            ? "Make member"
+                                            : "Make host"}
+                                        </button>
+                                      )}
+                                    {canManage &&
+                                      m.role !== "owner" &&
+                                      (group.role === "owner" ||
+                                        m.role === "member") && (
+                                        <button
+                                          className="button ghost small"
+                                          disabled={busy}
+                                          onClick={() => {
+                                            if (
+                                              window.confirm(
+                                                "Remove this member from the group?",
+                                              )
+                                            )
+                                              void run(async () => {
+                                                await post(
+                                                  "/groups/" +
+                                                    group.id +
+                                                    "/members/" +
+                                                    m.userId +
+                                                    "/remove",
+                                                  moderationReason.trim().length>=3?{reason:moderationReason.trim()}:{},
+                                                );
+                                                if (m.userId === profile?.id) {
+                                                  setGroup(null);
+                                                  setDraft(null);
+                                                  await refreshGroups();
+                                                } else await refreshCurrent();
+                                              }, "Member removed.");
+                                          }}
+                                        >
+                                          Remove
+                                        </button>
+                                      )}
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+      {profile&&<GroupCare key={profile.id+":"+group.id} group={group} profile={profile}/>}
+    </div>
+  );
+
+  const liveView = (group: GroupDetail) => {
+    if (studio?.group.id === group.id) return null;
+    const live = groupStream.live;
+    const canHost = group.role === "owner" || group.role === "host";
+    if (live)
+      return (
+        <>
+          {canHost && profile && live.hostName === profile.displayName && (
+            <div className="resume-bar">
+              <span className="small muted">Hosting this stream? Pick up where you left off.</span>
+              <button className="button small" onClick={() => setStudio({ group })}>
+                Resume as host
+              </button>
+            </div>
+          )}
+          <StreamViewer key={live.id} id={live.id} variant="pane" profile={profile} onLogin={login} onClose={() => go({ view: "group", groupId: group.id, channel: GENERAL })} />
+        </>
+      );
+    return (
+      <div className="pad">
+        <div className="stage-empty">
+          <span className="stage-icon" aria-hidden>
+            🎙
+          </span>
+          <h2>{canHost ? "Go live for your group" : "No one is live right now"}</h2>
+          <p className="muted">
+            {canHost
+              ? "Stream your camera or commentary, fire quick bets and call them live. Your group backs them on Solana."
+              : "When a host goes live, the stream shows up here and in #general."}
+          </p>
+          {canHost && (
+            <button className="button primary" onClick={() => setStudio({ group })}>
+              🔴 Go live
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  };
+
+  const groupView = (group: GroupDetail, channel: Channel) => {
+    if (!profile)
+      return (
+        <div className="pad">
+          <div className="callout">
+            <p>Sign in to see {group.name}&apos;s chat, pools and streams.</p>
+            <button className="button primary" onClick={login}>
+              Sign in
+            </button>
+          </div>
+        </div>
+      );
+    if (!group.role && channel.kind !== "general")
+      return (
+        <div className="pad">
+          <div className="callout">
+            <p>Join this public group to back its pools, watch its streams and chat.</p>
+            <button className="button primary" disabled={busy} onClick={() => joinGroup(group)}>
+              Join group
+            </button>
+          </div>
+        </div>
+      );
+    const toParlays = () => go({ view: "group", groupId: group.id, channel: { kind: "parlays" } });
+    const toLive = () => go({ view: "group", groupId: group.id, channel: { kind: "live" } });
+    switch (channel.kind) {
+      case "general":
+        return (
+          <ChatChannel
+            key={"chat:" + group.id}
+            group={group}
+            profile={profile}
+            roomId={null}
+            channelName="general"
+            topic={group.description}
+            onJoin={() => joinGroup(group)}
+            onOpenParlays={toParlays}
+            onWatch={toLive}
+          />
+        );
+      case "room": {
+        const room = group.rooms.find((r) => r.id === channel.roomId);
+        if (!room)
+          return (
+            <div className="pad">
+              <Empty title="Room not found">It may have been renamed or removed.</Empty>
+            </div>
+          );
+        return (
+          <>
+            {solanaConfigured && (
+              <div className="room-pools">
+                <SledgePools key={"room-pools:" + room.id} group={group} profile={profile} roomId={room.id} compact />
+              </div>
+            )}
+            <ChatChannel
+              key={"chat:" + room.id}
+              group={group}
+              profile={profile}
+              roomId={room.id}
+              channelName={room.name}
+              topic={room.description}
+              onJoin={() => joinGroup(group)}
+              onOpenParlays={toParlays}
+              onWatch={toLive}
+            />
+          </>
+        );
+      }
+      case "pools":
+        return (
+          <div className="pad">
+            <SledgePools key={"sledge:" + profile.id + ":" + group.id} group={group} profile={profile} />
+          </div>
+        );
+      case "parlays":
+        return (
+          <div className="pad">
+            <SledgeParlays key={"parlays:" + profile.id + ":" + group.id} group={group} profile={profile} />
+          </div>
+        );
+      case "live":
+        return liveView(group);
+      case "settings":
+        return settingsView(group);
+      case "practice":
+        return (
+          <div className="pad">
+            {practiceEnabled && (
+              <PracticeGroup
+                key={profile.id + ":" + group.id}
+                group={group}
+                profile={profile}
+                initialRoundId={practiceLink?.groupId === group.id ? practiceLink.roundId : undefined}
+              />
+            )}
+          </div>
+        );
+      case "slips":
+        return (
+          <div className="pad">
                             {/* On-chain parlays replace the practice slips when Solana is configured. */}
                             {!solanaConfigured && (
                             <div className="subsection">
@@ -1563,212 +1716,20 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
                               )}
                             </div>
                             )}
-                            <div className="subsection">
-                              <h3>Members</h3>
-                              {canManage&&<label className="field"><span>Moderation reason (optional; recorded in host audit)</span><input maxLength={500} value={moderationReason} onChange={e=>setModerationReason(e.target.value)} placeholder="Why are you changing this member's access?"/></label>}
-                              {group.members.map((m) => (
-                                <div className="list-row" key={m.userId}>
-                                  <div className="row">
-                                    <span className="avatar mini">
-                                      {initials(m.displayName)}
-                                    </span>
-                                    <div>
-                                      <b>{m.displayName}</b>
-                                      <p>{m.role}</p>
-                                    </div>
-                                  </div>
-                                  <div className="actions">
-                                    {group.role === "owner" &&
-                                      m.role !== "owner" && (
-                                        <button
-                                          className="button small"
-                                          disabled={busy}
-                                          onClick={() =>
-                                            void run(async () => {
-                                              await post(
-                                                "/groups/" +
-                                                  group.id +
-                                                  "/members/" +
-                                                  m.userId +
-                                                  "/role",
-                                                {
-                                                  role:
-                                                    m.role === "host"
-                                                      ? "member"
-                                                      : "host",
-                                                  ...(moderationReason.trim().length>=3?{reason:moderationReason.trim()}:{}),
-                                                },
-                                              );
-                                              await refreshCurrent();
-                                            }, "Role updated.")
-                                          }
-                                        >
-                                          {m.role === "host"
-                                            ? "Make member"
-                                            : "Make host"}
-                                        </button>
-                                      )}
-                                    {canManage &&
-                                      m.role !== "owner" &&
-                                      (group.role === "owner" ||
-                                        m.role === "member") && (
-                                        <button
-                                          className="button ghost small"
-                                          disabled={busy}
-                                          onClick={() => {
-                                            if (
-                                              window.confirm(
-                                                "Remove this member from the group?",
-                                              )
-                                            )
-                                              void run(async () => {
-                                                await post(
-                                                  "/groups/" +
-                                                    group.id +
-                                                    "/members/" +
-                                                    m.userId +
-                                                    "/remove",
-                                                  moderationReason.trim().length>=3?{reason:moderationReason.trim()}:{},
-                                                );
-                                                if (m.userId === profile?.id) {
-                                                  setGroup(null);
-                                                  setDraft(null);
-                                                  await refreshGroups();
-                                                } else await refreshCurrent();
-                                              }, "Member removed.");
-                                          }}
-                                        >
-                                          Remove
-                                        </button>
-                                      )}
-                                  </div>
-                                </div>
-                              ))}
-                            </div>
-                            {canManage && (
-                              <div className="subsection">
-                                <h3>Invite friends</h3>
-                                <p className="muted">
-                                  Create a link with a limited number of uses
-                                  and an expiry.
-                                </p>
-                                <form
-                                  className="inline-form"
-                                  onSubmit={(e) => {
-                                    const f = formData(e);
-                                    void run(async () => {
-                                      const r = await post<{ token: string }>(
-                                        "/groups/" + group.id + "/invites",
-                                        {
-                                          hours: Number(f.get("hours")),
-                                          maxUses: Number(f.get("uses")),
-                                        },
-                                      );
-                                      setNewInvite(
-                                        location.origin + "/#invite=" + r.token,
-                                      );
-                                      await refreshCurrent();
-                                    }, "Invite created.");
-                                  }}
-                                >
-                                  <select
-                                    name="hours"
-                                    aria-label="Invite expiration"
-                                  >
-                                    <option value="24">24 hours</option>
-                                    <option value="72">3 days</option>
-                                    <option value="168">7 days</option>
-                                  </select>
-                                  <input
-                                    name="uses"
-                                    type="number"
-                                    min="1"
-                                    max="50"
-                                    defaultValue="5"
-                                    aria-label="Maximum invite uses"
-                                  />
-                                  <button
-                                    className="button primary"
-                                    disabled={busy}
-                                  >
-                                    Generate invite
-                                  </button>
-                                </form>
-                                {newInvite && (
-                                  <div className="invite-link">
-                                    <input
-                                      readOnly
-                                      value={newInvite}
-                                      aria-label="Invitation link"
-                                      onFocus={(e) => e.target.select()}
-                                    />
-                                    <button
-                                      className="button"
-                                      onClick={() =>
-                                        void run(async () => {
-                                          await navigator.clipboard.writeText(
-                                            newInvite,
-                                          );
-                                        }, "Link copied.")
-                                      }
-                                    >
-                                      Copy
-                                    </button>
-                                    <a
-                                      className="button"
-                                      href={`https://wa.me/?text=${encodeURIComponent("Join my Sledge group: " + newInvite)}`}
-                                      target="_blank"
-                                      rel="noreferrer"
-                                    >
-                                      WhatsApp
-                                    </a>
-                                  </div>
-                                )}
-                                {invites.map((i) => (
-                                  <div key={i.id} className="list-row">
-                                    <div>
-                                      <b>
-                                        {i.revoked
-                                          ? "Revoked invitation"
-                                          : "Invitation"}
-                                      </b>
-                                      <p>
-                                        {i.uses}/{i.maxUses} used · expires{" "}
-                                        {date(i.expiresAt)}
-                                      </p>
-                                    </div>
-                                    {!i.revoked && (
-                                      <button
-                                        className="button ghost small"
-                                        disabled={busy}
-                                        onClick={() =>
-                                          void run(async () => {
-                                            await post(
-                                              "/invites/" + i.id + "/revoke",
-                                              moderationReason.trim().length>=3?{reason:moderationReason.trim()}:{},
-                                            );
-                                            setNewInvite("");
-                                            await refreshCurrent();
-                                          }, "Invite revoked.")
-                                        }
-                                      >
-                                        Revoke
-                                      </button>
-                                    )}
-                                  </div>
-                                ))}
-                              </div>
-                            )}
-                          </>
-                        )}
-                        {profile&&<GroupCare key={profile.id+":"+group.id} group={group} profile={profile}/>}
-                      </>
-                    )}
-                  </section>
-                </div>
-              </>
-            )}
-            {tab === "Predictions" && (
+          </div>
+        );
+    }
+  };
+
+  const content = (() => {
+    switch (nav.view) {
+      case "home":
+        return homeView;
+      case "discover":
+        return discoverView;
+      case "predictions":
+        return (
+          <div className="pad">
               <>
                 <div className="page-head">
                   <div>
@@ -1792,7 +1753,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
                       key={profile.id}
                       profile={profile}
                       groups={groups}
-                      onGroups={() => openTab("Groups")}
+                      onGroups={() => go({ view: "discover" })}
                     />
                   </>
                 ) : !solanaConfigured || !profile ? (
@@ -1816,7 +1777,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
                       ) : (
                         <button
                           className="button"
-                          onClick={() => openTab("Groups")}
+                          onClick={() => go({ view: "discover" })}
                         >
                           Explore your groups
                         </button>
@@ -1825,8 +1786,11 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
                   </div>
                 ) : null}
               </>
-            )}
-            {tab === "Activity" && (
+          </div>
+        );
+      case "activity":
+        return (
+          <div className="pad">
               <>
                 <div className="page-head">
                   <div>
@@ -1882,8 +1846,11 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
                   )}
                 </section>
               </>
-            )}
-            {tab === "Account" && (
+          </div>
+        );
+      case "account":
+        return (
+          <div className="pad">
               <>
                 <div className="page-head">
                   <div>
@@ -1983,10 +1950,147 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
                   </div>
                 )}
               </>
+          </div>
+        );
+      case "match":
+        return <MatchRoom key={nav.matchId} id={nav.matchId} variant="pane" profile={profile} onLogin={login} onClose={() => go({ view: "home" })} />;
+      case "stream":
+        return <StreamViewer key={nav.streamId} id={nav.streamId} variant="pane" profile={profile} onLogin={login} onClose={() => go({ view: "home" })} />;
+      case "group":
+        return shownGroup ? groupView(shownGroup, nav.channel) : <p className="pad muted">Loading group…</p>;
+    }
+  })();
+
+  return (
+    <SheetStatus.Provider
+      value={{
+        error: notice?.kind === "error" ? notice.text : undefined,
+        busy,
+      }}
+    >
+      <div className={"dapp" + (drawer ? " drawer-open" : "") + (membersAllowed && showMembers ? " with-members" : "")}>
+        <a className="skip-link" href="#main-content">Skip to main content</a>
+        <div className="nav-drawer">
+          <Rail
+            groups={myGroups}
+            currentGroupId={inGroup?.groupId ?? null}
+            homeActive={!inGroup && nav.view !== "discover"}
+            discoverActive={nav.view === "discover"}
+            heads={heads.state}
+            onHome={() => go({ view: "home" })}
+            onDiscover={() => go({ view: "discover" })}
+            onCreate={() => (profile ? setModal("create-group") : login())}
+            onGroup={selectGroup}
+          />
+          <aside className="side" aria-label={shownGroup ? shownGroup.name + " channels" : "Sledge"}>
+            {inGroup ? (
+              shownGroup ? (
+                <ChannelSidebar
+                  group={shownGroup}
+                  channel={inGroup.channel}
+                  live={groupStream.live}
+                  studioLive={!!studioLive && studio?.group.id === shownGroup.id}
+                  practiceEnabled={practiceEnabled}
+                  onChannel={(channel) => go({ view: "group", groupId: shownGroup.id, channel })}
+                  onInvite={() => setModal("invite")}
+                  onEdit={() => setModal("edit-group")}
+                  onCreateRoom={() => setModal("create-room")}
+                />
+              ) : (
+                <div className="side-scroll">
+                  <header className="side-header">
+                    <b>Loading…</b>
+                  </header>
+                </div>
+              )
+            ) : (
+              <HomeSidebar nav={nav} signedIn={!!profile} unread={unreadInbox} go={go} />
+            )}
+            <UserPanel
+              profile={profile}
+              checking={checking}
+              onLogin={login}
+              onAccount={() => (profile ? go({ view: "account" }) : login())}
+              liveBar={
+                studioLive && studio
+                  ? { viewers: studioLive.viewers, onReturn: () => go({ view: "group", groupId: studio.group.id, channel: { kind: "live" } }) }
+                  : null
+              }
+            />
+          </aside>
+        </div>
+        {drawer && <button className="drawer-scrim" aria-label="Close menu" onClick={() => setDrawer(false)} />}
+        <main className="main" id="main-content" tabIndex={-1}>
+          <header className="chan-header">
+            <button className="icon menu-toggle" aria-label="Open menu" onClick={() => setDrawer(true)}>
+              ☰
+            </button>
+            <span className="chan-icon" aria-hidden>
+              {head.icon}
+            </span>
+            <h1 className="chan-title">{head.title}</h1>
+            {head.topic && <span className="chan-topic">{head.topic}</span>}
+            <div className="chan-actions">
+              <span className="badge release-label" title={solanaConfigured?"Test USDC only; no real funds":practiceEnabled?"Non-redeemable practice credits; no real funds":"Execution is not connected"}>{solanaConfigured?(solanaCluster==="localnet"?"Solana local test":"Solana devnet"):practiceEnabled?"Practice":"Read only"}</span>
+              {!profile && !checking && (
+                <button className="button primary small header-signin" onClick={login}>
+                  Sign in
+                </button>
+              )}
+              {membersAllowed && (
+                <button className={"icon members-toggle" + (showMembers ? " on" : "")} aria-label="Toggle member list" aria-pressed={showMembers} title="Members" onClick={() => setShowMembers((v) => !v)}>
+                  👥
+                </button>
+              )}
+            </div>
+          </header>
+          <div className={"chan-body" + (bleed ? " bleed" : "")}>
+            {invite && (
+              <section className="callout invite-banner">
+                <div>
+                  <b>{inviteName ? "You're invited to " + inviteName : "Group invitation"}</b>
+                  <p>{inviteError || (inviteName ? "Join the group to see its rooms and predictions." : "Checking the invitation…")}</p>
+                </div>
+                <div className="actions">
+                  <button className="button primary" disabled={busy || !inviteName} onClick={acceptInvite}>
+                    {profile ? "Accept invite" : "Sign in to join"}
+                  </button>
+                  <button
+                    className="button ghost"
+                    onClick={() => {
+                      sessionStorage.removeItem("vertigo-invite");
+                      setInvite(null);
+                      setInviteName("");
+                      setInviteError("");
+                    }}
+                  >
+                    Dismiss
+                  </button>
+                </div>
+              </section>
+            )}
+            {content}
+            {studio && profile && (
+              <div className="studio-host" hidden={!(inGroup && inGroup.groupId === studio.group.id && inGroup.channel.kind === "live")}>
+                <StreamStudio
+                  key={"studio:" + studio.group.id}
+                  variant="pane"
+                  group={studio.group}
+                  profile={profile}
+                  onLive={setStudioLive}
+                  onClose={() => {
+                    setStudio(null);
+                    setStudioLive(null);
+                    void groupStream.reload();
+                  }}
+                />
+              </div>
             )}
           </div>
-          <footer>Sledge · Talk is cheap. Sledge with stakes.</footer>
         </main>
+        {membersAllowed && showMembers && shownGroup && (
+          <MembersPanel group={shownGroup} profileId={profile?.id ?? null} busy={busy} onRole={changeRole} onRemove={removeMember} />
+        )}
         {(modal === "login" || modal === "wallet") && (
           <Sheet
             title={
@@ -2023,15 +2127,6 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
                 <span className="google-mark">G</span> Continue with Google{" "}
                 <span>→</span>
               </button>
-            )}
-            {streamLink && solanaConfigured && (
-              <StreamViewer
-                key={"viewer:" + streamLink}
-                id={streamLink}
-                profile={profile}
-                onLogin={login}
-                onClose={() => setStreamLink(null)}
-              />
             )}
             {modal === "login" && solanaConfigured && (
               <>
@@ -2171,6 +2266,151 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
             </form>
           </Sheet>
         )}
+        {modal === "invite" && group && (
+          <Sheet title="Invite people" onClose={() => setModal(null)}>
+                            {canManage && (
+                              <div className="subsection">
+                                <h3>Invite friends</h3>
+                                <p className="muted">
+                                  Create a link with a limited number of uses
+                                  and an expiry.
+                                </p>
+                                <form
+                                  className="inline-form"
+                                  onSubmit={(e) => {
+                                    const f = formData(e);
+                                    void run(async () => {
+                                      const r = await post<{ token: string }>(
+                                        "/groups/" + group.id + "/invites",
+                                        {
+                                          hours: Number(f.get("hours")),
+                                          maxUses: Number(f.get("uses")),
+                                        },
+                                      );
+                                      setNewInvite(
+                                        location.origin + "/#invite=" + r.token,
+                                      );
+                                      await refreshCurrent();
+                                    }, "Invite created.");
+                                  }}
+                                >
+                                  <select
+                                    name="hours"
+                                    aria-label="Invite expiration"
+                                  >
+                                    <option value="24">24 hours</option>
+                                    <option value="72">3 days</option>
+                                    <option value="168">7 days</option>
+                                  </select>
+                                  <input
+                                    name="uses"
+                                    type="number"
+                                    min="1"
+                                    max="50"
+                                    defaultValue="5"
+                                    aria-label="Maximum invite uses"
+                                  />
+                                  <button
+                                    className="button primary"
+                                    disabled={busy}
+                                  >
+                                    Generate invite
+                                  </button>
+                                </form>
+                                {newInvite && (
+                                  <div className="invite-link">
+                                    <input
+                                      readOnly
+                                      value={newInvite}
+                                      aria-label="Invitation link"
+                                      onFocus={(e) => e.target.select()}
+                                    />
+                                    <button
+                                      className="button"
+                                      onClick={() =>
+                                        void run(async () => {
+                                          await navigator.clipboard.writeText(
+                                            newInvite,
+                                          );
+                                        }, "Link copied.")
+                                      }
+                                    >
+                                      Copy
+                                    </button>
+                                    <a
+                                      className="button"
+                                      href={`https://wa.me/?text=${encodeURIComponent("Join my Sledge group: " + newInvite)}`}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                    >
+                                      WhatsApp
+                                    </a>
+                                  </div>
+                                )}
+                                {invites.map((i) => (
+                                  <div key={i.id} className="list-row">
+                                    <div>
+                                      <b>
+                                        {i.revoked
+                                          ? "Revoked invitation"
+                                          : "Invitation"}
+                                      </b>
+                                      <p>
+                                        {i.uses}/{i.maxUses} used · expires{" "}
+                                        {date(i.expiresAt)}
+                                      </p>
+                                    </div>
+                                    {!i.revoked && (
+                                      <button
+                                        className="button ghost small"
+                                        disabled={busy}
+                                        onClick={() =>
+                                          void run(async () => {
+                                            await post(
+                                              "/invites/" + i.id + "/revoke",
+                                              moderationReason.trim().length>=3?{reason:moderationReason.trim()}:{},
+                                            );
+                                            setNewInvite("");
+                                            await refreshCurrent();
+                                          }, "Invite revoked.")
+                                        }
+                                      >
+                                        Revoke
+                                      </button>
+                                    )}
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+          </Sheet>
+        )}
+        {modal === "create-room" && group && (
+          <Sheet title="Create room" onClose={() => setModal(null)}>
+            <p className="muted">Rooms are channels for a match, a weekend or a running joke. Each gets its own chat and pools.</p>
+            <form
+              onSubmit={(e) => {
+                const f = formData(e);
+                const g = group;
+                const name = str(f, "name");
+                void run(async () => {
+                  const room = await post<{ id: string }>("/groups/" + g.id + "/rooms", { name, description: str(f, "description") });
+                  await refreshCurrent();
+                  go({ view: "group", groupId: g.id, channel: { kind: "room", roomId: room.id } });
+                }, "Room created.");
+              }}
+            >
+              <Field label="Room name">
+                <input name="name" required maxLength={80} placeholder="e.g. final-over" />
+              </Field>
+              <Field label="Description">
+                <input name="description" maxLength={500} placeholder="What's this room for?" />
+              </Field>
+              <button className="button primary wide" disabled={busy}>
+                {busy ? "Creating…" : "Create room"}
+              </button>
+            </form>
+          </Sheet>
+        )}
         {market && (
           <Sheet title={market.title} onClose={() => setMarket(null)}>
             <span className="badge">
@@ -2253,7 +2493,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
               className="button primary wide"
               onClick={() => {
                 setMarket(null);
-                profile ? openTab("Groups") : login();
+                profile ? go({ view: "discover" }) : login();
               }}
             >
               Find a group

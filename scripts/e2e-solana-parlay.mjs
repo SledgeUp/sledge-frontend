@@ -60,26 +60,28 @@ try {
   log("host signs in and creates a group");
   await host.page.goto(APP + "/", { waitUntil: "networkidle" });
   await login(host);
-  await host.page.getByRole("button", { name: /Groups/ }).first().click();
-  await host.page.getByRole("button", { name: "＋ Create group" }).last().click();
+  await host.page.locator(".rail-create").click();
   await dialog(host).locator('input[name="name"]').fill("Parlay Club");
   await dialog(host).locator('textarea[name="description"]').fill("Weekend parlays with the boys");
   await dialog(host).getByRole("button", { name: /Create group/ }).click();
   await host.page.waitForFunction(() => !document.querySelector("dialog[open]"), null, { timeout: 20000 });
+  await host.page.locator('.channel[data-channel="parlays"]').click();
   await host.page.getByText("Parlays · on Solana").waitFor({ timeout: 20000 });
 
   log("friend joins by invite (signing in verifies their Solana wallet)");
-  await host.page.getByRole("button", { name: "Generate invite" }).click();
-  const invite = await host.page.locator(".invite-link input").inputValue({ timeout: 20000 });
+  await host.page.locator(".group-header").click();
+  await host.page.getByRole("menuitem", { name: "Invite people" }).click();
+  await dialog(host).getByRole("button", { name: "Generate invite" }).click();
+  const invite = await dialog(host).locator(".invite-link input").inputValue({ timeout: 20000 });
+  await dialog(host).getByRole("button", { name: "Close" }).click();
   await friend.page.goto(invite, { waitUntil: "networkidle" });
   await login(friend);
   await friend.page.getByRole("button", { name: "Accept invite" }).click();
+  await friend.page.locator('.channel[data-channel="parlays"]').click();
   await friend.page.getByText("Parlays · on Solana").waitFor({ timeout: 20000 });
-  // Reopen the group (refetches it) so the host's member list includes the friend. A full
-  // reload would disconnect the burner wallet.
-  await host.page.getByRole("button", { name: /Explore/ }).first().click();
-  await host.page.getByRole("button", { name: /Groups/ }).first().click();
-  await host.page.getByRole("button", { name: /Parlay Club/ }).first().click();
+  // Reopen the group from the rail (refetches it) so the host's member list includes the
+  // friend. A full reload would disconnect the burner wallet.
+  await host.page.locator('.rail-group[aria-label="Parlay Club"]').click();
   await host.page.getByText("Parlays · on Solana").waitFor({ timeout: 20000 });
 
   log("host creates a 3-leg parlay (refund everyone if nobody is perfect)");
@@ -88,7 +90,7 @@ try {
   await dialog(host).locator("select").nth(1).selectOption("1");
   await shot(host, "create");
   await dialog(host).getByRole("button", { name: /Create parlay/ }).click();
-  await dialog(host).getByText("Your ticket").waitFor({ timeout: 45000 });
+  await dialog(host).getByText("Your ticket", { exact: true }).waitFor({ timeout: 45000 });
   await dialog(host).getByText(/match the fingerprint stored on Solana/).waitFor({ timeout: 20000 });
 
   log("host buys a ticket co-owned with the friend: YES/YES/NO, split 6/4");
@@ -134,13 +136,14 @@ try {
   const res = await fetch(API + "/api/v1/internal/jobs/drain", { method: "POST", headers: { authorization: `Bearer ${ENV.CONSUMER_JOB_SECRET}` } });
   console.log("  keeper:", res.status, (await res.text()).slice(0, 500));
   await dialog(host).getByText(/1 winning ticket/).waitFor({ timeout: 30000 });
-  await dialog(host).getByText(/Your payout: 12\.00/).waitFor({ timeout: 30000 });
+  await dialog(host).getByText(/Calculated payout: 12\.00/).waitFor({ timeout: 30000 });
   await shot(host, "settled");
-  await dialog(friend).getByText(/Your payout: 8\.00/).waitFor({ timeout: 30000 });
+  await dialog(friend).getByText(/Calculated payout: 8\.00/).waitFor({ timeout: 30000 });
   await shot(friend, "settled");
 
   log("predictions tab shows parlay receipts");
   await dialog(host).getByRole("button", { name: "Close" }).click();
+  await host.page.locator(".rail-home").click();
   await host.page.getByRole("button", { name: /My predictions/ }).first().click();
   await host.page.getByText("Solana parlays").waitFor({ timeout: 20000 });
   await host.page.waitForTimeout(1500);

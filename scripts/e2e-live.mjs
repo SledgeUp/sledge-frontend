@@ -70,20 +70,20 @@ try {
   if (after === before) throw new Error("cricket score did not advance");
   log(`  score moved: "${before}" -> "${after}"`);
 
-  log("open the cricket room; Back YES asks a signed-out visitor to sign in");
+  log("open the cricket room in the main pane; Yes asks a signed-out visitor to sign in");
+  const pane = fan.page.locator('[data-testid="match-pane"]');
   await cricket.click();
-  await dialog(fan).getByText("Micro-pools").waitFor({ timeout: 20000 });
-  await dialog(fan).getByRole("button", { name: "Back YES" }).waitFor({ timeout: 60000 });
+  await pane.getByText("Micro-pools").waitFor({ timeout: 20000 });
+  await pane.locator(".pm-yes").first().waitFor({ timeout: 60000 });
   await shot(fan, "room-signed-out");
-  await dialog(fan).getByRole("button", { name: "Back YES" }).click();
+  await pane.locator(".pm-yes").first().click();
   await fan.page.getByRole("button", { name: /Local burner/ }).click();
   await fan.page.waitForFunction(() => !document.querySelector("dialog[open]"), null, { timeout: 30000 });
   await fan.page.waitForTimeout(1500);
 
-  log("signed in: open the room again and stake 5 on YES (joins Sledge Live)");
-  await cricket.click();
-  await dialog(fan).getByRole("button", { name: "Back YES" }).waitFor({ timeout: 60000 });
-  await dialog(fan).getByRole("button", { name: "Back YES" }).click();
+  log("signed in, still in the room: stake 5 on YES (joins Sledge Live)");
+  await pane.locator(".pm-yes").first().waitFor({ timeout: 60000 });
+  await pane.locator(".pm-yes").first().click();
   await dialog(fan).getByRole("button", { name: /Stake 5\.00 on YES/ }).waitFor({ timeout: 20000 });
   await dialog(fan).getByRole("button", { name: /Stake 5\.00 on YES/ }).click();
   await dialog(fan).locator(".sledge-notice").waitFor({ timeout: 45000 });
@@ -98,21 +98,18 @@ try {
   console.log("  result:", (await dialog(fan).locator(".sledge-result h4").innerText()).trim());
 
   log("the football room resolves its 10-minute window pools from the goals");
-  // Closing the pool sheet returns to the match room; close that too.
+  // Closing the pool sheet leaves the match room open underneath; go back home from the rail.
   await dialog(fan).getByRole("button", { name: "Close" }).click();
-  await dialog(fan).getByText("Micro-pools").waitFor({ timeout: 10000 });
-  await dialog(fan).getByRole("button", { name: "Close" }).click();
-  await fan.page.waitForFunction(() => !document.querySelector("dialog[open]"), null, { timeout: 10000 });
+  await pane.getByText("Micro-pools").waitFor({ timeout: 10000 });
+  await fan.page.locator(".rail-home").click();
   await football.click();
-  await dialog(fan).getByText("Micro-pools").waitFor({ timeout: 20000 });
-  await dialog(fan).locator(".live-history b.yes, .live-history b.no").first().waitFor({ timeout: 240000 });
+  await pane.getByText("Micro-pools").waitFor({ timeout: 20000 });
+  await pane.locator(".live-history b.yes, .live-history b.no").first().waitFor({ timeout: 240000 });
   await shot(fan, "football-room");
-  await dialog(fan).getByRole("button", { name: "Close" }).click();
+  await fan.page.locator(".rail-home").click();
 
-  log("the visitor is now a member of the public Sledge Live group");
-  await fan.page.getByRole("button", { name: /Groups/ }).first().click();
-  await fan.page.locator(".group-list").getByText("Sledge Live").waitFor({ timeout: 20000 });
-  await fan.page.locator(".group-list", { hasText: "member" }).first().waitFor({ timeout: 20000 });
+  log("the visitor is now a member of the public Sledge Live group (on the rail)");
+  await fan.page.locator('.rail-group[aria-label="Sledge Live"][data-role="member"]').waitFor({ timeout: 20000 });
   await shot(fan, "groups");
   console.log("E2E LIVE FLOW OK");
 } catch (e) {

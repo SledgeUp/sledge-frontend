@@ -48,6 +48,9 @@ const videoPlaying = (p, testId) =>
     const v = document.querySelector(`[data-testid=${id}]`);
     return !!v && v.videoWidth > 0 && !v.paused;
   }, testId, { timeout: 45000 });
+// The host's studio and the viewers' stream open in the main pane; stake sheets are dialogs.
+const studio = (p) => p.page.locator('[data-testid="studio"]');
+const viewer = (p) => p.page.locator('[data-testid="stream-pane"]');
 const stamp = Date.now().toString().slice(-5);
 const GROUP = `Watch Party ${stamp}`;
 const TITLE = `Final over watch-along ${stamp}`;
@@ -61,23 +64,23 @@ try {
   await host.page.goto(APP + "/", { waitUntil: "networkidle" });
   await host.page.getByRole("button", { name: "Sign in" }).first().click();
   await login(host);
-  await host.page.getByRole("button", { name: /Groups/ }).first().click();
-  await host.page.getByRole("button", { name: "＋ Create group" }).last().click();
+  await host.page.locator(".rail-create").click();
   await dialog(host).locator('input[name="name"]').fill(GROUP);
   await dialog(host).locator('textarea[name="description"]').fill("Live watch-alongs and quick bets.");
   await dialog(host).locator('select[name="visibility"]').selectOption("public");
   await dialog(host).getByRole("button", { name: /Create group/ }).click();
   await host.page.waitForFunction(() => !document.querySelector("dialog[open]"), null, { timeout: 20000 });
+  await host.page.locator('.channel[data-channel="live"]').click();
   await host.page.getByRole("button", { name: "🔴 Go live" }).click();
   await videoPlaying(host, "studio-preview");
-  await dialog(host).getByLabel(/Stream title/).fill(TITLE);
-  await dialog(host).getByRole("button", { name: /Go live/ }).click();
-  await dialog(host).getByText("Fire a quick bet").waitFor({ timeout: 30000 });
+  await studio(host).getByLabel(/Stream title/).fill(TITLE);
+  await studio(host).getByRole("button", { name: /Go live/ }).click();
+  await studio(host).getByText("Fire a quick bet").waitFor({ timeout: 30000 });
   await shot(host, "live");
 
   log('host fires "Wicket this over?" for 2 minutes');
-  await dialog(host).getByRole("button", { name: "Fire bet" }).click();
-  await dialog(host).getByText(/Bet fired/).waitFor({ timeout: 45000 });
+  await studio(host).getByRole("button", { name: "Fire bet" }).click();
+  await studio(host).getByText(/Bet fired/).waitFor({ timeout: 45000 });
   const firedAt = Date.now();
 
   log("a signed-out visitor finds the stream on Explore and the video plays");
@@ -86,26 +89,25 @@ try {
   await card.waitFor({ timeout: 30000 });
   await card.click();
   await videoPlaying(fan, "stream-video");
-  await dialog(fan).getByText("Sign in to chat and react.").waitFor({ timeout: 10000 });
-  await dialog(fan).getByText("Wicket this over?").first().waitFor({ timeout: 20000 });
+  await viewer(fan).getByText("Sign in to chat and react.").waitFor({ timeout: 10000 });
+  await viewer(fan).getByText("Wicket this over?").first().waitFor({ timeout: 20000 });
   await shot(fan, "watching-signed-out");
 
-  log("Back YES asks them to sign in; then they stake 5 on YES (joining the group)");
-  await dialog(fan).getByRole("button", { name: "Back YES" }).click();
+  log("Yes asks them to sign in; the stream keeps playing, then they stake 5 on YES (joining the group)");
+  await viewer(fan).locator(".pm-yes").click();
   await login(fan);
-  await fan.page.locator(".stream-card", { hasText: TITLE }).first().click();
   await videoPlaying(fan, "stream-video");
-  await dialog(fan).getByRole("button", { name: "Back YES" }).click();
+  await viewer(fan).locator(".pm-yes").click();
   await dialog(fan).getByRole("button", { name: /Stake 5\.00 on YES/ }).click();
   await dialog(fan).locator(".sledge-notice").waitFor({ timeout: 45000 });
   await dialog(fan).getByRole("button", { name: "Close" }).click();
   await videoPlaying(fan, "stream-video");
 
   log("the fan chats and reacts; the host sees both");
-  await dialog(fan).getByLabel("Chat message").fill("Bumrah to bowl, wicket incoming!");
-  await dialog(fan).getByRole("button", { name: "Send" }).click();
-  await dialog(host).getByText("Bumrah to bowl, wicket incoming!").waitFor({ timeout: 20000 });
-  await dialog(fan).getByRole("button", { name: "React 🔥" }).click();
+  await viewer(fan).getByLabel("Chat message").fill("Bumrah to bowl, wicket incoming!");
+  await viewer(fan).getByRole("button", { name: "Send" }).click();
+  await studio(host).getByText("Bumrah to bowl, wicket incoming!").waitFor({ timeout: 20000 });
+  await viewer(fan).getByRole("button", { name: "React 🔥" }).click();
   await host.page.waitForFunction(() => document.querySelectorAll(".stream-bursts span").length > 0, null, { timeout: 10000 });
   await shot(host, "chat-and-reaction");
 
@@ -115,38 +117,38 @@ try {
   await login(heckler);
   await heckler.page.locator(".stream-card", { hasText: TITLE }).first().click();
   await videoPlaying(heckler, "stream-video");
-  await dialog(heckler).getByRole("button", { name: "Back NO" }).click();
-  await dialog(heckler).getByRole("button", { name: "Back NO" }).click();
+  await viewer(heckler).locator(".pm-no").click();
+  await dialog(heckler).getByRole("button", { name: /Stake 5\.00 on NO/ }).waitFor({ timeout: 20000 });
   await dialog(heckler).locator('input[aria-label="Amount"]').fill("3");
   await dialog(heckler).getByRole("button", { name: /Stake 3\.00 on NO/ }).click();
   await dialog(heckler).locator(".sledge-notice").waitFor({ timeout: 45000 });
   await dialog(heckler).getByRole("button", { name: "Close" }).click();
-  await dialog(heckler).getByLabel("Chat message").fill("No chance, this host is clueless");
-  await dialog(heckler).getByRole("button", { name: "Send" }).click();
-  const heckle = dialog(host).locator(".stream-chat-list p", { hasText: "this host is clueless" });
+  await viewer(heckler).getByLabel("Chat message").fill("No chance, this host is clueless");
+  await viewer(heckler).getByRole("button", { name: "Send" }).click();
+  const heckle = studio(host).locator(".stream-chat-list p", { hasText: "this host is clueless" });
   await heckle.waitFor({ timeout: 20000 });
   await heckle.getByRole("button", { name: /Remove/ }).click();
-  await dialog(host).getByText(/was removed from the stream/).waitFor({ timeout: 20000 });
-  await dialog(heckler).getByRole("button", { name: "Close" }).click();
+  await studio(host).getByText(/was removed from the stream/).waitFor({ timeout: 20000 });
+  await heckler.page.locator(".rail-home").click();
   await heckler.page.locator(".stream-card", { hasText: TITLE }).first().click();
-  await dialog(heckler).getByText("The host removed you from this stream.").waitFor({ timeout: 20000 });
+  await viewer(heckler).getByText("The host removed you from this stream.").waitFor({ timeout: 20000 });
   await shot(heckler, "removed");
 
   log("after the bet closes, the host calls YES on stream");
   await host.page.waitForTimeout(Math.max(0, firedAt + 125_000 - Date.now()));
-  await dialog(host).getByRole("button", { name: "Result: YES" }).click({ timeout: 60000 });
-  await dialog(host).getByText(/Called YES/).waitFor({ timeout: 45000 });
+  await studio(host).getByRole("button", { name: "Result: YES" }).click({ timeout: 60000 });
+  await studio(host).getByText(/Called YES/).waitFor({ timeout: 45000 });
   await shot(host, "called");
 
   log("the keeper settles after the objection window; the winner gets an alert and tops the leaderboard");
-  await dialog(fan).locator(".stream-alert", { hasText: "won" }).waitFor({ timeout: 180000 });
-  await dialog(fan).getByText("Top this stream").waitFor({ timeout: 20000 });
+  await viewer(fan).locator(".stream-alert", { hasText: "won" }).waitFor({ timeout: 180000 });
+  await viewer(fan).getByText("Top this stream").waitFor({ timeout: 20000 });
   await shot(fan, "win-alert");
 
   log("the host ends the stream and it leaves Explore");
-  await dialog(host).getByRole("button", { name: "End stream" }).click();
-  await dialog(fan).getByText("Ended").first().waitFor({ timeout: 30000 });
-  await fan.page.reload({ waitUntil: "networkidle" });
+  await studio(host).getByRole("button", { name: "End stream" }).first().click();
+  await viewer(fan).getByText("Ended").first().waitFor({ timeout: 30000 });
+  await fan.page.goto(APP + "/", { waitUntil: "networkidle" });
   await fan.page.getByText("Live now").waitFor({ timeout: 30000 });
   if (await fan.page.locator(".stream-card", { hasText: TITLE }).count()) throw new Error("ended stream still listed on Explore");
   console.log("E2E STREAM FLOW OK");
@@ -154,7 +156,7 @@ try {
   console.log("FAILED:", e.message.split("\n")[0]);
   for (const ctx of browser.contexts())
     for (const pg of ctx.pages()) {
-      const d = await pg.locator("dialog[open]").last().innerText({ timeout: 2000 }).catch(() => "(no dialog)");
+      const d = await pg.locator("dialog[open], [data-testid=studio], [data-testid=stream-pane]").last().innerText({ timeout: 2000 }).catch(() => "(no dialog)");
       console.log("dialog:", d.replace(/\n+/g, " | ").slice(0, 900));
       await pg.screenshot({ path: OUT + `zz-failure-${browser.contexts().indexOf(ctx)}.png` });
     }

@@ -56,13 +56,15 @@ try {
   await host.page.goto(APP + "/", { waitUntil: "networkidle" });
   await login(host);
 
-  log("host creates a group");
-  await host.page.getByRole("button", { name: /Groups/ }).first().click();
-  await host.page.getByRole("button", { name: "＋ Create group" }).last().click();
+  log("host creates a group (rail +)");
+  await host.page.locator(".rail-create").click();
   await dialog(host).locator('input[name="name"]').fill("Weekend XI");
   await dialog(host).locator('textarea[name="description"]').fill("Cricket and football calls with the boys");
   await dialog(host).getByRole("button", { name: /Create group/ }).click();
   await host.page.waitForFunction(() => !document.querySelector("dialog[open]"), null, { timeout: 20000 });
+  await host.page.locator('.channel[data-channel="general"][aria-current="page"]').waitFor({ timeout: 20000 });
+  await shot(host, "group-general");
+  await host.page.locator('.channel[data-channel="pools"]').click();
   await host.page.getByText("Pools · on Solana").waitFor({ timeout: 20000 });
   await shot(host, "group");
 
@@ -73,7 +75,7 @@ try {
   await dialog(host).locator("select").nth(1).selectOption("1");
   await shot(host, "create-pool");
   await dialog(host).getByRole("button", { name: /Create pool/ }).click();
-  await host.page.getByText("Back YES").waitFor({ timeout: 45000 });
+  await dialog(host).getByRole("button", { name: "Back YES", exact: true }).waitFor({ timeout: 45000 });
   await shot(host, "pool-open");
 
   log("host stakes 5 on YES (first stake brings 50 test USDC)");
@@ -83,19 +85,25 @@ try {
   await shot(host, "staked-yes");
   await dialog(host).getByRole("button", { name: "Close" }).click();
 
-  log("host generates an invite");
-  await host.page.getByRole("button", { name: "Generate invite" }).click();
-  const invite = await host.page.locator(".invite-link input").inputValue({ timeout: 20000 });
+  log("host generates an invite from the group menu");
+  await host.page.locator(".group-header").click();
+  await host.page.getByRole("menuitem", { name: "Invite people" }).click();
+  await dialog(host).getByRole("button", { name: "Generate invite" }).click();
+  const invite = await dialog(host).locator(".invite-link input").inputValue({ timeout: 20000 });
+  await dialog(host).getByRole("button", { name: "Close" }).click();
   log("invite: " + invite.replace(/invite=.*/, "invite=…"));
 
   log("friend opens the invite, signs in with Solana and joins");
   await friend.page.goto(invite, { waitUntil: "networkidle" });
   await login(friend);
   await friend.page.getByRole("button", { name: "Accept invite" }).click();
+  log("friend sees the pool card Sledge posted in #general");
+  await friend.page.locator('.chat-embed[data-kind="pool"]').waitFor({ timeout: 20000 });
+  await shot(friend, "general-pool-card");
+  await friend.page.locator('.channel[data-channel="pools"]').click();
   await friend.page.getByText("Pools · on Solana").waitFor({ timeout: 20000 });
-  await friend.page.locator(".sledge-card").first().click();
-  await friend.page.getByText("Back NO").waitFor({ timeout: 20000 });
-  await dialog(friend).getByRole("button", { name: "Back NO" }).click();
+  await friend.page.locator(".pm-card .pm-no").first().click();
+  await dialog(friend).getByRole("button", { name: /Stake 5\.00 on NO/ }).waitFor({ timeout: 20000 });
   await dialog(friend).locator('input[aria-label="Amount"]').fill("3");
   await dialog(friend).getByRole("button", { name: /Stake 3\.00 on NO/ }).click();
   await dialog(friend).locator(".sledge-notice").waitFor({ timeout: 45000 });
@@ -103,7 +111,7 @@ try {
   await shot(friend, "staked-no");
 
   log("wait for entries to close (2 min from creation)");
-  await host.page.locator(".sledge-card").first().click();
+  await host.page.locator(".pm-card .pm-title").first().click();
   await dialog(host).getByText(/Result: YES/).waitFor({ timeout: 180000 });
   await shot(host, "closed-propose");
   log("host proposes YES");
@@ -123,6 +131,7 @@ try {
 
   log("predictions tab shows Solana receipts");
   await dialog(host).getByRole("button", { name: "Close" }).click();
+  await host.page.locator(".rail-home").click();
   await host.page.getByRole("button", { name: /My predictions/ }).first().click();
   await host.page.getByText("Solana pools").waitFor({ timeout: 20000 });
   await host.page.waitForTimeout(1500);
