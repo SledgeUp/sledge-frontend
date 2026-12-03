@@ -6,6 +6,7 @@ import {
   useCallback,
   useEffect,
   useRef,
+  useId,
   useState,
   type FormEvent,
   type ReactNode,
@@ -29,6 +30,7 @@ import {
   PracticePreferences,
 } from "./practice";
 import { ParlayPanel, ParlayPredictions } from "./parlay";
+import { CareAccount, GroupCare, Onboarding } from "./care";
 import { SledgePools, SledgeReceipts } from "./sledge";
 import { SledgeParlayReceipts, SledgeParlays } from "./sledge-parlays";
 import { ExploreLive } from "./sledge-live";
@@ -37,6 +39,7 @@ import {
   discoverSolanaWallets,
   linkSolanaWallet,
   loginSolana,
+  solanaCluster,
   solanaConfigured,
   type SolanaSigner,
 } from "../lib/solana-wallet";
@@ -121,18 +124,21 @@ function Sheet({
   error ??= status.error;
   busy ??= status.busy;
   const ref = useRef<HTMLDialogElement>(null);
+  const titleId=useId();
   useEffect(() => {
     const dialog = ref.current;
+    const trigger=document.activeElement instanceof HTMLElement?document.activeElement:null;
     if (dialog && !dialog.open) dialog.showModal();
     return () => {
       if (dialog?.open) dialog.close();
+      if(trigger?.isConnected) trigger.focus();
     };
   }, []);
   return (
-    <dialog ref={ref} className="sheet" onCancel={onClose}>
+    <dialog ref={ref} className="sheet" aria-labelledby={titleId} onCancel={e=>{e.preventDefault();if(!busy)onClose();}}>
       <div className="sheet-header">
-        <h2>{title}</h2>
-        <button className="icon" aria-label="Close" onClick={onClose}>
+        <h2 id={titleId}>{title}</h2>
+        <button className="icon" aria-label="Close" disabled={busy} onClick={onClose}>
           ×
         </button>
       </div>
@@ -174,6 +180,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
     [inviteName, setInviteName] = useState(""),
     [inviteError, setInviteError] = useState("");
   const [market, setMarket] = useState<CatalogItem | null>(null);
+  const [moderationReason,setModerationReason]=useState("");
   const [marketGroupId, setMarketGroupId] = useState(""),
     [marketSide, setMarketSide] = useState<"yes" | "no">("yes");
   const [draftLink, setDraftLink] = useState<{
@@ -200,6 +207,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
     running = useRef(false),
     profileId = useRef<string | null>(null),
     authUserId = useRef<string | null>(null);
+  const restoredWorkspace=useRef<string|null>(null);
   const clearPrivate = useCallback(() => {
     groupEpoch.current++;
     setGroup(null);
@@ -210,6 +218,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
     setWallets([]);
     setInbox([]);
     setGroups([]);
+    restoredWorkspace.current=null;
   }, []);
   const refreshCatalog = useCallback(async () => {
     setCatalogError("");
@@ -361,6 +370,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
     const detail = await request<GroupDetail>("/groups/" + id);
     if (epoch !== groupEpoch.current) return;
     setGroup(detail);
+    setDraft(old=>detail.role&&old?.groupId===id?old:null);
     setTab("Groups");
     if (detail.role) {
       const list = await request<MiniDraft[]>("/groups/" + id + "/drafts");
@@ -374,6 +384,32 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
       setInvites([]);
     }
   }, []);
+  useEffect(()=>{
+    if(checking||!profile||restoredWorkspace.current===profile.id)return;
+    restoredWorkspace.current=profile.id;
+    if(invite||draftLink||practiceLink||sessionStorage.getItem("sledge-pool-link")||sessionStorage.getItem("sledge-slip-link"))return;
+    const key="vertigo-workspace:"+profile.id;
+    const saved=sessionStorage.getItem(key);
+    if(!saved)return;
+    const epoch=authEpoch.current;
+    const groupVersion=groupEpoch.current;
+    void (async()=>{
+      try{
+        const value=JSON.parse(saved) as {groupId?:string;draftId?:string};
+        if(!value.groupId||!/^[a-f0-9-]{36}$/i.test(value.groupId))return;
+        const detail=await request<GroupDetail>("/groups/"+value.groupId);
+        if(!detail.role||epoch!==authEpoch.current)throw new Error("Previous workspace is no longer available.");
+        let restored:Draft|null=null;
+        if(value.draftId)try{restored=await request<Draft>("/drafts/"+value.draftId);}catch{/* revoked draft does not prevent group recovery */}
+        if(epoch!==authEpoch.current||groupVersion!==groupEpoch.current)return;
+        await refreshGroup(detail.id);
+        if(epoch===authEpoch.current&&groupEpoch.current===groupVersion+1&&restored?.groupId===detail.id)setDraft(restored);
+      }catch{sessionStorage.removeItem(key);}
+    })();
+  },[checking,profile?.id,invite,draftLink,practiceLink,refreshGroup]);
+  useEffect(()=>{
+    if(profile&&group?.role&&tab==="Groups")sessionStorage.setItem("vertigo-workspace:"+profile.id,JSON.stringify({groupId:group.id,draftId:draft?.groupId===group.id?draft.id:null}));
+  },[profile?.id,group?.id,group?.role,draft?.id,tab]);
   useEffect(() => {
     if (!checking && profile && practiceLink) {
       sessionStorage.removeItem("vertigo-practice-link");
@@ -480,6 +516,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
       setPracticeLink(null);
       setDraftLink(null);
       setDraft(null);
+      setModerationReason("");
       setNewInvite("");
       await refreshGroup(id);
     });
@@ -631,6 +668,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
       }}
     >
       <div className="app">
+        <a className="skip-link" href="#main-content">Skip to main content</a>
         <aside className="sidebar">
           <a className="brand" href="/" aria-label="Sledge home">
             <span className="brand-symbol">S</span>sledge<span>.</span>
@@ -675,7 +713,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
             </button>
           </div>
         </aside>
-        <main className="main">
+        <main className="main" id="main-content" tabIndex={-1}>
           <header className="topbar">
             <div className="mobile-brand">
               <b>
@@ -687,6 +725,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
               {tab === "Predictions" ? "My predictions" : tab}
             </div>
             <div className="top-actions">
+              <span className="badge release-label" title={solanaConfigured?"Test USDC only; no real funds":practiceEnabled?"Non-redeemable practice credits; no real funds":"Execution is not connected"}>{solanaConfigured?(solanaCluster==="localnet"?"Solana local test":"Solana devnet"):practiceEnabled?"Practice":"Read only"}</span>
               {checking ? (
                 <span className="muted small">Loading account…</span>
               ) : profile ? (
@@ -767,6 +806,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
                     Start a group <span>↗</span>
                   </button>
                 </section>
+                {profile&&<Onboarding key={profile.id} profile={profile} onGroup={()=>setModal("create-group")} onAccount={()=>openTab("Account")} onExploreGroups={()=>openTab("Groups")}/>}
                 {solanaConfigured && (
                   <ExploreLive
                     key={profile?.id ?? "guest"}
@@ -1525,6 +1565,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
                             )}
                             <div className="subsection">
                               <h3>Members</h3>
+                              {canManage&&<label className="field"><span>Moderation reason (optional; recorded in host audit)</span><input maxLength={500} value={moderationReason} onChange={e=>setModerationReason(e.target.value)} placeholder="Why are you changing this member's access?"/></label>}
                               {group.members.map((m) => (
                                 <div className="list-row" key={m.userId}>
                                   <div className="row">
@@ -1555,6 +1596,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
                                                     m.role === "host"
                                                       ? "member"
                                                       : "host",
+                                                  ...(moderationReason.trim().length>=3?{reason:moderationReason.trim()}:{}),
                                                 },
                                               );
                                               await refreshCurrent();
@@ -1586,6 +1628,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
                                                     "/members/" +
                                                     m.userId +
                                                     "/remove",
+                                                  moderationReason.trim().length>=3?{reason:moderationReason.trim()}:{},
                                                 );
                                                 if (m.userId === profile?.id) {
                                                   setGroup(null);
@@ -1702,6 +1745,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
                                           void run(async () => {
                                             await post(
                                               "/invites/" + i.id + "/revoke",
+                                              moderationReason.trim().length>=3?{reason:moderationReason.trim()}:{},
                                             );
                                             setNewInvite("");
                                             await refreshCurrent();
@@ -1717,6 +1761,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
                             )}
                           </>
                         )}
+                        {profile&&<GroupCare key={profile.id+":"+group.id} group={group} profile={profile}/>}
                       </>
                     )}
                   </section>
@@ -1934,6 +1979,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
                         Link a wallet
                       </button>
                     </section>
+                    <CareAccount key={profile.id} profile={profile}/>
                   </div>
                 )}
               </>
@@ -1951,7 +1997,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
             <p className="muted">
               {modal === "login"
                 ? "Join with Google or your preferred wallet."
-                : "Choose a wallet and sign a non-spending ownership message on Base Sepolia."}
+                : "Choose a supported wallet and sign a non-spending ownership message."}
             </p>
             {!authConfigured && (
               <p className="callout">

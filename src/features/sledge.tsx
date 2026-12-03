@@ -1,7 +1,8 @@
 "use client";
 // Engineer A: Solana-settled pools inside groups. Money only moves in transactions the user's
 // wallet signs; the Sledge relayer pays the network fees, so nobody needs SOL.
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { CaseComposer } from "./care";
 import {
   request,
   type GroupDetail,
@@ -72,17 +73,20 @@ export function SledgeSheet({
   className?: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const titleId=useId();
   useEffect(() => {
     const d = ref.current;
+    const trigger=document.activeElement instanceof HTMLElement?document.activeElement:null;
     if (d && !d.open) d.showModal();
     return () => {
       if (d?.open) d.close();
+      if(trigger?.isConnected)trigger.focus();
     };
   }, []);
   return (
-    <dialog ref={ref} className={"sheet sledge-sheet" + (className ? " " + className : "")} onCancel={onClose}>
+    <dialog ref={ref} className={"sheet sledge-sheet" + (className ? " " + className : "")} aria-labelledby={titleId} onCancel={e=>{e.preventDefault();onClose();}}>
       <div className="sheet-header">
-        <h2>{title}</h2>
+        <h2 id={titleId}>{title}</h2>
         <button className="icon" aria-label="Close" onClick={onClose}>
           ×
         </button>
@@ -700,7 +704,7 @@ export function PoolSheet({
             </h4>
             {myPayout !== null && (myYes > 0n || myNo > 0n) && (
               <p>
-                Your payout: <b>{money(myPayout)}</b> (staked {money(myYes + myNo)}). Paid to your wallet automatically.
+                Calculated payout: <b>{money(myPayout)}</b> (staked {money(myYes + myNo)}). Check your wallet for the transfer.
               </p>
             )}
             <p className="small muted">Paid out so far: {money(pool.paidOut)}</p>
@@ -714,10 +718,10 @@ export function PoolSheet({
           </p>
         )}
 
-        <h4 className="sledge-subhead">Who's in</h4>
-        {pool.positions.length ? (
+        <h4 className="sledge-subhead">Your positions</h4>
+        {pool.positions.some(p=>p.mine) ? (
           <ul className="sledge-positions">
-            {pool.positions.map((p, i) => (
+            {pool.positions.filter(p=>p.mine).map((p, i) => (
               <li key={i} className={p.mine ? "mine" : ""}>
                 <span>{p.mine ? `${profile.displayName} (you)` : p.label}</span>
                 <b className={p.side}>
@@ -727,7 +731,7 @@ export function PoolSheet({
             ))}
           </ul>
         ) : (
-          <p className="small muted">Nobody yet. Be first.</p>
+          <p className="small muted">You have not staked on this pool.</p>
         )}
 
         <details className="sledge-rules">
@@ -738,6 +742,7 @@ export function PoolSheet({
             one-sided or under-minimum pools refund everyone.
           </p>
         </details>
+        <CaseComposer target={{type:"round",id:pool.id,groupId:pool.groupId,label:pool.question}} title="Report a concern about this pool"/>
 
         <div className="sledge-share">
           <button
@@ -785,18 +790,21 @@ export function SledgeReceipts() {
       {error && <p className="sheet-error">{error}</p>}
       {rows && !rows.length && <p className="small muted">No stakes yet. Open a group and back a side.</p>}
       {rows?.map((r) => (
-        <div className="list-row" key={r.id}>
+        <details className="practice-receipt" key={r.id}>
+          <summary>
           <div>
             <b>{r.question}</b>
             <p className="small muted">
               <span className={r.side}>{r.side.toUpperCase()}</span> {money(r.amount)} ·{" "}
-              {r.status === "final" ? (r.outcome === "void" ? "refunded" : r.outcome === r.side ? "won · paid out" : "lost") : r.status}
+              {r.status === "final" ? "Resolved · "+r.outcome.toUpperCase()+" · check settlement on-chain" : r.status}
             </p>
           </div>
+          <span className="badge">Solana receipt</span></summary>
           <a className="button ghost" href={r.explorerUrl} target="_blank" rel="noreferrer">
             Receipt ↗
           </a>
-        </div>
+          <CaseComposer kind="support" target={{type:"receipt",id:r.id,groupId:null,label:"Your Solana receipt "+r.id.slice(0,8)}} title="Get help with this receipt"/>
+        </details>
       ))}
     </section>
   );

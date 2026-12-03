@@ -4,6 +4,7 @@ export const metadata: Metadata = {
   title: "Sledge · Talk is cheap. Sledge with stakes.",
   description: "Make predictions with the people you know.",
   referrer: "no-referrer",
+  robots:{index:false,follow:false},
 };
 export default function RootLayout({
   children,

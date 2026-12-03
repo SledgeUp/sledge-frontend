@@ -16,6 +16,7 @@ import {
   statusLabel,
   signed,
 } from "./practice-round";
+import {CaseComposer} from "./care";
 const errorText = (e: unknown) =>
   e instanceof Error ? e.message : "Couldn't load practice data.";
 
@@ -477,6 +478,7 @@ export function PracticePredictions({
             <p className="small muted">
               Receipt {r.id.slice(0, 8)} · Sample credits
             </p>
+            <CaseComposer kind="support" target={{type:"receipt",id:r.id,groupId:null,label:"Your practice receipt "+r.id.slice(0,8)}} title="Get help with this receipt"/>
           </details>
         ))
       )}

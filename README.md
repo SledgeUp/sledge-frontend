@@ -22,7 +22,14 @@ pnpm install --frozen-lockfile
 cp .env.example .env.local   # NEXT_PUBLIC_API_URL, Supabase, Solana values
 pnpm dev                     # http://localhost:3200 (use localhost, not 127.0.0.1, for Sign in with Solana)
 pnpm typecheck && pnpm build
+node scripts/check-consumer-isolation.mjs
 ```
+
+## B4 — care and privacy
+
+The Account screen includes onboarding preferences, private support, personal data export, and deletion-request review. Group hosts can review explicitly shared reports and audited moderation actions. Predictions retain confirmed own receipts after membership removal, and the UI distinguishes result determination from payment. Operator access and pilot analytics are configured in the backend only. See [the B4 implementation and release checklist](https://github.com/SledgeUp/sledge-backend/blob/main/docs/consumer/engineer-b/B4_IMPLEMENTATION.md).
+
+Guest layout and keyboard smoke: start the local frontend, then run `node scripts/smoke-b4-ui.mjs` (requires a compatible Playwright Chromium installation). Set `B4_UI_ORIGIN` or `B4_CHROMIUM_PATH` when using a different local port or browser. Verified at 320, 375 and 1280 pixels on 4 December 2026. Authenticated two-user devnet and hosted migration checks remain joint release gates.
 
 ## Sledge repositories
 
