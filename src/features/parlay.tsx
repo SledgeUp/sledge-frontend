@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import {CaseComposer} from "./care";
 import {
   request,
   ConsumerError,
@@ -227,6 +228,7 @@ function ReceiptControls({
         Ticket {receipt.id.slice(0, 8)} · revision {receipt.revision} · sample
         credits only
       </p>
+      <CaseComposer kind="support" target={{type:"receipt",id:receipt.id,groupId:null,label:"Your ticket "+receipt.id.slice(0,8)}} title="Get help with this ticket"/>
     </div>
   );
 }
@@ -875,6 +877,7 @@ export function ParlayPanel({
           </>
         )}
       </section>
+      <CaseComposer target={{type:"draft",id:draft.id,groupId:draft.groupId,label:draft.name}} title="Report a concern about this slip"/>
       {locked && review && binding && (
         <section className="parlay-section">
           <h3>3 · Individual tickets & results</h3>

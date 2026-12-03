@@ -40,5 +40,6 @@ jobs:
           node-version: 24.18.0
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - run: node scripts/check-consumer-isolation.mjs
       - run: pnpm typecheck
       - run: pnpm build

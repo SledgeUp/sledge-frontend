@@ -11,6 +11,7 @@ import {
   type PracticeQuote,
 } from "@vertigo/consumer-contracts";
 import { PracticeField, PracticeRules } from "./practice-wizard";
+import {CaseComposer} from "./care";
 export const practicePost = <T,>(path: string, data: unknown) =>
   request<T>(path, { method: "POST", body: JSON.stringify(data) });
 export const statusLabel = (status: string) =>
@@ -875,6 +876,7 @@ export function PracticeRoundDetail({
           </button>
         )}
       </section>
+      <CaseComposer target={{type:"round",id:round.id,groupId:round.groupId,label:round.title}} title="Report a concern about this round"/>
     </div>
   );
 }

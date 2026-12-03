@@ -1,4 +1,5 @@
 "use client";
+import { CaseComposer } from "./care";
 // Engineer A: on-chain parlays inside groups. The Sledge program holds every ticket's money and
 // pays out; the leg text lives with the backend and is committed on-chain by hash, which this
 // screen recomputes. Wallets sign; the Sledge relayer pays network fees, so nobody needs SOL.
@@ -47,9 +48,9 @@ const statusText = (p: Pick<MarketParlaySummary, "status" | "settlement" | "clos
       return "Disputed";
     default:
       return p.settlement === "noWinner"
-        ? "No perfect ticket · refunded"
+        ? "No perfect ticket · refunds due"
         : p.settlement === "cancelled"
-          ? "Cancelled · refunded"
+          ? "Cancelled · refunds due"
           : p.settlement === "settled"
             ? "Settled"
             : "Scoring…";
@@ -517,14 +518,14 @@ function ParlaySheet({
               {parlay.settlement === "settled"
                 ? `${parlay.winners} winning ${parlay.winners === 1 ? "ticket" : "tickets"}${parlay.maxScore !== null ? ` · ${parlay.maxScore} correct` : ""}`
                 : parlay.settlement === "noWinner"
-                  ? "Nobody hit every leg: everyone refunded"
+                  ? "Nobody hit every leg: refund due to every owner"
                   : parlay.settlement === "cancelled"
-                    ? "Cancelled: everyone refunded"
+                    ? "Cancelled: refund due to every owner"
                     : "Scoring tickets…"}
             </h4>
             {myPayout !== null && myStake > 0n && (
               <p>
-                Your payout: <b>{money(myPayout)}</b> (paid {money(myStake)}). Sent to your wallet automatically.
+                Calculated payout: <b>{money(myPayout)}</b> (staked {money(myStake)}). Check your wallet for the transfer.
               </p>
             )}
             <p className="small muted">Paid out so far: {money(parlay.paidOut)}</p>
@@ -543,15 +544,15 @@ function ParlaySheet({
             </button>
           ))}
 
-        <h4 className="sledge-subhead">Tickets</h4>
-        {parlay.tickets.length ? (
+        <h4 className="sledge-subhead">Your tickets</h4>
+        {myTickets.length ? (
           <div className="parlay-tickets">
-            {parlay.tickets.map((t) => (
+            {myTickets.map((t) => (
               <TicketCard key={t.address} ticket={t} parlay={parlay} profile={profile} busy={busy} onFund={() => void act("Share paid. The ticket locks once every owner pays.", async (address) => void (await send(`/parlays/${id}/tickets/${t.address}/fund`, {}, "fund", address)))} />
             ))}
           </div>
         ) : (
-          <p className="small muted">No tickets yet. Be first.</p>
+          <p className="small muted">You have no tickets in this parlay yet.</p>
         )}
 
         <details className="sledge-rules">
@@ -567,6 +568,7 @@ function ParlaySheet({
           </p>
         </details>
 
+        <CaseComposer target={{type:"round",id:parlay.id,groupId:parlay.groupId,label:parlay.title}} title="Report a concern about this parlay"/>
         <div className="sledge-share">
           <button
             className="button"
@@ -622,7 +624,7 @@ function TicketBuilder({
   const myShare = price - coTotal;
   if (!shareError && coOwners.length && (myShare < 1n || coOwners.some((c) => parseMoney(c.share) < 1n))) shareError = "Every owner pays part of the ticket.";
   const ready = picks.every((p) => p !== null) && !shareError && label.trim().length > 0;
-  const alive = parlay.tickets.filter((t) => t.alive).length;
+  const alive = parlay.aliveTickets ?? parlay.tickets.filter((t) => t.alive).length;
   const estimate = parlay.mode === "perfect" ? (BigInt(parlay.pot) + price) / BigInt(alive + 1) : null;
   const split = (n: number) => {
     // Equal split across n owners; any remainder stays with you.
@@ -723,7 +725,7 @@ function TicketCard({ ticket, parlay, profile, busy, onFund }: { ticket: MarketT
   const state = !ticket.locked
     ? parlay.status === "open"
       ? "Waiting for owners to pay"
-      : "Didn't lock in time · refunded"
+      : "Didn't lock in time · refund due"
     : parlay.status === "final" && parlay.settlement === "settled"
       ? ticket.score !== null && ticket.score === parlay.maxScore
         ? "Winner"
@@ -790,24 +792,21 @@ export function SledgeParlayReceipts() {
       {error && <p className="sheet-error">{error}</p>}
       {rows && !rows.length && <p className="small muted">No tickets yet. Open a group and pick a parlay.</p>}
       {rows?.map((r) => (
-        <div className="list-row" key={r.id}>
+        <details className="practice-receipt" key={r.id}>
+          <summary>
           <div>
             <b>{r.title}</b>
             <p className="small muted">
               {r.kind === "ticket" ? "Ticket" : "Share"} {money(r.amount)} ·{" "}
-              {r.status === "final"
-                ? r.settlement === "noWinner" || r.settlement === "cancelled"
-                  ? "refunded"
-                  : r.settlement === "settled"
-                    ? "settled · paid out"
-                    : "scoring"
-                : r.status}
+              {r.status === "final" ? "Resolved · check settlement on-chain" : r.status}
             </p>
           </div>
+          <span className="badge">Solana receipt</span></summary>
           <a className="button ghost" href={r.explorerUrl} target="_blank" rel="noreferrer">
             Receipt ↗
           </a>
-        </div>
+          <CaseComposer kind="support" target={{type:"receipt",id:r.id,groupId:null,label:"Your Solana parlay receipt "+r.id.slice(0,8)}} title="Get help with this receipt"/>
+        </details>
       ))}
     </section>
   );
