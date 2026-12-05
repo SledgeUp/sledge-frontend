@@ -11,7 +11,7 @@ import { Connection, Keypair, Transaction } from "@solana/web3.js";
 import { getWallets } from "@wallet-standard/app";
 import type { Wallet, WalletAccount } from "@wallet-standard/base";
 import { StandardConnect, type StandardConnectFeature } from "@wallet-standard/features";
-import { request } from "@vertigo/consumer-contracts";
+import { request, type WalletLink } from "@vertigo/consumer-contracts";
 import { browserAuth } from "./auth-browser";
 
 export const solanaCluster = (process.env.NEXT_PUBLIC_SOLANA_CLUSTER ?? "devnet") as "devnet" | "localnet";
@@ -102,12 +102,19 @@ export function onSolanaAccount(fn: (address: string | null) => void) {
 }
 export async function connectSolana(signer: SolanaSigner): Promise<string> {
   const address = await signer.connect();
+  setSolanaConnection(signer, address);
+  return address;
+}
+function setSolanaConnection(signer: SolanaSigner, address: string) {
   active = { signer, address };
   for (const fn of listeners) fn(address);
-  return address;
 }
 export function solanaAddress() {
   return active?.address ?? null;
+}
+export function clearSolanaConnection() {
+  active = null;
+  for (const fn of listeners) fn(null);
 }
 const need = () => active ?? (() => { throw new Error("Connect a Solana wallet first."); })();
 
@@ -129,13 +136,15 @@ export function base58(bytes: Uint8Array): string {
 
 /** Sign in with Solana (SIWS), verified by Supabase Auth. Not a payment approval. */
 export async function loginSolana(signer: SolanaSigner) {
-  const address = await connectSolana(signer);
+  const address = await signer.connect();
   const { error } = await browserAuth().auth.signInWithWeb3({
     chain: "solana",
     statement: "Sign in to Sledge. This does not authorize any transaction.",
     wallet: { publicKey: { toBase58: () => address }, signMessage: (m: Uint8Array) => signer.signMessage(m) },
   });
   if (error) throw new Error(error.message);
+  setSolanaConnection(signer, address);
+  return address;
 }
 
 export const solanaAccountRef = (address: string) => ({ namespace: "solana" as const, network: solanaCluster, address });
@@ -148,11 +157,10 @@ export async function linkSolanaWallet() {
     body: JSON.stringify(solanaAccountRef(address)),
   });
   const signature = await signer.signMessage(new TextEncoder().encode(challenge.message));
-  await request("/wallets/verify", {
+  return request<WalletLink>("/wallets/verify", {
     method: "POST",
     body: JSON.stringify({ challengeId: challenge.id, signature: base58(signature) }),
   });
-  return address;
 }
 
 /** The relayer already signed as fee payer; the wallet adds its signature and we submit. */
