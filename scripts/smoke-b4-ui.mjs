@@ -34,9 +34,26 @@ try {
       await login.evaluate((el) => el === document.activeElement),
       `Dialog did not return focus at ${width}px`,
     );
+    const openMenu = page.getByRole("button", { name: "Open menu" });
+    if (await openMenu.isVisible()) {
+      await openMenu.press("Enter");
+      await page.waitForFunction(() => !!document.activeElement?.closest("#sledge-navigation"));
+      assert.equal(await openMenu.getAttribute("aria-expanded"), "true");
+      await page.keyboard.press("Escape");
+      await page.waitForFunction(() => document.activeElement?.getAttribute("aria-controls") === "sledge-navigation");
+      assert.equal(await openMenu.getAttribute("aria-expanded"), "false");
+    }
+    // Browser Back should close the sheet while changing routes, just like in-app navigation.
+    await page.goto(new URL("/#/discover", origin).href);
+    await page.locator(".chan-title").filter({ hasText: "Discover groups" }).waitFor();
+    await login.press("Enter");
+    await dialog.waitFor();
+    await page.goBack();
+    await dialog.waitFor({ state: "hidden" });
+    await page.getByRole("heading", { name: "Explore", exact: true }).waitFor();
     await page.close();
     console.log(
-      `B4 guest layout, dialog label and Escape focus passed at ${width}px`,
+      `Guest layout, dialog focus and mobile menu keyboard checks passed at ${width}px`,
     );
   }
 } finally {

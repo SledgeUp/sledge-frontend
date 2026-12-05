@@ -166,7 +166,7 @@ export function Rail({
 
 // ------------------------------------------------------------------ sidebars
 
-export function HomeSidebar({ nav, signedIn, unread, go }: { nav: Nav; signedIn: boolean; unread: number; go: (n: Nav) => void }) {
+export function HomeSidebar({ nav, signedIn, unread, go, practiceEnabled }: { nav: Nav; signedIn: boolean; unread: number; go: (n: Nav) => void; practiceEnabled: boolean }) {
   const item = (view: "home" | "discover" | "predictions" | "activity" | "account", icon: string, label: string, badge?: number) => (
     <button
       className={"channel home-link" + (nav.view === view ? " active" : "")}
@@ -201,7 +201,8 @@ export function HomeSidebar({ nav, signedIn, unread, go }: { nav: Nav; signedIn:
           </a>
         )}
       </div>
-      <p className="side-note small muted">Talk is cheap. Sledge with stakes: test USDC on Solana, no real money.</p>
+      {solanaConfigured && <p className="side-note small muted">Solana test USDC has no cash value.</p>}
+      {!solanaConfigured && practiceEnabled && <p className="side-note small muted">Practice rounds use non-redeemable credits.</p>}
     </div>
   );
 }

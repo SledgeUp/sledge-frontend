@@ -177,6 +177,24 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
   const lastChannel = useRef<Record<string, Channel>>({});
   const routedOnLoad = useRef(false);
   const [drawer, setDrawer] = useState(false);
+  const drawerRef = useRef<HTMLDivElement>(null);
+  const menuToggleRef = useRef<HTMLButtonElement>(null);
+  const mainRef = useRef<HTMLElement>(null);
+  const closeDrawer = useCallback(() => {
+    setDrawer(false);
+    menuToggleRef.current?.focus();
+  }, []);
+  useEffect(() => {
+    if (!drawer) return;
+    drawerRef.current?.querySelector<HTMLButtonElement>("button")?.focus();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || document.querySelector("dialog[open]")) return;
+      event.preventDefault();
+      closeDrawer();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [drawer, closeDrawer]);
   const [showMembers, setShowMembers] = useState(true);
   // The host's studio stays mounted while they browse other channels, so the stream keeps going.
   const [studio, setStudio] = useState<{ group: GroupDetail } | null>(null);
@@ -498,6 +516,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
     setMarket(null);
     setModal(null);
     setDrawer(false);
+    if (drawer) mainRef.current?.focus();
     if (next.view === "group") lastChannel.current[next.groupId] = next.channel;
     // Staking in a public group joins it, so refresh the rail when heading home or browsing.
     if (next.view === "discover" || next.view === "home") void refreshGroups();
@@ -700,7 +719,12 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
     if (location.hash !== next) history.pushState(null, "", next || location.pathname + location.search);
   }, [nav, navReady]);
   useEffect(() => {
-    const onPop = () => setNav(parseNav(location.hash) ?? { view: "home" });
+    const onPop = () => {
+      setMarket(null);
+      setModal(null);
+      setDrawer(false);
+      setNav(parseNav(location.hash) ?? { view: "home" });
+    };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, []);
@@ -828,7 +852,11 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
         <div>
           <span className="eyebrow">Predict together</span>
           <h2>Big calls. Better company.</h2>
-          <p className="muted">Watch together, talk trash and back it. Test USDC on Solana, settled on-chain, no house.</p>
+          <p className="muted">
+            {solanaConfigured
+              ? "Watch together, talk trash and back it. Test USDC on Solana, settled on-chain, no house."
+              : "Create a group, make predictions together and see how your picks play out."}
+          </p>
         </div>
         <button className="button primary" onClick={() => (profile ? setModal("create-group") : login())}>
           Start a group <span>↗</span>
@@ -1970,11 +1998,11 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
     >
       <div className={"dapp" + (drawer ? " drawer-open" : "") + (membersAllowed && showMembers ? " with-members" : "")}>
         <a className="skip-link" href="#main-content">Skip to main content</a>
-        <div className="nav-drawer">
+        <div className="nav-drawer" id="sledge-navigation" ref={drawerRef}>
           <Rail
             groups={myGroups}
             currentGroupId={inGroup?.groupId ?? null}
-            homeActive={!inGroup && nav.view !== "discover"}
+            homeActive={nav.view === "home"}
             discoverActive={nav.view === "discover"}
             heads={heads.state}
             onHome={() => go({ view: "home" })}
@@ -2004,7 +2032,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
                 </div>
               )
             ) : (
-              <HomeSidebar nav={nav} signedIn={!!profile} unread={unreadInbox} go={go} />
+              <HomeSidebar nav={nav} signedIn={!!profile} unread={unreadInbox} go={go} practiceEnabled={practiceEnabled} />
             )}
             <UserPanel
               profile={profile}
@@ -2019,10 +2047,17 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
             />
           </aside>
         </div>
-        {drawer && <button className="drawer-scrim" aria-label="Close menu" onClick={() => setDrawer(false)} />}
-        <main className="main" id="main-content" tabIndex={-1}>
+        {drawer && <button className="drawer-scrim" aria-label="Close menu" onClick={closeDrawer} />}
+        <main className="main" id="main-content" ref={mainRef} tabIndex={-1}>
           <header className="chan-header">
-            <button className="icon menu-toggle" aria-label="Open menu" onClick={() => setDrawer(true)}>
+            <button
+              ref={menuToggleRef}
+              className="icon menu-toggle"
+              aria-label="Open menu"
+              aria-expanded={drawer}
+              aria-controls="sledge-navigation"
+              onClick={() => drawer ? closeDrawer() : setDrawer(true)}
+            >
               ☰
             </button>
             <span className="chan-icon" aria-hidden>
