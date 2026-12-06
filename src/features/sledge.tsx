@@ -196,7 +196,7 @@ export function useSolanaWallet(linked: WalletLink[], onLinked: () => Promise<vo
       off();
     };
   }, []);
-  const isLinked = !!address && linked.some((w) => w.namespace === "solana" && w.address === address);
+  const isLinked = !!address && linked.some((w) => w.namespace === "solana" && w.network === solanaCluster && w.address === address);
   const connect = async (s: SolanaSigner) => {
     await connectSolana(s);
   };

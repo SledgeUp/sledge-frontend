@@ -50,6 +50,8 @@ import {
   type Nav,
 } from "./shell";
 import {
+  clearSolanaConnection,
+  connectSolana,
   discoverSolanaWallets,
   linkSolanaWallet,
   loginSolana,
@@ -365,6 +367,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
       data: { subscription },
     } = browserAuth().auth.onAuthStateChange((event, session) => {
       if (event === "SIGNED_OUT") {
+        clearSolanaConnection();
         authEpoch.current++;
         authUserId.current = null;
         profileId.current = null;
@@ -533,6 +536,38 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
         await loginWallet(provider);
         await refreshIdentity();
         setModal(null);
+      }
+    });
+  const verifySolanaLink = async (address: string) => {
+    const links = await request<WalletLink[]>("/wallets");
+    if (links.some((link) => link.namespace === "solana" && link.network === solanaCluster && link.address === address)) {
+      setWallets(links);
+      return;
+    }
+    const verified = await linkSolanaWallet();
+    setWallets([...links.filter((link) => link.id !== verified.id), verified]);
+  };
+  const solanaWalletAction = (signer: SolanaSigner) =>
+    run(async () => {
+      if (modal === "wallet") {
+        const address = await connectSolana(signer);
+        await verifySolanaLink(address);
+        setModal(null);
+        setNotice({ kind: "success", text: "Solana wallet linked." });
+        return;
+      }
+      const address = await loginSolana(signer);
+      await refreshIdentity();
+      setModal(null);
+      try {
+        await verifySolanaLink(address);
+        setNotice({ kind: "success", text: "Signed in with Solana. Wallet linked." });
+      } catch (error) {
+        setNotice({
+          kind: "error",
+          text: "Signed in, but your Solana wallet could not be linked. " +
+            errText(error) + " Retry in Account → Funding wallets.",
+        });
       }
     });
   const signOut = () =>
@@ -1969,7 +2004,11 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
                       ))}
                       <button
                         className="button primary"
-                        onClick={() => setModal("wallet")}
+                        disabled={busy}
+                        onClick={() => {
+                          setNotice(null);
+                          setModal("wallet");
+                        }}
                       >
                         Link a wallet
                       </button>
@@ -2163,23 +2202,18 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
                 <span>→</span>
               </button>
             )}
-            {modal === "login" && solanaConfigured && (
+            {solanaConfigured && (
               <>
-                <div className="divider">Sign in with Solana</div>
+                <div className="divider">{modal === "login" ? "Sign in with Solana" : "Link a Solana wallet"}</div>
+                {modal === "login" && solanaSigners.length > 0 && (
+                  <p className="muted small">A new wallet may ask for a second signature to link it for staking. Neither signature spends funds.</p>
+                )}
                 {solanaSigners.map((signer) => (
                   <button
                     className="button login-button"
                     key={"sol:" + signer.name}
                     disabled={!authConfigured || busy}
-                    onClick={() =>
-                      void run(async () => {
-                        await loginSolana(signer);
-                        await refreshIdentity();
-                        // Second signature: verify this wallet for staking in group pools.
-                        await linkSolanaWallet().catch(() => undefined);
-                        setModal(null);
-                      }, "Signed in with Solana.")
-                    }
+                    onClick={() => void solanaWalletAction(signer)}
                   >
                     {signer.icon ? (
                       <img src={signer.icon} alt="" width={20} height={20} />
@@ -2192,12 +2226,12 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
                 ))}
                 {!solanaSigners.length && (
                   <p className="muted small">
-                    No Solana wallet detected. Install Phantom or Solflare.
+                    No Solana wallet detected. Open Sledge in a browser with Phantom or Solflare, then switch the wallet to {solanaCluster}.
                   </p>
                 )}
               </>
             )}
-            <div className="divider">Choose a wallet</div>
+            <div className="divider">Ethereum wallets</div>
             {choices.map((w) => (
               <button
                 className="button login-button"
@@ -2230,7 +2264,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
                 })
               }
             >
-              Connect mobile wallet <span>↗</span>
+              Connect mobile Ethereum wallet <span>↗</span>
             </button>
             {!mobileConfigured && (
               <p className="small muted">
