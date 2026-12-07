@@ -28,7 +28,7 @@ import {
   type WalletLink,
 } from "@vertigo/consumer-contracts";
 import { signAndSend, solanaAccountRef } from "../lib/solana-wallet";
-import { MarketCard, Surface, WalletPicker, errText, money, post, until, useNow, useSolanaWallet } from "./sledge";
+import { MarketCard, Surface, WalletPicker, startConnect, errText, money, post, until, useNow, useSolanaWallet } from "./sledge";
 import { JoinAndStake } from "./sledge-live";
 
 type ChatMessage = { id: string; from: string; name: string; text: string; mine?: boolean };
@@ -503,7 +503,7 @@ export function StreamStudio({
                   {busy ? "Going live…" : "🔴 Go live"}
                 </button>
               ) : (
-                <button className="button primary wide" onClick={() => setPicking(true)}>
+                <button className="button primary wide" onClick={() => startConnect(wallet, () => setPicking(true))}>
                   ◎ Connect wallet to go live
                 </button>
               )}

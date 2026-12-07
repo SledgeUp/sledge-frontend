@@ -26,7 +26,8 @@ const chainId = solanaCluster === "localnet" ? "solana:localnet" : "solana:devne
 export type SolanaSigner = {
   name: string;
   icon?: string;
-  connect(): Promise<string>;
+  /** silent: reconnect only if the wallet already trusts this site; never shows a prompt. */
+  connect(opts?: { silent?: boolean }): Promise<string>;
   signMessage(message: Uint8Array): Promise<Uint8Array>;
   signTransaction(tx: Uint8Array): Promise<Uint8Array>;
   /** Sign In With Solana, when the wallet builds and shows the message itself (Phantom, Solflare). */
@@ -39,8 +40,8 @@ function standardSigner(wallet: Wallet): SolanaSigner {
   return {
     name: wallet.name,
     icon: wallet.icon,
-    async connect() {
-      const { accounts } = await (wallet.features[StandardConnect] as StandardConnectFeature[typeof StandardConnect]).connect();
+    async connect(opts) {
+      const { accounts } = await (wallet.features[StandardConnect] as StandardConnectFeature[typeof StandardConnect]).connect(opts?.silent ? { silent: true } : undefined);
       account = accounts.find((a) => a.chains.some((c) => c.startsWith("solana:"))) ?? accounts[0];
       if (!account) throw new Error("Unlock your wallet and choose an account.");
       return account.address;
@@ -92,13 +93,47 @@ function burnerSigner(): SolanaSigner {
   };
 }
 
+// The wallet last used here, so a reload or a shared link reconnects it without a prompt.
+const rememberKey = "sledge-solana-wallet";
+const remember = (name: string | null) => {
+  try {
+    if (name) localStorage.setItem(rememberKey, name);
+    else localStorage.removeItem(rememberKey);
+  } catch {
+    /* storage blocked: the user reconnects by hand */
+  }
+};
+let restoring = false;
+async function restore(signers: SolanaSigner[]) {
+  if (active || restoring) return;
+  let name: string | null = null;
+  try {
+    name = localStorage.getItem(rememberKey);
+  } catch {
+    return;
+  }
+  const signer = name ? signers.find((s) => s.name === name) : undefined;
+  if (!signer) return;
+  restoring = true;
+  try {
+    const address = await signer.connect({ silent: true });
+    if (address && !active) setSolanaConnection(signer, address);
+  } catch {
+    /* not trusted any more: leave it to the user */
+  } finally {
+    restoring = false;
+  }
+}
+
 export function discoverSolanaWallets(onChange: (signers: SolanaSigner[]) => void): () => void {
   const { get, on } = getWallets();
   const pick = () => {
     const found = get()
       .filter((w) => StandardConnect in w.features && SolanaSignTransaction in w.features && SolanaSignMessage in w.features)
       .map(standardSigner);
-    onChange(solanaCluster === "localnet" ? [...found, burnerSigner()] : found);
+    const all = solanaCluster === "localnet" ? [...found, burnerSigner()] : found;
+    onChange(all);
+    void restore(all);
   };
   pick();
   const offRegister = on("register", pick);
@@ -123,6 +158,7 @@ export async function connectSolana(signer: SolanaSigner): Promise<string> {
 }
 function setSolanaConnection(signer: SolanaSigner, address: string) {
   active = { signer, address };
+  remember(signer.name);
   for (const fn of listeners) fn(address);
 }
 export function solanaAddress() {
@@ -130,6 +166,7 @@ export function solanaAddress() {
 }
 export function clearSolanaConnection() {
   active = null;
+  remember(null);
   for (const fn of listeners) fn(null);
 }
 const need = () => active ?? (() => { throw new Error("Connect a Solana wallet first."); })();

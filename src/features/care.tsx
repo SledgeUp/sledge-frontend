@@ -1,4 +1,5 @@
 "use client";
+import { Select } from "./select";
 import { useState, useEffect, useRef, type FormEvent } from "react";
 import {
   request,
@@ -159,19 +160,14 @@ export function CaseComposer({
           {target.type !== "receipt" && (
             <label className="field">
               <span>Topic</span>
-              <select
+              <Select
                 value={category}
-                onChange={(e) => setCategory(e.target.value as typeof category)}
-              >
-                {(kind === "report"
+                onChange={(v) => setCategory(v as typeof category)}
+                options={(kind === "report"
                   ? ["abuse", "spam", "misleading", "result", "other"]
                   : ["account", "access", "result", "receipt", "other"]
-                ).map((c) => (
-                  <option key={c} value={c}>
-                    {c.charAt(0).toUpperCase() + c.slice(1)}
-                  </option>
-                ))}
-              </select>
+                ).map((c) => ({ value: c, label: c.charAt(0).toUpperCase() + c.slice(1) }))}
+              />
             </label>
           )}
           <label className="field">
@@ -282,16 +278,16 @@ function CaseCard({
           {scope !== "reporter" && (
             <label className="field">
               <span>Update status</span>
-              <select
+              <Select
                 value={type}
-                onChange={(e) => setType(e.target.value as typeof type)}
-              >
-                <option value="in-review">In review</option>
-                {item.kind !== "closure" &&
-                  (scope === "operator" || item.status === "in-review") && (
-                    <option value="resolved">Resolved</option>
-                  )}
-              </select>
+                onChange={(v) => setType(v as typeof type)}
+                options={[
+                  { value: "in-review", label: "In review" },
+                  ...(item.kind !== "closure" && (scope === "operator" || item.status === "in-review")
+                    ? [{ value: "resolved", label: "Resolved" }]
+                    : []),
+                ]}
+              />
             </label>
           )}
           <label className="field">
@@ -458,16 +454,14 @@ export function GroupCare({
         <div className="care-form">
           <label className="field">
             <span>Report a member</span>
-            <select value={member} onChange={(e) => setMember(e.target.value)}>
-              <option value="">Choose member</option>
-              {group.members
+            <Select
+              value={member || null}
+              onChange={setMember}
+              placeholder="Choose member"
+              options={group.members
                 .filter((m) => m.userId !== profile.id)
-                .map((m) => (
-                  <option key={m.userId} value={m.userId}>
-                    {m.displayName}
-                  </option>
-                ))}
-            </select>
+                .map((m) => ({ value: m.userId, label: m.displayName }))}
+            />
           </label>
           {member && (
             <CaseComposer
@@ -635,14 +629,15 @@ function OperatorPanel() {
             </label>
             <label className="field">
               <span>Cohort</span>
-              <select
+              <Select
                 value={cohort}
-                onChange={(e) => setCohort(e.target.value as typeof cohort)}
-              >
-                <option value="pilot">Recruited pilot</option>
-                <option value="internal">Internal / QA</option>
-                <option value="none">Remove cohort</option>
-              </select>
+                onChange={(v) => setCohort(v as typeof cohort)}
+                options={[
+                  { value: "pilot", label: "Recruited pilot" },
+                  { value: "internal", label: "Internal / QA" },
+                  { value: "none", label: "Remove cohort" },
+                ]}
+              />
             </label>
             <button className="button" disabled={task.busy}>
               Assign cohort

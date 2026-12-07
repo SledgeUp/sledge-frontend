@@ -2,7 +2,7 @@
 // The Discord-style shell: a rail of groups on the far left, a channel list for the open group
 // (or the home list), the main column, and a members panel. Navigation lives in the URL hash
 // (#/g/<id>/<channel>) so a reload or a shared link lands in the same place.
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { request, type ChatHead, type Group, type GroupDetail, type Profile, type StreamSummary } from "@vertigo/consumer-contracts";
 import { onSolanaAccount, solanaCluster, solanaConfigured } from "../lib/solana-wallet";
 import { short } from "./sledge";
@@ -197,7 +197,7 @@ export function Rail({
         ＋
       </button>
       <button className={"rail-item rail-discover" + (discoverActive ? " active" : "")} aria-label="Discover groups" title="Discover groups" onClick={onDiscover}>
-        🧭
+        <InterfaceIcon name="explore" />
       </button>
     </nav>
   );
@@ -206,7 +206,7 @@ export function Rail({
 // ------------------------------------------------------------------ sidebars
 
 export function HomeSidebar({ nav, signedIn, unread, go, practiceEnabled }: { nav: Nav; signedIn: boolean; unread: number; go: (n: Nav) => void; practiceEnabled: boolean }) {
-  const item = (view: "home" | "discover" | "predictions" | "activity" | "account", icon: string, label: string, badge?: number) => (
+  const item = (view: "home" | "discover" | "predictions" | "activity" | "account", icon: ReactNode, label: string, badge?: number) => (
     <button
       className={"channel home-link" + (nav.view === view ? " active" : "")}
       aria-current={nav.view === view ? "page" : undefined}
@@ -227,7 +227,7 @@ export function HomeSidebar({ nav, signedIn, unread, go, practiceEnabled }: { na
       </header>
       <div className="channel-list">
         {item("home", "◉", "Explore")}
-        {item("discover", "🧭", "Discover groups")}
+        {item("discover", <InterfaceIcon name="explore" />, "Discover groups")}
         {signedIn && item("predictions", "◇", "My predictions")}
         {signedIn && item("activity", "🔔", "Activity", unread)}
         {signedIn && item("account", "⚙", "Account")}
@@ -310,7 +310,10 @@ export function ChannelSidebar({
           <span className="group-emblem" aria-hidden="true">{initials(group.name)}</span>
           <span className="group-identity-copy">
             <b>{group.name}</b>
-            <small>{group.visibility === "private" ? "Invite-only" : "Public"} · {group.members.length} {group.members.length === 1 ? "member" : "members"}</small>
+            <small>
+              {group.visibility === "private" ? "Invite-only" : "Public"}
+              {group.members.length > 0 && ` · ${group.members.length} ${group.members.length === 1 ? "member" : "members"}`}
+            </small>
           </span>
           <span aria-hidden>{menu ? "×" : "▾"}</span>
         </button>
@@ -364,7 +367,7 @@ export function ChannelSidebar({
             <p className="channel-cat">Stage</p>
             {ch(
               { kind: "live" },
-              live || studioLive ? "🔴" : "🎙",
+              live || studioLive ? "●" : "▷",
               live || studioLive ? "Live now" : "Watch together",
               live ? (
                 <span className="channel-live">
@@ -452,18 +455,26 @@ export function MembersPanel({
   busy,
   onRole,
   onRemove,
+  onClose,
 }: {
   group: GroupDetail;
   profileId: string | null;
   busy: boolean;
   onRole: (userId: string, role: "host" | "member") => void;
   onRemove: (userId: string) => void;
+  onClose?: () => void;
 }) {
   const [open, setOpen] = useState<string | null>(null);
+  const close = onClose && (
+    <button className="icon members-close" aria-label="Close member list" onClick={onClose}>
+      ×
+    </button>
+  );
   const canManage = group.role === "owner" || group.role === "host";
   if (!group.role)
     return (
       <aside className="members" aria-label="Members">
+        {close}
         <p className="channel-cat">Members</p>
         <p className="small muted">Join to see who's in.</p>
       </aside>
@@ -475,6 +486,7 @@ export function MembersPanel({
   ] as const;
   return (
     <aside className="members" aria-label="Members">
+      {close}
       {sections.map(({ label, role }) => {
         const list = group.members.filter((m) => m.role === role);
         if (!list.length) return null;
