@@ -2,8 +2,11 @@
 // Engineer A: Solana wallet layer. Wallet Standard (Phantom, Solflare, Backpack, ...) for real
 // use; a burner keypair only on localnet, for development and automated browser checks.
 import { ed25519 } from "@noble/curves/ed25519";
-import { SolanaSignMessage, SolanaSignTransaction } from "@solana/wallet-standard-features";
+import { SolanaSignIn, SolanaSignMessage, SolanaSignTransaction } from "@solana/wallet-standard-features";
 import type {
+  SolanaSignInFeature,
+  SolanaSignInInput,
+  SolanaSignInOutput,
   SolanaSignMessageFeature,
   SolanaSignTransactionFeature,
 } from "@solana/wallet-standard-features";
@@ -12,6 +15,7 @@ import { getWallets } from "@wallet-standard/app";
 import type { Wallet, WalletAccount } from "@wallet-standard/base";
 import { StandardConnect, type StandardConnectFeature } from "@wallet-standard/features";
 import { request, type WalletLink } from "@vertigo/consumer-contracts";
+import type { SolanaWallet } from "@supabase/supabase-js";
 import { browserAuth } from "./auth-browser";
 
 export const solanaCluster = (process.env.NEXT_PUBLIC_SOLANA_CLUSTER ?? "devnet") as "devnet" | "localnet";
@@ -25,6 +29,8 @@ export type SolanaSigner = {
   connect(): Promise<string>;
   signMessage(message: Uint8Array): Promise<Uint8Array>;
   signTransaction(tx: Uint8Array): Promise<Uint8Array>;
+  /** Sign In With Solana, when the wallet builds and shows the message itself (Phantom, Solflare). */
+  signIn?(input: SolanaSignInInput): Promise<SolanaSignInOutput>;
 };
 
 function standardSigner(wallet: Wallet): SolanaSigner {
@@ -51,6 +57,16 @@ function standardSigner(wallet: Wallet): SolanaSigner {
       if (!out) throw new Error("The wallet did not sign.");
       return out.signedTransaction;
     },
+    signIn:
+      SolanaSignIn in wallet.features
+        ? async (input) => {
+            const f = wallet.features[SolanaSignIn] as SolanaSignInFeature[typeof SolanaSignIn];
+            const [out] = await f.signIn(input);
+            if (!out) throw new Error("The wallet did not sign.");
+            account = out.account;
+            return out;
+          }
+        : undefined,
   };
 }
 
@@ -137,10 +153,30 @@ export function base58(bytes: Uint8Array): string {
 /** Sign in with Solana (SIWS), verified by Supabase Auth. Not a payment approval. */
 export async function loginSolana(signer: SolanaSigner) {
   const address = await signer.connect();
+  const publicKey = { toBase58: () => address };
+  // Wallets with Sign In With Solana build the message themselves. Phantom refuses a pre-built
+  // sign-in message whose fields are not in spec order ("invalid formatting"), which is what
+  // signMessage would send, so prefer signIn whenever the wallet offers it.
+  const signIn = signer.signIn?.bind(signer);
+  const wallet: SolanaWallet = signIn
+    ? {
+        publicKey,
+        signIn: async (input) => {
+          const out = await signIn({ ...input, address });
+          // Plain copies: auth-js checks `instanceof Uint8Array` and reads only these fields.
+          const { account } = out;
+          return {
+            account: { ...account, publicKey: Uint8Array.from(account.publicKey), chains: [...account.chains], features: [...account.features] },
+            signedMessage: Uint8Array.from(out.signedMessage),
+            signature: Uint8Array.from(out.signature),
+          };
+        },
+      }
+    : { publicKey, signMessage: (m: Uint8Array) => signer.signMessage(m) };
   const { error } = await browserAuth().auth.signInWithWeb3({
     chain: "solana",
     statement: "Sign in to Sledge. This does not authorize any transaction.",
-    wallet: { publicKey: { toBase58: () => address }, signMessage: (m: Uint8Array) => signer.signMessage(m) },
+    wallet,
   });
   if (error) throw new Error(error.message);
   setSolanaConnection(signer, address);
