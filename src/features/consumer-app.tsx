@@ -42,6 +42,7 @@ import {
   GENERAL,
   HomeSidebar,
   MembersPanel,
+  ProductNav,
   Rail,
   UserPanel,
   navHash,
@@ -50,6 +51,7 @@ import {
   type Channel,
   type Nav,
 } from "./shell";
+import { InterfaceIcon } from "./interface-icon";
 import {
   clearSolanaConnection,
   connectSolana,
@@ -198,7 +200,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [drawer, closeDrawer]);
-  const [showMembers, setShowMembers] = useState(true);
+  const [showMembers, setShowMembers] = useState(false);
   // The host's studio stays mounted while they browse other channels, so the stream keeps going.
   const [studio, setStudio] = useState<{ group: GroupDetail } | null>(null);
   const [studioLive, setStudioLive] = useState<{ live: boolean; viewers: number } | null>(null);
@@ -1092,7 +1094,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
   );
 
   const discoverView = (
-    <div className="pad">
+    <div className="pad groups-directory">
       {groupsError && (
         <div className="callout">
           <p>{groupsError}</p>
@@ -1101,24 +1103,23 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
           </button>
         </div>
       )}
-      <div className="spread discover-head">
-        <p className="muted">Open a public group to read its chat, or join with an invitation.</p>
-        <button className="button primary" onClick={() => (profile ? setModal("create-group") : login())}>
-          ＋ Create group
-        </button>
+      <div className="directory-intro">
+        <h2>Find your people.</h2>
+        <p>Make predictions with your friends, or see what public groups are picking.</p>
       </div>
       <section className="group-list">
         {groups.length ? (
           groups.map((g) => (
-            <button className={"group-item " + (group?.id === g.id ? "current" : "")} key={g.id} disabled={busy} onClick={() => selectGroup(g.id)}>
+            <button className={"group-item " + (group?.id === g.id ? "current" : "")} key={g.id} data-role={g.role ?? ""} disabled={busy} onClick={() => selectGroup(g.id)}>
               <span className="avatar">{initials(g.name)}</span>
               <span>
                 <b>{g.name}</b>
                 <small>
-                  {g.visibility === "private" ? "Invite-only" : "Public"} · {g.role ?? "Discover"}
+                  {g.visibility === "private" ? "Invite-only" : "Public"}{g.role ? " · Your group" : ""}
                 </small>
+                {g.description && <p>{g.description}</p>}
               </span>
-              <span>›</span>
+              <InterfaceIcon name="chevron" />
             </button>
           ))
         ) : (
@@ -1483,6 +1484,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
         </div>
       );
     const toParlays = () => go({ view: "group", groupId: group.id, channel: { kind: "parlays" } });
+    const toPools = () => go({ view: "group", groupId: group.id, channel: { kind: "pools" } });
     const toLive = () => go({ view: "group", groupId: group.id, channel: { kind: "live" } });
     switch (channel.kind) {
       case "general":
@@ -1495,6 +1497,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
             channelName="general"
             topic={group.description}
             onJoin={() => joinGroup(group)}
+            onOpenPools={toPools}
             onOpenParlays={toParlays}
             onWatch={toLive}
           />
@@ -2070,8 +2073,10 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
         busy,
       }}
     >
-      <div className={"dapp" + (drawer ? " drawer-open" : "") + (membersAllowed && showMembers ? " with-members" : "")}>
+      <div className={"dapp product-shell" + (inGroup ? " group-workspace" : " open-workspace") + (nav.view === "home" ? " explore-workspace" : "") + (drawer ? " drawer-open" : "") + (membersAllowed && showMembers ? " with-members" : "")}>
         <a className="skip-link" href="#main-content">Skip to main content</a>
+        <ProductNav nav={nav} profile={profile} checking={checking} unread={unreadInbox} go={go} onLogin={login}
+          onCreate={() => profile ? setModal("create-group") : login()} />
         <div className="nav-drawer" id="sledge-navigation" ref={drawerRef}>
           <Rail
             groups={myGroups}
@@ -2132,7 +2137,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
               aria-controls="sledge-navigation"
               onClick={() => drawer ? closeDrawer() : setDrawer(true)}
             >
-              ☰
+              <InterfaceIcon name="menu" />
             </button>
             <span className="chan-icon" aria-hidden>
               {head.icon}
@@ -2141,14 +2146,9 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
             {head.topic && <span className="chan-topic">{head.topic}</span>}
             <div className="chan-actions">
               <span className="badge release-label" title={solanaConfigured?"Test USDC only; no real funds":practiceEnabled?"Non-redeemable practice credits; no real funds":"Execution is not connected"}>{solanaConfigured?(solanaCluster==="localnet"?"Solana local test":"Solana devnet"):practiceEnabled?"Practice":"Read only"}</span>
-              {!profile && !checking && (
-                <button className="button primary small header-signin" onClick={login}>
-                  Sign in
-                </button>
-              )}
               {membersAllowed && (
                 <button className={"icon members-toggle" + (showMembers ? " on" : "")} aria-label="Toggle member list" aria-pressed={showMembers} title="Members" onClick={() => setShowMembers((v) => !v)}>
-                  👥
+                  <InterfaceIcon name="groups" />
                 </button>
               )}
             </div>
@@ -2347,18 +2347,17 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
                   }
                 />
               </Field>
-              <Field label="Visibility">
-                <select
-                  required
-                  name="visibility"
-                  defaultValue={
-                    modal === "edit-group" ? group?.visibility : "private"
-                  }
-                  disabled={modal === "edit-group" && group?.role !== "owner"}
-                >
-                  <option value="private">Invite-only</option>
-                  <option value="public">Public · discoverable</option>
-                </select>
+              <fieldset className="visibility-options" disabled={modal === "edit-group" && group?.role !== "owner"}>
+                <legend>Who can join?</legend>
+                <label>
+                  <input type="radio" name="visibility" value="private" defaultChecked={modal !== "edit-group" || group?.visibility === "private"} required />
+                  <span><b>Invite-only</b><small>Only people with an invitation can join.</small></span>
+                </label>
+                <label>
+                  <input type="radio" name="visibility" value="public" defaultChecked={modal === "edit-group" && group?.visibility === "public"} />
+                  <span><b>Public</b><small>Anyone can find your group and join.</small></span>
+                </label>
+              </fieldset>
                 {modal === "edit-group" && group?.role !== "owner" && (
                   <input
                     type="hidden"
@@ -2366,10 +2365,6 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
                     value={group?.visibility}
                   />
                 )}
-              </Field>
-              <p className="muted small">
-                Creating a group does not create a wallet or require funds.
-              </p>
               <button className="button primary wide" disabled={busy}>
                 {busy
                   ? "Saving…"

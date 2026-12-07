@@ -101,15 +101,16 @@ try {
   // Closing the pool sheet leaves the match room open underneath; go back home from the rail.
   await dialog(fan).getByRole("button", { name: "Close" }).click();
   await pane.getByText("Micro-pools").waitFor({ timeout: 10000 });
-  await fan.page.locator(".rail-home").click();
+  await fan.page.getByRole("button", { name: "Sledge home", exact: true }).click();
   await football.click();
   await pane.getByText("Micro-pools").waitFor({ timeout: 20000 });
   await pane.locator(".live-history b.yes, .live-history b.no").first().waitFor({ timeout: 240000 });
   await shot(fan, "football-room");
-  await fan.page.locator(".rail-home").click();
+  await fan.page.getByRole("button", { name: "Sledge home", exact: true }).click();
 
-  log("the visitor is now a member of the public Sledge Live group (on the rail)");
-  await fan.page.locator('.rail-group[aria-label="Sledge Live"][data-role="member"]').waitFor({ timeout: 20000 });
+  log("the visitor is now a member of the public Sledge Live group");
+  await fan.page.getByRole("navigation", { name: "Main navigation" }).getByRole("button", { name: "Groups", exact: true }).click();
+  await fan.page.locator('.group-item[data-role="member"]', { hasText: "Sledge Live" }).waitFor({ timeout: 20000 });
   await shot(fan, "groups");
   console.log("E2E LIVE FLOW OK");
 } catch (e) {

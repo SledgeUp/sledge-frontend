@@ -11,10 +11,11 @@ const browser = await chromium.launch({
 try {
   for (const width of [320, 375, 1280]) {
     const page = await browser.newPage({ viewport: { width, height: 850 } });
-    await page.goto(origin);
-    await page.getByRole("heading", { name: /Big calls/ }).waitFor();
+    await page.goto(origin, { waitUntil: "domcontentloaded" });
+    await page.getByRole("navigation", { name: "Main navigation" }).waitFor();
     const login = page
       .getByRole("button", { name: "Sign in", exact: true })
+      .and(page.locator("button:enabled"))
       .filter({ visible: true })
       .first();
     await login.waitFor();
@@ -34,6 +35,8 @@ try {
       await login.evaluate((el) => el === document.activeElement),
       `Dialog did not return focus at ${width}px`,
     );
+    await page.goto(new URL("/#/discover", origin).href);
+    await page.getByRole("heading", { name: "Find your people." }).waitFor();
     const openMenu = page.getByRole("button", { name: "Open menu" });
     if (await openMenu.isVisible()) {
       await openMenu.press("Enter");
@@ -44,13 +47,11 @@ try {
       assert.equal(await openMenu.getAttribute("aria-expanded"), "false");
     }
     // Browser Back should close the sheet while changing routes, just like in-app navigation.
-    await page.goto(new URL("/#/discover", origin).href);
-    await page.locator(".chan-title").filter({ hasText: "Discover groups" }).waitFor();
     await login.press("Enter");
     await dialog.waitFor();
     await page.goBack();
     await dialog.waitFor({ state: "hidden" });
-    await page.getByRole("heading", { name: "Explore", exact: true }).waitFor();
+    await page.locator('.product-tabs button[aria-current="page"]').filter({ hasText: "Explore" }).waitFor();
     await page.close();
     console.log(
       `Guest layout, dialog focus and mobile menu keyboard checks passed at ${width}px`,

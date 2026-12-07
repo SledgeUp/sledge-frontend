@@ -52,7 +52,7 @@ try {
   log("host signs in, creates a private group and lands in #general");
   await host.page.goto(APP + "/", { waitUntil: "networkidle" });
   await login(host);
-  await host.page.locator(".rail-create").click();
+  await host.page.getByRole("button", { name: "New group", exact: true }).click();
   await dialog(host).locator('input[name="name"]').fill(GROUP);
   await dialog(host).locator('textarea[name="description"]').fill("Banter, calls and receipts.");
   await dialog(host).getByRole("button", { name: /Create group/ }).click();

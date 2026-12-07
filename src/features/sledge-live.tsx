@@ -15,12 +15,15 @@ import {
 } from "@vertigo/consumer-contracts";
 import { solanaConfigured } from "../lib/solana-wallet";
 import type { PredictionIntent } from "../lib/prediction-intent";
+import { InterfaceIcon } from "./interface-icon";
+import { initials } from "./shell";
 import { Bar, MarketCard, PoolSheet, Surface, WalletPicker, yesStakeShare, errText, money, until, useNow, useSolanaWallet, volume } from "./sledge";
 
 type OpenGroup = (groupId: string, slipId: string) => Promise<void>;
 type Side = "yes" | "no";
-const FILTERS = ["All", "Live", "Streams", "Cricket", "Football", "Ending soon", "Parlays"] as const;
+const FILTERS = ["All", "Cricket", "Football", "Live", "Streams", "Ending soon", "Parlays", "Saved"] as const;
 type Filter = (typeof FILTERS)[number];
+const savedMarketKey = "sledge-saved-pools";
 
 function LiveBadge({ replay }: { replay: boolean }) {
   return <span className={"live-badge" + (replay ? " replay" : "")}>{replay ? "REPLAY" : "LIVE"}</span>;
@@ -89,9 +92,17 @@ export function ExploreLive({
   const [error, setError] = useState("");
   const [pool, setPool] = useState<{ p: ExplorePool; side?: Side } | null>(null);
   const [filter, setFilter] = useState<Filter>("All");
+  const [query, setQuery] = useState("");
+  const [saved, setSaved] = useState<string[]>([]);
   const [openingParlay, setOpeningParlay] = useState<string | null>(null);
   const [actionError, setActionError] = useState("");
   const now = useNow(1000);
+  useEffect(() => {
+    try {
+      const value: unknown = JSON.parse(localStorage.getItem(savedMarketKey) ?? "[]");
+      if (Array.isArray(value)) setSaved(value.filter((id): id is string => typeof id === "string").slice(0, 100));
+    } catch { /* The shortlist is optional when browser storage is unavailable. */ }
+  }, []);
   const load = useCallback(async () => {
     try {
       setFeed(await request<ExploreFeed>("/explore"));
@@ -107,17 +118,27 @@ export function ExploreLive({
   }, [load]);
   if (!solanaConfigured) return null;
   const show = (section: "streams" | "live" | "pools" | "parlays") =>
-    filter === "All" ||
+    (query.trim() ? section === "pools" : filter === "All") ||
     (filter === "Streams" && section === "streams") ||
     (filter === "Live" && (section === "live" || section === "streams")) ||
     (filter === "Parlays" && section === "parlays") ||
-    ((filter === "Cricket" || filter === "Football" || filter === "Ending soon") && (section === "pools" || section === "live"));
+    ((filter === "Cricket" || filter === "Football") && (section === "pools" || section === "live")) ||
+    ((filter === "Saved" || filter === "Ending soon") && section === "pools");
   const live = (feed?.live ?? []).filter((m) => filter !== "Cricket" && filter !== "Football" ? true : (m.sport === "cricket") === (filter === "Cricket"));
   const pools = (feed?.pools ?? [])
+    .filter((p) => `${p.question} ${p.groupName} ${p.category}`.toLowerCase().includes(query.trim().toLowerCase()))
+    .filter((p) => filter !== "Saved" || saved.includes(p.id))
     .filter((p) => (filter === "Cricket" || filter === "Football" ? p.category === filter : true))
     .filter((p) => (filter === "Ending soon" ? p.status === "open" && Date.parse(p.closeAt) - now < 86_400_000 : true))
     .sort((a, b) => (filter === "Ending soon" ? Date.parse(a.closeAt) - Date.parse(b.closeAt) : 0));
   const featured = feed?.pools.find((p) => p.status === "open" && until(p.closeAt, now));
+  const featuredParlay = feed?.parlays.find((p) => p.status === "open" && until(p.closeAt, now));
+  const groups = [...new Set((feed?.pools ?? []).map((p) => p.groupName))].slice(0, 3);
+  const toggleSaved = (id: string) => {
+    const next = saved.includes(id) ? saved.filter((value) => value !== id) : [id, ...saved].slice(0, 100);
+    setSaved(next);
+    try { localStorage.setItem(savedMarketKey, JSON.stringify(next)); } catch { /* Saving still works for this visit. */ }
+  };
   const back = (p: ExplorePool, side?: Side) => profile
     ? setPool({ p, side })
     : onLogin({ kind: "pool", groupId: p.groupId, poolId: p.id, side });
@@ -136,38 +157,74 @@ export function ExploreLive({
   };
   return (
     <>
-      <section className="home-hero matchday-hero" aria-labelledby="matchday-title">
-        <div className="matchday-copy">
-          <h2 id="matchday-title">Big calls.<br />Better company.</h2>
-          <p>Start a prediction pool with friends. Back a side, then settle the result on Solana.</p>
-          <div className="matchday-actions">
-            <button className="button primary" onClick={onCreateGroup}>Create a group</button>
-            <button className="button matchday-secondary" onClick={onBrowseGroups}>Find a group</button>
-          </div>
-          <p className="matchday-note">Test USDC. No SOL needed for fees.</p>
-        </div>
-        {featured ? (
-          <div className="matchday-fixture">
-            <div className="matchday-fixture-meta">
-              <span>{featured.groupName}</span>
-              <span>{featured.category}</span>
+      <div className="explore-stage">
+        <section className="feature-pick" aria-labelledby="feature-title">
+          <div className="feature-copy">
+            <div className="feature-context">
+              <span className="feature-dot" />
+              {featured ? `${featured.category} / ${featured.groupName}` : "Sledge"}
             </div>
-            <h3>{featured.question}</h3>
-            <Bar yes={BigInt(featured.yesTotal)} no={BigInt(featured.noTotal)} />
-            <div className="matchday-sides">
-              <span>Yes <b>{money(featured.yesTotal)}</b></span>
-              <span>No <b>{money(featured.noTotal)}</b></span>
-            </div>
-            <button className="button matchday-pool" onClick={() => back(featured)}>View pool</button>
+            <h2 id="feature-title">{featured?.question ?? "What’s your call?"}</h2>
+            {featured ? (
+              <>
+                <div className="feature-picks">
+                  <button className="feature-yes" onClick={() => back(featured, "yes")}>Pick Yes</button>
+                  <button className="feature-no" onClick={() => back(featured, "no")}>Pick No</button>
+                  <button className="feature-info" onClick={() => back(featured)}>Pool details <InterfaceIcon name="chevron" /></button>
+                </div>
+                <div className="feature-split">
+                  <Bar yes={BigInt(featured.yesTotal)} no={BigInt(featured.noTotal)} />
+                  <div><span>Yes <b>{money(featured.yesTotal)}</b></span><small>Test USDC staked</small><span>No <b>{money(featured.noTotal)}</b></span></div>
+                </div>
+              </>
+            ) : (
+              <>
+                <p>Start a pool with friends and see who calls it right.</p>
+                <button className="feature-yes" onClick={onCreateGroup}>Create a group</button>
+              </>
+            )}
           </div>
-        ) : <div className="matchday-pitch" aria-hidden="true"><i /><i /><i /></div>}
-      </section>
+        </section>
+        <aside className="explore-social" aria-label="Play with friends">
+          {featuredParlay ? (
+            <button className="feature-ticket" aria-label={`Open parlay: ${featuredParlay.title}`} disabled={!!openingParlay}
+              onClick={() => void openParlay(featuredParlay.groupId, featuredParlay.id)}>
+              <span className="ticket-tag"><InterfaceIcon name="picks" /> Shared parlay</span>
+              <strong>{featuredParlay.title}</strong>
+              <span className="ticket-track" aria-hidden="true">
+                {Array.from({ length: featuredParlay.legCount }, (_, i) => <i key={i}>{i + 1}</i>)}
+              </span>
+              <span className="ticket-end"><span>{featuredParlay.legCount} legs · {money(featuredParlay.entryFee)} test USDC</span><InterfaceIcon name="chevron" /></span>
+            </button>
+          ) : (
+            <div className="feature-ticket ticket-empty">
+              <span className="ticket-tag"><InterfaceIcon name="groups" /> Play with friends</span>
+              <strong>Start your own pool</strong>
+              <button className="button" onClick={onCreateGroup}>Create a group</button>
+            </div>
+          )}
+          <button className="feature-groups" onClick={onBrowseGroups}>
+            <span className="group-stack" aria-hidden="true">{groups.length ? groups.map((name) => <i key={name}>{initials(name)}</i>) : <InterfaceIcon name="groups" />}</span>
+            <span><b>Find your group</b><small>Browse groups or start your own</small></span><InterfaceIcon name="chevron" />
+          </button>
+        </aside>
+      </div>
+      <div className="explore-toolbar">
       <div className="chips explore-filters" role="group" aria-label="Filter markets">
         {FILTERS.map((f) => (
           <button key={f} className={"chip" + (filter === f ? " selected" : "")} aria-pressed={filter === f} onClick={() => setFilter(f)}>
-            {f === "Live" ? "Match rooms" : f}
+            {f === "Saved" && <InterfaceIcon name="bookmark" filled={filter === f} />}
+            {f === "Live" ? "Match rooms" : f}{f === "Saved" && saved.length > 0 ? ` ${saved.length}` : ""}
           </button>
         ))}
+      </div>
+      <label className="market-search">
+        <InterfaceIcon name="search" />
+        <input type="search" aria-label="Search pools" placeholder="Search pools" value={query} onChange={(event) => {
+          setQuery(event.target.value);
+          if (filter === "Live" || filter === "Streams" || filter === "Parlays") setFilter("All");
+        }} />
+      </label>
       </div>
       {error && (
         <div className="feed-feedback" role="status">
@@ -177,7 +234,33 @@ export function ExploreLive({
       )}
       {!feed && !error && <p className="feed-feedback" role="status">Loading markets…</p>}
       {actionError && <p className="sheet-error" role="alert">{actionError}</p>}
-      {show("streams") && feed && feed.streams.length > 0 && (
+      {show("pools") && feed && (
+        <>
+          <section className="section-head">
+            <div>
+              <h2>{filter === "Saved" ? "Saved pools" : filter === "Ending soon" ? "Ending soon" : "Open pools"}</h2>
+              <p className="muted">{filter === "Saved" ? "Your shortlist on this browser." : "Pick a side in a pool from a public group."}</p>
+            </div>
+            {!!pools.length && <span className="pool-count">{pools.length} {pools.length === 1 ? "pool" : "pools"}</span>}
+          </section>
+          {pools.length ? (
+            <div className="pm-grid">
+              {pools.map((p) => (
+                <MarketCard key={p.id} pool={p} now={now} groupName={p.groupName} onOpen={() => back(p)} onBack={(side) => back(p, side)}
+                  saved={saved.includes(p.id)} onSave={() => toggleSaved(p.id)} />
+              ))}
+            </div>
+          ) : (
+            <div className="feed-feedback">
+              <p>{filter === "Saved" && !query.trim() ? "Save a pool to find it here while it’s open." : (filter === "All" && !query.trim()) ? "No public pools are open right now." : "No open pools match this search."}</p>
+              <button className="button small" onClick={() => { if (filter === "All" && !query.trim()) onBrowseGroups(); else { setFilter("All"); setQuery(""); } }}>
+                {filter === "All" && !query.trim() ? "Find a group" : "Browse all pools"}
+              </button>
+            </div>
+          )}
+        </>
+      )}
+      {show("streams") && !query.trim() && feed && feed.streams.length > 0 && (
         <>
           <section className="section-head">
             <div>
@@ -202,7 +285,7 @@ export function ExploreLive({
           </div>
         </>
       )}
-      {show("live") && feed && (live.length > 0 || feed.scores.length > 0 || filter === "Live") && (
+      {show("live") && !query.trim() && feed && (live.length > 0 || feed.scores.length > 0 || filter === "Live") && (
         <>
           <section className="section-head">
             <div>
@@ -234,31 +317,7 @@ export function ExploreLive({
           )}
         </>
       )}
-      {show("pools") && feed && (
-        <>
-          <section className="section-head">
-            <div>
-              <h2>{filter === "Ending soon" ? "Ending soon" : "Open pools"}</h2>
-              <p className="muted">Pick a side in a pool from a public group.</p>
-            </div>
-          </section>
-          {pools.length ? (
-            <div className="pm-grid">
-              {pools.map((p) => (
-                <MarketCard key={p.id} pool={p} now={now} groupName={p.groupName} onOpen={() => back(p)} onBack={(side) => back(p, side)} />
-              ))}
-            </div>
-          ) : (
-            <div className="feed-feedback">
-              <p>{filter === "All" ? "No public pools are open right now." : "No open pools match this filter."}</p>
-              <button className="button small" onClick={filter === "All" ? onBrowseGroups : () => setFilter("All")}>
-                {filter === "All" ? "Find a group" : "Clear filter"}
-              </button>
-            </div>
-          )}
-        </>
-      )}
-      {show("parlays") && feed && (feed.parlays.length > 0 || filter === "Parlays") && (
+      {show("parlays") && !query.trim() && feed && (feed.parlays.length > 0 || filter === "Parlays") && (
         <>
           <section className="section-head">
             <div>

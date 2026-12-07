@@ -26,6 +26,7 @@ import {
 } from "../lib/solana-wallet";
 import { blinkUrl } from "../lib/backend";
 import { winningPoolReturn } from "../lib/pool-return";
+import { InterfaceIcon } from "./interface-icon";
 
 export const post = <T,>(path: string, data: unknown = {}) => request<T>(path, { method: "POST", body: JSON.stringify(data) });
 export const errText = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong.");
@@ -380,6 +381,8 @@ export function MarketCard({
   compact,
   onOpen,
   onBack,
+  saved,
+  onSave,
 }: {
   pool: MarketPoolSummary;
   now: number;
@@ -387,6 +390,8 @@ export function MarketCard({
   compact?: boolean;
   onOpen: () => void;
   onBack?: (side: "yes" | "no") => void;
+  saved?: boolean;
+  onSave?: () => void;
 }) {
   const yes = BigInt(pool.yesTotal);
   const no = BigInt(pool.noTotal);
@@ -402,6 +407,8 @@ export function MarketCard({
           {pool.category}
           {pool.kind === "live" && <b className="pm-live">Quick pool</b>}
         </span>
+        {onSave && <button className="market-save" aria-label={`Save pool: ${pool.question}`} aria-pressed={saved} onClick={onSave}
+          title={saved ? "Remove from saved pools" : "Save pool"}><InterfaceIcon name="bookmark" filled={saved} /></button>}
       </div>
       <button className="pm-title" onClick={onOpen}>
         {pool.question}

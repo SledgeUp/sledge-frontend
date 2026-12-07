@@ -642,6 +642,9 @@ function TicketBuilder({
         <h4 className="sledge-subhead">Your ticket</h4>
         <span className="small muted">{picks.filter(Boolean).length} of {picks.length} picked</span>
       </div>
+      <div className="ticket-progress" aria-hidden="true">
+        {parlay.legs.map((leg, index) => <span key={leg.index} data-pick={picks[index] || undefined} />)}
+      </div>
       <ol className="parlay-picks">
         {parlay.legs.map((l, i) => (
           <li key={l.index}>

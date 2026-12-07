@@ -108,7 +108,7 @@
 .rail-discover:hover,
 .rail-discover.active {
   background: var(--yes);
-  color: #062b18;
+  color: #fff;
 }
 .rail-live {
   position: absolute;
@@ -144,7 +144,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  border-bottom: 1px solid rgba(0, 0, 0, 0.35);
+  border-bottom: 1px solid var(--border);
   box-shadow: 0 1px 0 rgba(255, 255, 255, 0.02);
   font-size: 15px;
 }
@@ -173,11 +173,11 @@
   right: 8px;
   top: 52px;
   z-index: 30;
-  background: #111214;
+  background: var(--elev);
   border: 1px solid var(--border);
   border-radius: 8px;
   padding: 6px;
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 12px 30px #24154520;
   display: grid;
   gap: 2px;
 }
@@ -304,7 +304,7 @@
 
 /* ------------------------------------------------------------------ user panel */
 .user-panel {
-  background: #121316;
+  background: var(--side);
   padding: 8px;
   flex-shrink: 0;
 }
@@ -367,7 +367,7 @@
   align-items: center;
   gap: 8px;
   padding: 0 16px;
-  border-bottom: 1px solid rgba(0, 0, 0, 0.35);
+  border-bottom: 1px solid var(--border);
   box-shadow: 0 1px 0 rgba(255, 255, 255, 0.02);
   min-width: 0;
 }
@@ -459,111 +459,6 @@
 }
 .home-hero p {
   margin: 0;
-}
-.matchday-hero {
-  --pitch: #14251f;
-  --dugout: #1c3027;
-  --pitch-line: #456353;
-  --matchday-ink: #edf4eb;
-  --matchday-secondary: #b8cdc0;
-  display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr);
-  gap: clamp(16px, 3vw, 36px);
-  padding: clamp(20px, 3vw, 40px);
-  margin-bottom: 24px;
-  border: 1px solid var(--pitch-line);
-  background: var(--pitch);
-  color: var(--matchday-ink);
-  overflow: hidden;
-}
-.matchday-copy {
-  display: grid;
-  gap: 12px;
-  align-content: center;
-}
-.dapp .matchday-copy h2 {
-  font-size: clamp(2.15rem, 4.15vw, 4rem);
-  font-weight: 780;
-  line-height: .97;
-  letter-spacing: -.06em;
-}
-.matchday-copy p,
-.matchday-fixture-meta {
-  color: var(--matchday-secondary);
-}
-.matchday-copy > p {
-  max-width: 40ch;
-}
-.matchday-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.matchday-actions .button,
-.matchday-pool {
-  min-height: 44px;
-}
-.matchday-secondary,
-.matchday-pool {
-  border-color: var(--pitch-line);
-  background: transparent;
-  color: var(--matchday-ink);
-}
-.matchday-copy .matchday-note {
-  font-size: .75rem;
-}
-.matchday-fixture {
-  display: grid;
-  gap: 12px;
-  align-content: center;
-  border: 1px solid var(--pitch-line);
-  border-radius: 12px;
-  background: var(--dugout);
-  padding: clamp(14px, 2vw, 22px);
-}
-.matchday-fixture-meta,
-.matchday-sides {
-  display: flex;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 6px 12px;
-  font-size: .75rem;
-}
-.matchday-fixture h3 {
-  font-size: clamp(1rem, 1.65vw, 1.375rem);
-  line-height: 1.25;
-  text-wrap: balance;
-  overflow-wrap: anywhere;
-}
-.matchday-sides b {
-  margin-left: 4px;
-  font-variant-numeric: tabular-nums;
-}
-.matchday-pool {
-  justify-self: start;
-}
-.matchday-pitch {
-  position: relative;
-  min-height: 150px;
-  border: 1px solid var(--pitch-line);
-  border-radius: 50%;
-  background: var(--dugout);
-}
-.matchday-pitch i {
-  position: absolute;
-  inset: 13%;
-  border: 1px solid var(--pitch-line);
-  border-radius: inherit;
-}
-.matchday-pitch i:nth-child(2) {
-  inset: 20% 45%;
-  border-radius: 4px;
-  border-color: var(--matchday-secondary);
-}
-.matchday-pitch i:nth-child(3) {
-  inset: 30% 45%;
-  border-radius: 0;
-  border-inline: 0;
 }
 .feed-feedback {
   display: flex;
@@ -782,7 +677,7 @@ button.pm-title:hover {
 }
 .pm-yes:hover {
   background: var(--yes);
-  color: #062b18;
+  color: #fff;
 }
 .pm-no {
   background: var(--no-soft);
@@ -790,7 +685,7 @@ button.pm-title:hover {
 }
 .pm-no:hover {
   background: var(--no);
-  color: #2b0607;
+  color: #fff;
 }
 .pm-status .chip {
   margin: 0;
@@ -888,7 +783,7 @@ button.pm-title:hover {
   grid-column: 2;
 }
 .chat-msg:hover {
-  background: rgba(0, 0, 0, 0.14);
+  background: var(--input);
 }
 .chat-avatar {
   width: 40px;
@@ -1157,7 +1052,7 @@ button.pm-title:hover {
 }
 .member-menu {
   margin: 2px 8px 6px 44px;
-  background: #111214;
+  background: var(--elev);
   border: 1px solid var(--border);
   border-radius: 8px;
   padding: 4px;
@@ -1260,12 +1155,6 @@ button.pm-title:hover {
   .home-hero {
     flex-direction: column;
     align-items: flex-start;
-  }
-  .matchday-hero {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .matchday-pitch {
-    display: none;
   }
   .explore-filters {
     flex-wrap: wrap;

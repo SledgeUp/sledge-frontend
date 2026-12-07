@@ -6,6 +6,8 @@ import { chromium } from "playwright-core";
 import { winningPoolReturn } from "../src/lib/pool-return.ts";
 
 const origin = process.env.WALLET_QA_ORIGIN ?? "http://localhost:3410";
+const authOrigin = process.env.WALLET_QA_AUTH_ORIGIN ?? "http://127.0.0.1:3412";
+const apiOrigin = process.env.WALLET_QA_API_ORIGIN ?? "http://127.0.0.1:3411";
 const groupId = "5ed9e000-0000-4000-8000-000000000002";
 const poolId = "5ed9e000-0000-4000-8000-000000000003";
 const parlayId = "5ed9e000-0000-4000-8000-000000000004";
@@ -57,10 +59,10 @@ try {
       }));
     });
     page.on("pageerror", error => errors.push(error.message));
-    await page.route("http://127.0.0.1:3412/**", (route) => route.fulfill({
+    await page.route(authOrigin + "/auth/**", (route) => route.fulfill({
       status: 200, json: user, headers: { "access-control-allow-origin": origin, "access-control-allow-headers": "*" },
     }));
-    await page.route("http://127.0.0.1:3411/**", (route) => {
+    await page.route(apiOrigin + "/api/v1/**", (route) => {
       const path = new URL(route.request().url()).pathname.replace(/^\/api\/v1/, "");
       const authenticated = !!route.request().headers().authorization;
       const missingAuth = path === "/me" && !authenticated;
@@ -99,6 +101,20 @@ try {
       const pane = document.querySelector(".chan-body");
       return document.documentElement.scrollWidth <= innerWidth + 1 && (!pane || pane.scrollWidth <= pane.clientWidth + 1);
     }), `Explore overflows at ${width}px`);
+    const bookmark = card.getByRole("button", { name: /Save pool/ });
+    await bookmark.click();
+    await page.getByRole("button", { name: "Saved 1", exact: true }).click();
+    await page.getByRole("heading", { name: "Saved pools" }).waitFor();
+    await card.waitFor();
+    await page.reload({waitUntil:"domcontentloaded"});
+    await card.waitFor();
+    assert.equal(await bookmark.getAttribute("aria-pressed"), "true");
+    const search = page.getByRole("searchbox", {name: "Search pools"});
+    await search.fill("does not exist");
+    await page.getByText("No open pools match this search.").waitFor();
+    await search.fill("India");
+    await card.waitFor();
+    await search.clear();
     await card.getByText("Yes stake share", { exact: true }).waitFor();
     await card.getByRole("button", { name: /Back NO on/ }).click();
     const dialog = page.getByRole("dialog", { name: "Welcome to Sledge" });
@@ -125,7 +141,7 @@ try {
     }
     if (width === 1440) {
       await poolSheet.getByRole("button", { name: "Close" }).click();
-      await page.getByRole("button", { name: /Weekend picks/ }).click();
+      await page.getByRole("button", { name: "Open parlay: Weekend picks", exact: true }).click();
       const parlaySheet = page.getByRole("dialog", {name:"Parlay", exact:true});
       await parlaySheet.getByText(/match the fingerprint/).waitFor();
       await parlaySheet.getByRole("button", {name:/Connect wallet to buy/}).click();

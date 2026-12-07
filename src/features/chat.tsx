@@ -107,6 +107,7 @@ export function ChatChannel({
   channelName,
   topic,
   onJoin,
+  onOpenPools,
   onOpenParlays,
   onWatch,
 }: {
@@ -116,6 +117,7 @@ export function ChatChannel({
   channelName: string;
   topic?: string;
   onJoin: () => void;
+  onOpenPools?: () => void;
   onOpenParlays: () => void;
   onWatch: () => void;
 }) {
@@ -177,12 +179,13 @@ export function ChatChannel({
           pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
         }}
       >
-        <div className="chat-welcome">
-          <span className="chat-welcome-mark" aria-hidden>
-            #
-          </span>
-          <h2>Welcome to #{channelName}</h2>
-          <p className="muted">{topic || (roomId ? "Talk this room's calls through and back them right here." : `The start of ${group.name}. Talk is cheap: back it with a pool.`)}</p>
+        <div className="chat-welcome group-cover">
+          <span className="group-emblem" aria-hidden="true">{initials(roomId ? channelName : group.name)}</span>
+          <div>
+            <h2>{roomId ? channelName : group.name}</h2>
+            <p>{topic || (roomId ? "Discuss picks with everyone in this room." : "Make the call together, then see how it plays out.")}</p>
+          </div>
+          {solanaConfigured && onOpenPools && <button className="button" onClick={onOpenPools}>View pools</button>}
         </div>
         {error && <p className="sheet-error">{error}</p>}
         {!loaded && !error && <p className="small muted chat-loading">Loading messages…</p>}
