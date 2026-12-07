@@ -1,5 +1,17 @@
 "use client";
 import "../lib/api";
+import { Select } from "./select";
+// Sign-in options: Google only when the Supabase project has it enabled; Ethereum wallets only
+// outside the Solana build (they cannot stake in Solana pools).
+const googleSignIn = process.env.NEXT_PUBLIC_AUTH_GOOGLE === "1";
+const evmSignIn = process.env.NEXT_PUBLIC_EVM_WALLETS === "1";
+const walletBrowseLinks = () => {
+  const here = encodeURIComponent(location.href), ref = encodeURIComponent(location.origin);
+  return [
+    { name: "Phantom", href: `https://phantom.app/ul/browse/${here}?ref=${ref}` },
+    { name: "Solflare", href: `https://solflare.com/ul/v1/browse/${here}?ref=${ref}` },
+  ];
+};
 import {
   createContext,
   useContext,
@@ -201,6 +213,14 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [drawer, closeDrawer]);
   const [showMembers, setShowMembers] = useState(false);
+  useEffect(() => {
+    if (!showMembers) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && window.innerWidth <= 1120 && !document.querySelector("dialog[open]")) setShowMembers(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [showMembers]);
   // The host's studio stays mounted while they browse other channels, so the stream keeps going.
   const [studio, setStudio] = useState<{ group: GroupDetail } | null>(null);
   const [studioLive, setStudioLive] = useState<{ live: boolean; viewers: number } | null>(null);
@@ -247,6 +267,12 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
       kind: "error" | "success";
       text: string;
     } | null>(null);
+  // Success notices clear themselves; errors stay until dismissed or replaced.
+  useEffect(() => {
+    if (!notice || notice.kind === "error") return;
+    const t = window.setTimeout(() => setNotice((n) => (n === notice ? null : n)), 4500);
+    return () => window.clearTimeout(t);
+  }, [notice]);
   const authEpoch = useRef(0),
     groupEpoch = useRef(0),
     running = useRef(false),
@@ -892,7 +918,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
       const c = inGroup.channel;
       const room = c.kind === "room" ? shownGroup?.rooms.find((r) => r.id === c.roomId) : undefined;
       return {
-        icon: c.kind === "live" ? "🎙" : c.kind === "settings" ? "⚙" : c.kind === "pools" ? "◎" : c.kind === "parlays" ? "▤" : "#",
+        icon: c.kind === "live" ? "▷" : c.kind === "settings" ? "⚙" : c.kind === "pools" ? "◎" : c.kind === "parlays" ? "▤" : "#",
         title: room?.name ?? channelNames[c.kind],
         topic:
           c.kind === "general"
@@ -910,7 +936,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
     }
     const titles: Record<Exclude<Nav["view"], "group">, { icon: string; title: string; topic?: string }> = {
       home: { icon: "◉", title: "Explore", topic: "Live streams, live matches and open pools from public groups" },
-      discover: { icon: "🧭", title: "Discover groups", topic: "Public groups you can join, and the ones you're in" },
+      discover: { icon: "◇", title: "Discover groups", topic: "Public groups you can join, and the ones you're in" },
       predictions: { icon: "◇", title: "My predictions", topic: "Your entries, results and receipts" },
       activity: { icon: "🔔", title: "Activity", topic: "Updates from your groups and predictions" },
       account: { icon: "⚙", title: "Account", topic: "Your identity and linked wallets" },
@@ -1442,7 +1468,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
       <div className="pad">
         <div className="stage-empty">
           <span className="stage-icon" aria-hidden>
-            🎙
+            ▷
           </span>
           <h2>{canHost ? "Go live for your group" : "No one is live right now"}</h2>
           <p className="muted">
@@ -1669,29 +1695,27 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
                                           }, "Collaborator added.");
                                         }}
                                       >
-                                        <select
+                                        <Select
+
                                           name="userId"
-                                          aria-label="Add collaborator"
+
+                                          ariaLabel="Add collaborator"
+
                                           required
-                                        >
-                                          <option value="">Group member</option>
-                                          {group.members
-                                            .filter(
-                                              (m) =>
+
+                                          placeholder="Group member"
+
+                                          options={group.members
+
+                                            .filter((m) =>
                                                 m.userId !== profile?.id &&
                                                 !draft.collaboratorIds.includes(
                                                   m.userId,
-                                                ),
-                                            )
-                                            .map((m) => (
-                                              <option
-                                                key={m.userId}
-                                                value={m.userId}
-                                              >
-                                                {m.displayName}
-                                              </option>
-                                            ))}
-                                        </select>
+                                                ),)
+
+                                            .map((m) => ({ value: m.userId, label: m.displayName }))}
+
+                                        />
                                         <button
                                           className="button"
                                           disabled={busy}
@@ -2198,7 +2222,10 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
           </div>
         </main>
         {membersAllowed && showMembers && shownGroup && (
-          <MembersPanel group={shownGroup} profileId={profile?.id ?? null} busy={busy} onRole={changeRole} onRemove={removeMember} />
+          <>
+            <button className="members-scrim" aria-label="Close member list" onClick={() => setShowMembers(false)} />
+            <MembersPanel group={shownGroup} profileId={profile?.id ?? null} busy={busy} onRole={changeRole} onRemove={removeMember} onClose={() => setShowMembers(false)} />
+          </>
         )}
         {predictionAfterLogin && profile && !modal && !busy && (
           <JoinAndStake
@@ -2219,7 +2246,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
           >
             <p className="muted">
               {modal === "login"
-                ? loginPrompt || "Join with Google or your preferred wallet."
+                ? loginPrompt || (googleSignIn ? "Join with Google or your preferred wallet." : "Sign in with your Solana wallet. You never need SOL.")
                 : "Choose a supported wallet and sign a non-spending ownership message."}
             </p>
             {!authConfigured && (
@@ -2227,7 +2254,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
                 Sign-in configuration is required before connecting.
               </p>
             )}
-            {modal === "login" && (
+            {modal === "login" && googleSignIn && (
               <button
                 className="button login-button"
                 disabled={!authConfigured || busy}
@@ -2270,12 +2297,23 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
                   </button>
                 ))}
                 {!solanaSigners.length && (
-                  <p className="muted small">
-                    No Solana wallet detected. Open Sledge in a browser with Phantom or Solflare, then switch the wallet to {solanaCluster}.
-                  </p>
+                  <>
+                    <p className="muted small">
+                      No Solana wallet in this browser. On a phone, open Sledge inside your wallet app; on a computer, install Phantom or Solflare and switch it to {solanaCluster}.
+                    </p>
+                    {walletBrowseLinks().map((w) => (
+                      <a key={w.name} className="button login-button" href={w.href} rel="noopener">
+                        <span>◎</span>
+                        Open in {w.name}
+                        <span>↗</span>
+                      </a>
+                    ))}
+                  </>
                 )}
               </>
             )}
+            {(evmSignIn || !solanaConfigured) && (
+              <>
             <div className="divider">Ethereum wallets</div>
             {choices.map((w) => (
               <button
@@ -2292,9 +2330,10 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
             {!choices.length && (
               <p className="muted small">No browser wallets detected.</p>
             )}
+            {mobileConfigured && (
             <button
               className="button login-button"
-              disabled={!mobileConfigured || !authConfigured || busy}
+              disabled={!authConfigured || busy}
               onClick={() =>
                 void run(async () => {
                   const provider = await mobileWallet();
@@ -2311,10 +2350,8 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
             >
               Connect mobile Ethereum wallet <span>↗</span>
             </button>
-            {!mobileConfigured && (
-              <p className="small muted">
-                Mobile connector needs its project ID.
-              </p>
+            )}
+              </>
             )}
           </Sheet>
         )}
@@ -2403,14 +2440,16 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
                                     }, "Invite created.");
                                   }}
                                 >
-                                  <select
+                                  <Select
                                     name="hours"
-                                    aria-label="Invite expiration"
-                                  >
-                                    <option value="24">24 hours</option>
-                                    <option value="72">3 days</option>
-                                    <option value="168">7 days</option>
-                                  </select>
+                                    ariaLabel="Invite expiration"
+                                    defaultValue="24"
+                                    options={[
+                                      { value: "24", label: "Expires in 24 hours" },
+                                      { value: "72", label: "Expires in 3 days" },
+                                      { value: "168", label: "Expires in 7 days" },
+                                    ]}
+                                  />
                                   <input
                                     name="uses"
                                     type="number"
@@ -2572,22 +2611,15 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
                     </button>
                   </div>
                   <Field label="Save to group">
-                    <select
-                      value={marketGroupId}
-                      onChange={(e) => setMarketGroupId(e.target.value)}
-                    >
-                      <option value="">Choose workspace</option>
-                      {groups
-                        .filter((g) => g.role)
-                        .map((g) => (
-                          <option key={g.id} value={g.id}>
-                            {g.name}
-                          </option>
-                        ))}
-                      <option value="personal">
-                        Create private personal workspace
-                      </option>
-                    </select>
+                    <Select
+                      value={marketGroupId || null}
+                      onChange={setMarketGroupId}
+                      placeholder="Choose workspace"
+                      options={[
+                        ...groups.filter((g) => g.role).map((g) => ({ value: g.id, label: g.name })),
+                        { value: "personal", label: "Create private personal workspace" },
+                      ]}
+                    />
                   </Field>
                   <button
                     className="button primary wide"
@@ -2609,27 +2641,30 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
             </button>
           </Sheet>
         )}
-        {notice && !(modal && notice.kind === "error") && (
-          <div
-            className={"toast " + notice.kind}
-            role={notice.kind === "error" ? "alert" : "status"}
-          >
-            <span>{notice.kind === "error" ? "!" : "✓"}</span>
-            <div>{notice.text}</div>
-            <button
-              className="icon"
-              aria-label="Dismiss notification"
-              onClick={() => setNotice(null)}
+        <div className="notice-stack">
+          {busy && (
+            <div className="busy" role="status">
+              Working…
+            </div>
+          )}
+          {notice && !(modal && notice.kind === "error") && (
+            <div
+              key={notice.text}
+              className={"toast " + notice.kind}
+              role={notice.kind === "error" ? "alert" : "status"}
             >
-              ×
-            </button>
-          </div>
-        )}
-        {busy && (
-          <div className="busy" role="status">
-            Working…
-          </div>
-        )}
+              <span>{notice.kind === "error" ? "!" : "✓"}</span>
+              <div>{notice.text}</div>
+              <button
+                className="icon"
+                aria-label="Dismiss notification"
+                onClick={() => setNotice(null)}
+              >
+                ×
+              </button>
+            </div>
+          )}
+        </div>
       </div>
     </SheetStatus.Provider>
   );

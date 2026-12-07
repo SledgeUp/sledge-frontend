@@ -17,7 +17,7 @@ import { solanaConfigured } from "../lib/solana-wallet";
 import type { PredictionIntent } from "../lib/prediction-intent";
 import { InterfaceIcon } from "./interface-icon";
 import { initials } from "./shell";
-import { Bar, MarketCard, PoolSheet, Surface, WalletPicker, yesStakeShare, errText, money, until, useNow, useSolanaWallet, volume } from "./sledge";
+import { Bar, MarketCard, PoolSheet, Surface, WalletPicker, startConnect, yesStakeShare, errText, money, until, useNow, useSolanaWallet, volume } from "./sledge";
 
 type OpenGroup = (groupId: string, slipId: string) => Promise<void>;
 type Side = "yes" | "no";
@@ -387,7 +387,7 @@ export function JoinAndStake({
         profile={profile}
         wallet={wallet}
         joinGroupId={join ? groupId : undefined}
-        onConnect={() => { setConnectError(""); setPicking(true); }}
+        onConnect={() => startConnect(wallet, () => { setConnectError(""); setPicking(true); })}
         onClose={onClose}
       />
       {picking && (

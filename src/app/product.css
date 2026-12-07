@@ -314,3 +314,95 @@ button.feature-ticket:hover { background: var(--elev2); border-color: var(--acce
   .product-actions { gap: 5px; }
   .product-actions .button.primary { padding-inline: 11px; font-size: .8rem; }
 }
+
+/* Themed select (src/features/select.tsx): replaces native dropdowns so options follow the theme. */
+.select { position: relative; display: block; min-width: 0; }
+.select-trigger {
+  width: 100%; min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 0 12px; background: var(--input); color: var(--ink); font: inherit; font-size: .9rem; font-weight: 600;
+  border: 1px solid var(--control-line); border-radius: 10px; text-align: left; cursor: pointer;
+}
+.select-trigger:hover:not(:disabled) { border-color: var(--accent-line); }
+.select-trigger:focus-visible, .select-trigger[aria-expanded="true"] { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.select-trigger:disabled { opacity: .55; cursor: not-allowed; }
+.select-trigger svg { flex-shrink: 0; color: var(--muted); }
+.select-trigger[aria-expanded="true"] svg { transform: rotate(180deg); }
+.select-value { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.select-placeholder { color: var(--muted); font-weight: 500; }
+.select-form-value { position: absolute; inset: auto 0 0; width: 100%; height: 1px; opacity: 0; pointer-events: none; border: 0; padding: 0; }
+.select-list {
+  position: fixed; inset: auto; margin: 0; padding: 5px; min-width: 180px; max-height: 300px; overflow-y: auto;
+  background: var(--elev2); color: var(--ink); border: 1px solid var(--border-strong); border-radius: 12px;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, .38); outline: none; z-index: 60;
+}
+.select-list:not([popover]) { position: absolute; top: calc(100% + 4px); left: 0; right: 0; }
+.select-option {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  min-height: 38px; padding: 8px 10px; border-radius: 8px; cursor: pointer; font-size: .9rem; font-weight: 550;
+}
+.select-option.active { background: var(--hover); }
+.select-option[aria-selected="true"] { color: var(--accent); font-weight: 700; }
+@media (prefers-reduced-motion: no-preference) {
+  .select-trigger svg { transition: transform .15s ease; }
+  .select-list:popover-open { animation: select-in .12s ease-out; }
+  @keyframes select-in { from { opacity: 0; transform: translateY(-4px); } }
+}
+
+/* Notices: one stack under the header, clear of the chat composer and the mobile tab bar. */
+.notice-stack {
+  position: fixed; z-index: 34; top: calc(var(--header-size, 72px) + 12px); right: 16px;
+  display: flex; flex-direction: column; align-items: flex-end; gap: 8px;
+  width: min(420px, calc(100vw - 32px)); pointer-events: none;
+}
+.notice-stack > * { pointer-events: auto; }
+.notice-stack .toast, .notice-stack .busy { position: static; inset: auto; margin: 0; max-width: 100%; }
+.notice-stack .toast { width: 100%; }
+.notice-stack .busy { width: auto; }
+@media (max-width: 760px) {
+  .notice-stack { top: calc(var(--header-size, 58px) + 8px); right: 12px; left: 12px; width: auto; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .notice-stack .toast { animation: notice-in .18s ease-out; }
+  @keyframes notice-in { from { opacity: 0; transform: translateY(-6px); } }
+}
+
+/* Members panel: an overlay on narrow screens gets a scrim and a close button. */
+.members-scrim, .members-close { display: none; }
+@media (max-width: 1120px) {
+  .members-scrim { display: block; position: fixed; inset: 0; z-index: 29; border: 0; padding: 0; background: rgba(0, 0, 0, .45); cursor: default; }
+  .product-shell .members { z-index: 30; }
+  .members-close { display: grid; place-items: center; position: absolute; top: 8px; right: 8px; }
+  .members { padding-top: 12px; }
+}
+/* Channel header: the channel name never shrinks; the description truncates instead. */
+.chan-title { flex: 0 0 auto; }
+.chan-topic { white-space: nowrap; text-overflow: ellipsis; }
+
+/* Explore hero on phones: keep the coins as texture behind a stronger shade so text stays clear. */
+@media (max-width: 760px) {
+  .feature-pick {
+    background-image: linear-gradient(180deg, #391b12f0 0%, #391b12d9 58%, #391b12a6 100%), url("/sledge-ember-picks.jpg");
+    background-position: center, 70% center;
+  }
+}
+
+/* Group switcher under the channel list: only when there is more than one group, and labelled. */
+@media (min-width: 761px) {
+  .group-workspace .rail:not(:has(.rail-group ~ .rail-group)) { display: none; }
+  .group-workspace .rail::before {
+    content: "Groups"; flex-shrink: 0; align-self: center; margin-right: 2px;
+    color: var(--muted); font-size: .7rem; font-weight: 700;
+  }
+}
+/* Groups directory: avatar lines up with the title; the chevron stays centred. */
+.groups-directory .group-item { align-items: flex-start; }
+.groups-directory .group-item > :last-child { align-self: center; }
+/* Parlay builder: numbered legs aligned with the other fields. */
+.parlay-legs-edit { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 10px; counter-reset: leg; }
+.parlay-legs-edit > li { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; gap: 8px; align-items: start; counter-increment: leg; }
+.parlay-legs-edit > li::before {
+  content: counter(leg); display: grid; place-items: center; width: 26px; height: 26px; margin-top: 9px;
+  border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-size: .78rem; font-weight: 750;
+}
+.parlay-legs-edit .parlay-leg-fields { display: grid; gap: 6px; min-width: 0; }
+.parlay-legs-edit > li > .icon { margin-top: 6px; }

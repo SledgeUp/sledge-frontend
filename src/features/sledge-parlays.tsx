@@ -1,4 +1,5 @@
 "use client";
+import { Select, minuteOptions } from "./select";
 import { CaseComposer } from "./care";
 // Engineer A: on-chain parlays inside groups. The Sledge program holds every ticket's money and
 // pays out; the leg text lives with the backend and is committed on-chain by hash, which this
@@ -18,7 +19,7 @@ import {
   type WalletLink,
 } from "@vertigo/consumer-contracts";
 import { signAndSend, solanaAccountRef, solanaCluster, solanaConfigured } from "../lib/solana-wallet";
-import { SledgeSheet, WalletChip, WalletPicker, errText, money, parseMoney, post, until, useNow, useSolanaWallet } from "./sledge";
+import { SledgeSheet, WalletChip, WalletPicker, startConnect, errText, money, parseMoney, post, until, useNow, useSolanaWallet } from "./sledge";
 
 type Wallet = ReturnType<typeof useSolanaWallet>;
 type Leg = { question: string; criteria: string };
@@ -106,7 +107,7 @@ export function SledgeParlays({ group, profile }: { group: GroupDetail; profile:
           <p className="small muted">Play solo or split a ticket with friends. The host sets the winning rule.</p>
         </div>
         <div className="actions">
-          <WalletChip wallet={wallet} busy={busy} onConnect={() => setPicking(true)} />
+          <WalletChip wallet={wallet} busy={busy} onConnect={() => startConnect(wallet, () => setPicking(true))} />
           {canCreate && (
             <button className="button primary" disabled={busy} onClick={() => setCreating(true)}>
               ＋ New parlay
@@ -161,7 +162,7 @@ export function SledgeParlays({ group, profile }: { group: GroupDetail; profile:
         <CreateParlaySheet
           group={group}
           wallet={wallet}
-          onConnect={() => setPicking(true)}
+          onConnect={() => startConnect(wallet, () => setPicking(true))}
           onClose={() => setCreating(false)}
           onCreated={async (id) => {
             setCreating(false);
@@ -176,7 +177,7 @@ export function SledgeParlays({ group, profile }: { group: GroupDetail; profile:
           group={group}
           profile={profile}
           wallet={wallet}
-          onConnect={() => setPicking(true)}
+          onConnect={() => startConnect(wallet, () => setPicking(true))}
           onClose={() => {
             setOpen(null);
             void refresh();
@@ -291,33 +292,15 @@ function CreateParlaySheet({
         </label>
         <label className="field">
           <span>Tickets close in</span>
-          <select value={closeIn} onChange={(e) => setCloseIn(Number(e.target.value))}>
-            {[2, 5, 10, 30, 60, 120, 240, 720, 1440, 2880].map((m) => (
-              <option key={m} value={m}>
-                {m < 60 ? `${m} min` : `${m / 60} h`}
-              </option>
-            ))}
-          </select>
+          <Select value={closeIn} onChange={setCloseIn} options={minuteOptions([2, 5, 10, 30, 60, 120, 240, 720, 1440, 2880])} />
         </label>
         <label className="field">
           <span>Objection window</span>
-          <select value={objection} onChange={(e) => setObjection(Number(e.target.value))}>
-            {[1, 2, 5, 15, 30, 60, 180, 720].map((m) => (
-              <option key={m} value={m}>
-                {m < 60 ? `${m} min` : `${m / 60} h`}
-              </option>
-            ))}
-          </select>
+          <Select value={objection} onChange={setObjection} options={minuteOptions([1, 2, 5, 15, 30, 60, 180, 720])} />
         </label>
         <label className="field">
           <span>Owners per ticket</span>
-          <select value={maxTeam} onChange={(e) => setMaxTeam(Number(e.target.value))}>
-            {[1, 2, 3, 4, 5].map((n) => (
-              <option key={n} value={n}>
-                {n === 1 ? "Solo only" : `Up to ${n}`}
-              </option>
-            ))}
-          </select>
+          <Select value={maxTeam} onChange={setMaxTeam} options={[1, 2, 3, 4, 5].map((n) => ({ value: n, label: n === 1 ? "Solo only" : `Up to ${n}` }))} />
         </label>
       </div>
       <p className="small muted">Created on Solana {solanaCluster} with test USDC. Fees are covered by Sledge.</p>
@@ -689,14 +672,7 @@ function TicketBuilder({
             </div>
           ))}
           {coOwners.length < parlay.maxTeam - 1 && others.length > 0 && (
-            <select aria-label="Add a co-owner" value="" onChange={(e) => e.target.value && addOwner(e.target.value)}>
-              <option value="">＋ Add a friend to this ticket</option>
-              {others.map((m) => (
-                <option key={m.userId} value={m.userId}>
-                  {m.displayName}
-                </option>
-              ))}
-            </select>
+            <Select ariaLabel="Add a co-owner" value={null} placeholder="＋ Add a friend to this ticket" onChange={(id: string) => addOwner(id)} options={others.map((m) => ({ value: m.userId, label: m.displayName }))} />
           )}
         </div>
       )}

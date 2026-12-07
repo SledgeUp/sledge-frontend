@@ -1,6 +1,7 @@
 "use client";
 // Engineer A: Solana-settled pools inside groups. Money only moves in transactions the user's
 // wallet signs; the Sledge relayer pays the network fees, so nobody needs SOL.
+import { Select, minuteOptions } from "./select";
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { CaseComposer } from "./care";
 import {
@@ -208,6 +209,14 @@ export function useSolanaWallet(linked: WalletLink[], onLinked: () => Promise<vo
   return { signers, address, isLinked, connect, link };
 }
 
+/** One wallet installed: connect it straight away (its own approval is the only prompt).
+ *  Several, or a failure: fall back to the picker. Avoids stacking a picker on a sheet. */
+export function startConnect(wallet: { signers: SolanaSigner[]; connect: (s: SolanaSigner) => Promise<void> }, openPicker: () => void) {
+  const only = wallet.signers.length === 1 ? wallet.signers[0] : undefined;
+  if (!only) return openPicker();
+  void wallet.connect(only).catch(() => openPicker());
+}
+
 export function WalletPicker({ signers, onPick, onClose, busy, error }: { signers: SolanaSigner[]; onPick: (s: SolanaSigner) => void; onClose: () => void; busy?: boolean; error?: string }) {
   return (
     <SledgeSheet title="Connect a Solana wallet" onClose={onClose} error={error} busy={busy}>
@@ -304,7 +313,7 @@ export function SledgePools({ group, profile, roomId, compact }: { group: GroupD
           {!compact && <p className="small muted">Back Yes or No. Winners split the losing side. No house.</p>}
         </div>
         <div className="actions">
-          <WalletChip wallet={wallet} busy={busy} onConnect={() => setPicking(true)} />
+          <WalletChip wallet={wallet} busy={busy} onConnect={() => startConnect(wallet, () => setPicking(true))} />
           {canCreate && (
             <button className="button primary" disabled={busy} onClick={() => setCreating(true)}>
               ＋ New pool
@@ -346,7 +355,7 @@ export function SledgePools({ group, profile, roomId, compact }: { group: GroupD
           group={group}
           initialRoomId={roomId}
           wallet={wallet}
-          onConnect={() => setPicking(true)}
+          onConnect={() => startConnect(wallet, () => setPicking(true))}
           onClose={() => setCreating(false)}
           onCreated={async (id) => {
             setCreating(false);
@@ -362,7 +371,7 @@ export function SledgePools({ group, profile, roomId, compact }: { group: GroupD
           initialSide={openPool.side}
           profile={profile}
           wallet={wallet}
-          onConnect={() => setPicking(true)}
+          onConnect={() => startConnect(wallet, () => setPicking(true))}
           onClose={() => {
             setOpen(null);
             void refresh();
@@ -539,23 +548,11 @@ export function CreatePoolSheet({
       <div className="sledge-row">
         <label className="field">
           <span>Entries close in</span>
-          <select value={closeIn} onChange={(e) => setCloseIn(Number(e.target.value))}>
-            {[2, 3, 5, 10, 30, 60, 120, 240, 720, 1440].map((m) => (
-              <option key={m} value={m}>
-                {m < 60 ? `${m} min` : `${m / 60} h`}
-              </option>
-            ))}
-          </select>
+          <Select value={closeIn} onChange={setCloseIn} options={minuteOptions([2, 3, 5, 10, 30, 60, 120, 240, 720, 1440])} />
         </label>
         <label className="field">
           <span>Objection window</span>
-          <select value={objection} onChange={(e) => setObjection(Number(e.target.value))}>
-            {[1, 2, 5, 15, 30, 60, 180, 720].map((m) => (
-              <option key={m} value={m}>
-                {m < 60 ? `${m} min` : `${m / 60} h`}
-              </option>
-            ))}
-          </select>
+          <Select value={objection} onChange={setObjection} options={minuteOptions([1, 2, 5, 15, 30, 60, 180, 720])} />
         </label>
         <label className="field">
           <span>Max stake</span>
@@ -565,14 +562,7 @@ export function CreatePoolSheet({
       {group.rooms.length > 0 && (
         <label className="field">
           <span>Room</span>
-          <select value={roomId} onChange={(e) => setRoomId(e.target.value)}>
-            <option value="">Whole group</option>
-            {group.rooms.map((r) => (
-              <option key={r.id} value={r.id}>
-                {r.name}
-              </option>
-            ))}
-          </select>
+          <Select value={roomId} onChange={setRoomId} options={[{ value: "", label: "Whole group" }, ...group.rooms.map((r) => ({ value: r.id, label: r.name }))]} />
         </label>
       )}
       <p className="small muted">
