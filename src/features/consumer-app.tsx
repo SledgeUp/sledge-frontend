@@ -33,7 +33,8 @@ import { ParlayPanel, ParlayPredictions } from "./parlay";
 import { CareAccount, GroupCare, Onboarding } from "./care";
 import { SledgePools, SledgeReceipts } from "./sledge";
 import { SledgeParlayReceipts, SledgeParlays } from "./sledge-parlays";
-import { ExploreLive, MatchRoom } from "./sledge-live";
+import { ExploreLive, JoinAndStake, MatchRoom } from "./sledge-live";
+import { clearPredictionIntent, readPredictionIntent, savePredictionIntent, type PredictionIntent } from "../lib/prediction-intent";
 import { StreamStudio, StreamViewer, useGroupStream } from "./sledge-stream";
 import { ChatChannel } from "./chat";
 import {
@@ -234,6 +235,8 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
   const [modal, setModal] = useState<
     "login" | "wallet" | "create-group" | "edit-group" | "invite" | "create-room" | null
   >(null);
+  const [loginPrompt, setLoginPrompt] = useState("");
+  const [predictionAfterLogin, setPredictionAfterLogin] = useState<Extract<PredictionIntent, { kind: "pool" }> | null>(null);
   const [choices, setChoices] = useState<WalletChoice[]>([]);
   const [solanaSigners, setSolanaSigners] = useState<SolanaSigner[]>([]);
   useEffect(() => (solanaConfigured ? discoverSolanaWallets(setSolanaSigners) : undefined), []);
@@ -258,6 +261,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
     setWallets([]);
     setInbox([]);
     setGroups([]);
+    setPredictionAfterLogin(null);
     restoredWorkspace.current=null;
   }, []);
   const refreshCatalog = useCallback(async () => {
@@ -442,7 +446,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
   useEffect(()=>{
     if(checking||!profile||restoredWorkspace.current===profile.id)return;
     restoredWorkspace.current=profile.id;
-    if(routedOnLoad.current||invite||draftLink||practiceLink||sessionStorage.getItem("sledge-pool-link")||sessionStorage.getItem("sledge-slip-link"))return;
+    if(routedOnLoad.current||invite||draftLink||practiceLink||readPredictionIntent()||sessionStorage.getItem("sledge-pool-link")||sessionStorage.getItem("sledge-slip-link"))return;
     const key="vertigo-workspace:"+profile.id;
     const saved=sessionStorage.getItem(key);
     if(!saved)return;
@@ -513,7 +517,24 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
   };
   const login = () => {
     setNotice(null);
+    setLoginPrompt("");
     setModal("login");
+  };
+  const loginForPrediction = (intent: PredictionIntent) => {
+    login();
+    setLoginPrompt(intent.kind === "parlay"
+      ? "Sign in to open this parlay."
+      : intent.side
+        ? `Sign in to continue with your ${intent.side === "yes" ? "Yes" : "No"} pick.`
+        : "Sign in to open this pool.");
+    try { savePredictionIntent(intent); } catch { /* Sign-in remains available if storage is disabled. */ }
+  };
+  const closeWalletSheet = () => {
+    if (modal === "login") {
+      setLoginPrompt("");
+      clearPredictionIntent();
+    }
+    setModal(null);
   };
   const go = (next: Nav) => {
     setMarket(null);
@@ -747,6 +768,26 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
   };
 
   // ---------------------------------------------------------------- navigation side effects
+  const openPublicParlay = useCallback(async (groupId: string, parlayId: string) => {
+    await post("/groups/" + groupId + "/join");
+    sessionStorage.setItem("sledge-open-slip", parlayId);
+    await refreshGroup(groupId, { kind: "parlays" });
+    await refreshGroups();
+  }, [refreshGroup, refreshGroups]);
+  useEffect(() => {
+    if (!profile || checking || !solanaConfigured) return;
+    const intent = readPredictionIntent();
+    if (!intent) return;
+    clearPredictionIntent();
+    if (intent.kind === "pool") {
+      if (intent.matchId) setNav({ view: "match", matchId: intent.matchId });
+      setPredictionAfterLogin(intent);
+    } else {
+      void openPublicParlay(intent.groupId, intent.parlayId).catch((error) =>
+        setNotice({ kind: "error", text: errText(error) }),
+      );
+    }
+  }, [profile, checking, openPublicParlay]);
   // Mirror navigation in the hash (no reloads: a reload would drop a local burner wallet).
   useEffect(() => {
     if (!navReady) return;
@@ -755,9 +796,11 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
   }, [nav, navReady]);
   useEffect(() => {
     const onPop = () => {
+      clearPredictionIntent();
       setMarket(null);
       setModal(null);
       setDrawer(false);
+      setPredictionAfterLogin(null);
       setNav(parseNav(location.hash) ?? { view: "home" });
     };
     window.addEventListener("popstate", onPop);
@@ -883,34 +926,26 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
 
   const homeView = (
     <div className="pad home">
-      <section className="home-hero">
-        <div>
-          <span className="eyebrow">Predict together</span>
-          <h2>Big calls. Better company.</h2>
-          <p className="muted">
-            {solanaConfigured
-              ? "Watch together, talk trash and back it. Test USDC on Solana, settled on-chain, no house."
-              : "Create a group, make predictions together and see how your picks play out."}
-          </p>
-        </div>
-        <button className="button primary" onClick={() => (profile ? setModal("create-group") : login())}>
-          Start a group <span>↗</span>
-        </button>
-      </section>
+      {!solanaConfigured && (
+        <section className="home-hero home-hero-preview">
+          <div>
+            <h2>Big calls. Better company.</h2>
+            <p>Create a group, make predictions together and see how your picks play out.</p>
+          </div>
+          <button className="button primary" onClick={() => (profile ? setModal("create-group") : login())}>Create a group</button>
+        </section>
+      )}
       {profile&&<Onboarding key={"onboarding:"+profile.id} profile={profile} onGroup={()=>setModal("create-group")} onAccount={()=>go({ view: "account" })} onExploreGroups={()=>go({ view: "discover" })}/>}
       {solanaConfigured && (
         <ExploreLive
           key={"explore:" + (profile?.id ?? "guest")}
           profile={profile}
-          onLogin={login}
+          onLogin={loginForPrediction}
+          onCreateGroup={() => (profile ? setModal("create-group") : login())}
+          onBrowseGroups={() => go({ view: "discover" })}
           onWatch={(streamId) => go({ view: "stream", streamId })}
           onRoom={(matchId) => go({ view: "match", matchId })}
-          onOpenGroup={async (groupId, slipId) => {
-            await post("/groups/" + groupId + "/join").catch(() => undefined);
-            if (slipId) sessionStorage.setItem("sledge-open-slip", slipId);
-            await refreshGroup(groupId, slipId ? { kind: "parlays" } : GENERAL);
-            await refreshGroups();
-          }}
+          onOpenGroup={openPublicParlay}
         />
       )}
                 {(practiceEnabled || !solanaConfigured) && (
@@ -1797,7 +1832,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
                 <div className="page-head">
                   <div>
                     <p className="eyebrow">Your predictions</p>
-                    <h1>My predictions</h1>
+                    <h2>Your receipts</h2>
                     <p>
                       Track your entries, results and positions in one place.
                     </p>
@@ -1857,7 +1892,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
               <>
                 <div className="page-head">
                   <div>
-                    <h1>Activity</h1>
+                    <h2>Recent updates</h2>
                     <p>Updates from your groups and predictions.</p>
                   </div>
                   {profile && (
@@ -1917,7 +1952,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
               <>
                 <div className="page-head">
                   <div>
-                    <h1>Account</h1>
+                    <h2>Account settings</h2>
                     <p>Your identity and linked wallets.</p>
                   </div>
                   {profile && (
@@ -2020,7 +2055,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
           </div>
         );
       case "match":
-        return <MatchRoom key={nav.matchId} id={nav.matchId} variant="pane" profile={profile} onLogin={login} onClose={() => go({ view: "home" })} />;
+        return <MatchRoom key={nav.matchId} id={nav.matchId} variant="pane" profile={profile} onLogin={loginForPrediction} onClose={() => go({ view: "home" })} />;
       case "stream":
         return <StreamViewer key={nav.streamId} id={nav.streamId} variant="pane" profile={profile} onLogin={login} onClose={() => go({ view: "home" })} />;
       case "group":
@@ -2165,16 +2200,26 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
         {membersAllowed && showMembers && shownGroup && (
           <MembersPanel group={shownGroup} profileId={profile?.id ?? null} busy={busy} onRole={changeRole} onRemove={removeMember} />
         )}
+        {predictionAfterLogin && profile && !modal && !busy && (
+          <JoinAndStake
+            key={predictionAfterLogin.poolId}
+            poolId={predictionAfterLogin.poolId}
+            groupId={predictionAfterLogin.groupId}
+            initialSide={predictionAfterLogin.side}
+            profile={profile}
+            onClose={() => setPredictionAfterLogin(null)}
+          />
+        )}
         {(modal === "login" || modal === "wallet") && (
           <Sheet
             title={
               modal === "login" ? "Welcome to Sledge" : "Link a funding wallet"
             }
-            onClose={() => setModal(null)}
+            onClose={closeWalletSheet}
           >
             <p className="muted">
               {modal === "login"
-                ? "Join with Google or your preferred wallet."
+                ? loginPrompt || "Join with Google or your preferred wallet."
                 : "Choose a supported wallet and sign a non-spending ownership message."}
             </p>
             {!authConfigured && (

@@ -92,7 +92,7 @@ try {
   await shot(fan, "staked");
 
   log("the keeper closes, proposes, finalizes and pays the pool with no human resolver");
-  await dialog(fan).getByText(/YES won|NO won|refunded/).waitFor({ timeout: 300000 });
+  await dialog(fan).getByText(/YES won|NO won|refunds due/).waitFor({ timeout: 300000 });
   await fan.page.waitForTimeout(2000);
   await shot(fan, "settled");
   console.log("  result:", (await dialog(fan).locator(".sledge-result h4").innerText()).trim());

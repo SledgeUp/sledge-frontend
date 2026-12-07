@@ -5,8 +5,8 @@ import "./shell.css";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-sans", display: "swap" });
 export const metadata: Metadata = {
-  title: "Sledge · Talk is cheap. Sledge with stakes.",
-  description: "Make predictions with the people you know.",
+  title: "Sledge",
+  description: "Create prediction pools with friends, back a side, and settle on Solana.",
   referrer: "no-referrer",
   robots:{index:false,follow:false},
 };
