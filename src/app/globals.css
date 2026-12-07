@@ -1,41 +1,41 @@
 :root {
-  --rail: light-dark(#eeeaf8, #111116);
-  --side: light-dark(#fcfbff, #0d0d10);
-  --main: light-dark(#f6f5fa, #080809);
-  --elev: light-dark(#ffffff, #151419);
-  --elev2: light-dark(#efedf7, #211f29);
-  --hover: light-dark(#e9e5f5, #292632);
-  --input: light-dark(#f9f8fc, #111015);
-  --border: light-dark(#e1ddec, #34303e);
-  --border-strong: light-dark(#cfc7e0, #595366);
-  --ink: light-dark(#201735, #f8f6ff);
-  --ink-soft: light-dark(#453a58, #e1dbed);
-  --muted: light-dark(#665d77, #bbb4cc);
-  --faint: light-dark(#726883, #a69eb9);
-  --accent: light-dark(#5e38d3, #c6afff);
-  --accent-hover: light-dark(#4e28be, #d7c7ff);
-  --accent-ink: light-dark(#ffffff, #201435);
-  --accent-soft: light-dark(#eee8ff, #2c2145);
-  --accent-line: light-dark(#c2aff8, #8b6dcd);
-  --yes: light-dark(#5035bd, #c6b4ff);
-  --yes-soft: light-dark(#efe9ff, #2a2143);
-  --no: light-dark(#a82d50, #ff9db9);
-  --no-soft: light-dark(#ffe8ec, #3c202b);
-  --no-line: light-dark(#eda9b9, #b8607d);
-  --live: light-dark(#ba264c, #ff87a7);
+  --rail: light-dark(#f3e8dc, #120e0b);
+  --side: light-dark(#fffaf4, #15100c);
+  --main: light-dark(#fbf5ed, #0c0907);
+  --elev: light-dark(#ffffff, #1c1510);
+  --elev2: light-dark(#f3e8dc, #2c2017);
+  --hover: light-dark(#efe2d3, #382b21);
+  --input: light-dark(#fffaf4, #120e0b);
+  --border: light-dark(#ead9c8, #443325);
+  --border-strong: light-dark(#d3baa4, #745c47);
+  --ink: light-dark(#38261a, #fff7ed);
+  --ink-soft: light-dark(#5e4938, #f0e0ce);
+  --muted: light-dark(#785f4b, #d0b9a2);
+  --faint: light-dark(#785f4b, #bda58e);
+  --accent: light-dark(#a7460b, #ffb26b);
+  --accent-hover: light-dark(#833506, #ffd1a5);
+  --accent-ink: light-dark(#ffffff, #261407);
+  --accent-soft: light-dark(#fbe8d5, #3d2b18);
+  --accent-line: light-dark(#dca276, #a97247);
+  --yes: light-dark(#056b68, #86e4d7);
+  --yes-soft: light-dark(#ddf4ef, #173631);
+  --no: light-dark(#a32f21, #ff9f8b);
+  --no-soft: light-dark(#fce9e3, #40231c);
+  --no-line: light-dark(#e0ab9e, #bb755f);
+  --live: light-dark(#a32f21, #ff9f8b);
   --gold: light-dark(#85611d, #f5cc77);
   --warn: light-dark(#83571b, #f6c777);
   --role-owner: var(--accent);
-  --role-host: light-dark(#2653a9, #9abdff);
+  --role-host: var(--yes);
   --bg: var(--main);
   --panel: var(--elev);
   --panel2: var(--elev2);
   --green: var(--accent);
   --green-dark: var(--accent-soft);
-  --danger: light-dark(#a52b4b, #ffabc2);
-  --yes-ink: light-dark(#ffffff, #1e1233);
-  --no-ink: light-dark(#ffffff, #2b101a);
-  --control-line: light-dark(#8a809a, #827990);
+  --danger: var(--no);
+  --yes-ink: light-dark(#ffffff, #092521);
+  --no-ink: light-dark(#ffffff, #32130c);
+  --control-line: light-dark(#967d67, #92745a);
   color-scheme: light dark;
   font-family:
     var(--font-sans),
@@ -1715,7 +1715,7 @@ summary:focus-visible, [tabindex="0"]:focus-visible { outline: 2px solid var(--g
   font-weight: 700;
 }
 .sledge-side.yes.active {
-  background: var(--green-dark);
+  background: var(--yes-soft);
   border-color: var(--yes);
   color: var(--yes);
 }
