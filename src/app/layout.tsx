@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Inter, Bricolage_Grotesque } from "next/font/google";
+import { restoreTheme } from "../lib/theme";
 import "./globals.css";
 import "./shell.css";
 import "./product.css";
@@ -18,7 +19,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={inter.variable + " " + display.variable}>
+    <html lang="en" className={inter.variable + " " + display.variable} suppressHydrationWarning>
+      <head><script dangerouslySetInnerHTML={{ __html: restoreTheme }} /></head>
       <body>{children}</body>
     </html>
   );

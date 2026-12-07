@@ -10,6 +10,8 @@ const paths = {
   menu: "M4 6h16M4 12h16M4 18h16",
   chevron: "M9 6l6 6-6 6",
   clock: "M12 7v5l3 2m6-2a9 9 0 1 1-18 0 9 9 0 0 1 18 0",
+  moon: "M20.9 14A9 9 0 0 1 10 3.1 9.1 9.1 0 1 0 20.9 14Z",
+  sun: "M12 3v2m0 14v2M3 12h2m14 0h2M5.6 5.6 7 7m10 10 1.4 1.4m0-12.8L17 7M7 17l-1.4 1.4M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z",
 };
 
 export function InterfaceIcon({ name, filled = false }: { name: keyof typeof paths; filled?: boolean }) {
@@ -17,5 +19,5 @@ export function InterfaceIcon({ name, filled = false }: { name: keyof typeof pat
 }
 
 export function SledgeMark() {
-  return <svg aria-hidden="true" viewBox="0 0 36 36" width="36" height="36"><rect width="36" height="36" rx="10" fill="currentColor" /><path d="M23 8.5h5.5l-9 9h6L13 29l3.7-10h-7z" fill="#fff" /></svg>;
+  return <svg aria-hidden="true" viewBox="0 0 36 36" width="36" height="36"><rect width="36" height="36" rx="10" fill="currentColor" /><path d="M23 8.5h5.5l-9 9h6L13 29l3.7-10h-7z" fill="var(--accent-ink)" /></svg>;
 }

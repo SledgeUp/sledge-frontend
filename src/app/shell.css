@@ -108,7 +108,7 @@
 .rail-discover:hover,
 .rail-discover.active {
   background: var(--yes);
-  color: #fff;
+  color: var(--yes-ink);
 }
 .rail-live {
   position: absolute;
@@ -275,7 +275,7 @@
 .channel-badge {
   margin-left: auto;
   background: var(--no);
-  color: #fff;
+  color: var(--no-ink);
   border-radius: 99px;
   font-size: 11px;
   font-weight: 700;
@@ -677,7 +677,7 @@ button.pm-title:hover {
 }
 .pm-yes:hover {
   background: var(--yes);
-  color: #fff;
+  color: var(--yes-ink);
 }
 .pm-no {
   background: var(--no-soft);
@@ -685,7 +685,7 @@ button.pm-title:hover {
 }
 .pm-no:hover {
   background: var(--no);
-  color: #fff;
+  color: var(--no-ink);
 }
 .pm-status .chip {
   margin: 0;

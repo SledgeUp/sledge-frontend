@@ -1,39 +1,42 @@
 :root {
-  --rail: #eeeaf8;
-  --side: #fcfbff;
-  --main: #f6f5fa;
-  --elev: #ffffff;
-  --elev2: #efedf7;
-  --hover: #e9e5f5;
-  --input: #f9f8fc;
-  --border: #e1ddec;
-  --border-strong: #cfc7e0;
-  --ink: #201735;
-  --ink-soft: #453a58;
-  --muted: #665d77;
-  --faint: #726883;
-  --accent: #5e38d3;
-  --accent-hover: #4e28be;
-  --accent-ink: #ffffff;
-  --accent-soft: #eee8ff;
-  --accent-line: #c2aff8;
-  --yes: #5035bd;
-  --yes-soft: #efe9ff;
-  --no: #a82d50;
-  --no-soft: #ffe8ec;
-  --no-line: #eda9b9;
-  --live: #ba264c;
-  --gold: #85611d;
-  --warn: #83571b;
+  --rail: light-dark(#eeeaf8, #111116);
+  --side: light-dark(#fcfbff, #0d0d10);
+  --main: light-dark(#f6f5fa, #080809);
+  --elev: light-dark(#ffffff, #151419);
+  --elev2: light-dark(#efedf7, #211f29);
+  --hover: light-dark(#e9e5f5, #292632);
+  --input: light-dark(#f9f8fc, #111015);
+  --border: light-dark(#e1ddec, #34303e);
+  --border-strong: light-dark(#cfc7e0, #595366);
+  --ink: light-dark(#201735, #f8f6ff);
+  --ink-soft: light-dark(#453a58, #e1dbed);
+  --muted: light-dark(#665d77, #bbb4cc);
+  --faint: light-dark(#726883, #a69eb9);
+  --accent: light-dark(#5e38d3, #c6afff);
+  --accent-hover: light-dark(#4e28be, #d7c7ff);
+  --accent-ink: light-dark(#ffffff, #201435);
+  --accent-soft: light-dark(#eee8ff, #2c2145);
+  --accent-line: light-dark(#c2aff8, #8b6dcd);
+  --yes: light-dark(#5035bd, #c6b4ff);
+  --yes-soft: light-dark(#efe9ff, #2a2143);
+  --no: light-dark(#a82d50, #ff9db9);
+  --no-soft: light-dark(#ffe8ec, #3c202b);
+  --no-line: light-dark(#eda9b9, #b8607d);
+  --live: light-dark(#ba264c, #ff87a7);
+  --gold: light-dark(#85611d, #f5cc77);
+  --warn: light-dark(#83571b, #f6c777);
   --role-owner: var(--accent);
-  --role-host: #2653a9;
+  --role-host: light-dark(#2653a9, #9abdff);
   --bg: var(--main);
   --panel: var(--elev);
   --panel2: var(--elev2);
   --green: var(--accent);
   --green-dark: var(--accent-soft);
-  --danger: #a52b4b;
-  color-scheme: light;
+  --danger: light-dark(#a52b4b, #ffabc2);
+  --yes-ink: light-dark(#ffffff, #1e1233);
+  --no-ink: light-dark(#ffffff, #2b101a);
+  --control-line: light-dark(#8a809a, #827990);
+  color-scheme: light dark;
   font-family:
     var(--font-sans),
     Inter,
@@ -44,6 +47,8 @@
     "Segoe UI",
     sans-serif;
 }
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
 * {
   box-sizing: border-box;
 }
@@ -296,7 +301,7 @@ label.field {
   position: sticky;
   top: 0;
   z-index: 5;
-  background: rgba(15, 19, 16, 0.96);
+  background: var(--elev);
   border-bottom: 1px solid var(--border);
   height: 78px;
   padding: 0 40px;

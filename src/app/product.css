@@ -26,8 +26,14 @@
 .product-actions { margin-left: auto; display: flex; align-items: center; gap: 10px; }
 .product-actions .button { min-height: 42px; border-radius: 99px; padding: 0 17px; white-space: nowrap; }
 .product-actions .product-create { background: var(--accent-soft); border-color: transparent; color: var(--accent); gap: 6px; }
+.theme-toggle {
+  display: grid; place-items: center; flex-shrink: 0;
+  width: 42px; height: 42px; border: 1px solid var(--control-line);
+  border-radius: 50%; background: var(--elev); color: var(--ink);
+}
+.theme-toggle:hover { background: var(--accent-soft); color: var(--accent); }
 .product-profile {
-  border: 0; background: var(--ink); color: #fff; border-radius: 50%;
+  border: 0; background: var(--ink); color: var(--elev); border-radius: 50%;
   min-width: 40px; min-height: 40px; font-size: .8rem; font-weight: 750;
 }
 .product-tabs { display: flex; align-self: stretch; align-items: stretch; gap: clamp(9px, 2vw, 26px); }
@@ -113,18 +119,18 @@
 .explore-social { display: grid; grid-template-rows: 1fr auto; gap: 12px; min-width: 0; }
 .feature-ticket {
   position: relative; display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between;
-  width: 100%; gap: 12px; text-align: left; padding: 22px; border: 1px solid #e5dafa;
-  background: #eee5ff; color: var(--ink); border-radius: 25px; min-height: 0;
+  width: 100%; gap: 12px; text-align: left; padding: 22px; border: 1px solid light-dark(#e5dafa, #4a3961);
+  background: light-dark(#eee5ff, #21192f); color: var(--ink); border-radius: 25px; min-height: 0;
 }
-button.feature-ticket:hover { background: #e8dcff; border-color: #b9a2ed; }
-.ticket-tag { display: flex; align-items: center; gap: 8px; font-weight: 720; color: #4e2d98; font-size: .82rem; }
+button.feature-ticket:hover { background: light-dark(#e8dcff, #2d203f); border-color: var(--accent-line); }
+.ticket-tag { display: flex; align-items: center; gap: 8px; font-weight: 720; color: light-dark(#4e2d98, #d2baff); font-size: .82rem; }
 .feature-ticket > strong { font: 760 clamp(1.5rem, 2.2vw, 2.3rem)/1.05 var(--font-display), sans-serif; letter-spacing: -.05em; overflow-wrap: anywhere; }
 .ticket-track { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; max-width: 100%; }
 .ticket-track i {
   font-style: normal; width: 24px; height: 24px; display: grid; place-items: center;
-  background: #fff8; border: 1px solid #d6bff4; color: #5b329a; border-radius: 8px; font-size: .75rem; font-weight: 700;
+  background: light-dark(#fff8, #37294a); border: 1px solid light-dark(#d6bff4, #856cb0); color: light-dark(#5b329a, #e0ceff); border-radius: 8px; font-size: .75rem; font-weight: 700;
 }
-.ticket-end { display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 5px; padding-top: 10px; border-top: 1px dashed #c5b3e1; color: #514166; font-size: .76rem; }
+.ticket-end { display: flex; align-items: center; justify-content: space-between; width: 100%; gap: 5px; padding-top: 10px; border-top: 1px dashed light-dark(#c5b3e1, #66517f); color: light-dark(#514166, #d4c4e9); font-size: .76rem; }
 .feature-groups {
   display: flex; align-items: center; gap: 10px; border: 1px solid var(--border);
   border-radius: 18px; background: var(--elev); color: var(--ink); text-align: left;
@@ -136,16 +142,16 @@ button.feature-ticket:hover { background: #e8dcff; border-color: #b9a2ed; }
 .feature-groups b { font-size: .9rem; }
 .feature-groups small { color: var(--muted); font-size: .7rem; }
 .group-stack { display: flex; align-items: center; color: var(--accent); }
-.group-stack i { display: grid; place-items: center; width: 31px; height: 31px; border-radius: 50%; background: #eee3ff; border: 2px solid white; font: 720 .64rem var(--font-sans); }
-.group-stack i + i { margin-left: -12px; background: #ffe3eb; color: #8c3451; }
-.group-stack i:nth-child(3) { background: #e4eafa; color: #3451a0; }
+.group-stack i { display: grid; place-items: center; width: 31px; height: 31px; border-radius: 50%; background: var(--accent-soft); border: 2px solid var(--elev); font: 720 .64rem var(--font-sans); }
+.group-stack i + i { margin-left: -12px; background: var(--no-soft); color: var(--no); }
+.group-stack i:nth-child(3) { background: light-dark(#e4eafa, #1c2944); color: var(--role-host); }
 .explore-toolbar {
   display: flex; justify-content: space-between; align-items: center; gap: 10px 16px; flex-wrap: wrap;
   padding-bottom: 13px; border-bottom: 1px solid var(--border);
 }
 .explore-toolbar .explore-filters { margin: 0; flex-wrap: wrap; }
 .explore-toolbar .chip { display: inline-flex; align-items: center; gap: 5px; border-radius: 99px; background: var(--elev); color: var(--ink-soft); }
-.explore-toolbar .chip.selected { background: var(--ink); border-color: var(--ink); color: #fff; }
+.explore-toolbar .chip.selected { background: var(--ink); border-color: var(--ink); color: var(--elev); }
 .explore-toolbar .chip svg { width: 15px; height: 15px; }
 .market-search {
   display: flex; align-items: center; gap: 8px; background: var(--elev);
@@ -286,4 +292,25 @@ button.feature-ticket:hover { background: #e8dcff; border-color: #b9a2ed; }
     transition: background-color .17s ease, border-color .17s ease, transform .17s ease;
   }
   .feature-picks button:active, button.feature-ticket:active, .market-save:active { transform: scale(.97); }
+}
+
+/* Keep essential input outlines visible on both palettes. */
+.product-shell :is(.market-search, .market-save, .sledge-side, .visibility-options label, .sheet input:not([type="radio"]), .sheet select, .sheet textarea) {
+  border-color: var(--control-line);
+}
+.product-shell :is(.market-search:focus-within, .sledge-side.active, .visibility-options label:has(:checked)) {
+  border-color: var(--accent);
+}
+@media (max-width: 420px) {
+  .product-actions { gap: 7px; }
+  .product-actions .product-create { width: 42px; justify-content: center; }
+  .product-create span { display: none; }
+}
+@media (max-width: 360px) {
+  .product-header { gap: 8px; padding-inline: 9px; }
+  .product-brand { gap: 5px; }
+  .product-brand span { font-size: 1.42rem; }
+  .product-brand svg { width: 26px; height: 26px; }
+  .product-actions { gap: 5px; }
+  .product-actions .button.primary { padding-inline: 11px; font-size: .8rem; }
 }

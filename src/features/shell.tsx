@@ -7,6 +7,7 @@ import { request, type ChatHead, type Group, type GroupDetail, type Profile, typ
 import { onSolanaAccount, solanaCluster, solanaConfigured } from "../lib/solana-wallet";
 import { short } from "./sledge";
 import { InterfaceIcon, SledgeMark } from "./interface-icon";
+import { ThemeToggle } from "./theme-toggle";
 
 export type Channel =
   | { kind: "general" }
@@ -57,7 +58,8 @@ export function ProductNav({ nav, profile, checking, unread, go, onLogin, onCrea
         })}
       </nav>
       <div className="product-actions">
-        <button className="button product-create" onClick={onCreate}><InterfaceIcon name="plus" /><span>New group</span></button>
+        <button className="button product-create" aria-label="New group" onClick={onCreate}><InterfaceIcon name="plus" /><span>New group</span></button>
+        <ThemeToggle />
         {profile ? <button className="product-profile" onClick={() => go({ view: "account" })} aria-label="Account" title={profile.displayName}>{initials(profile.displayName)}</button>
           : <button className="button primary" onClick={onLogin} disabled={checking}>Sign in</button>}
       </div>
