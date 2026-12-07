@@ -40,10 +40,10 @@ try {
   await host.page.getByRole("button", { name: "Sign in" }).first().click();
   await host.page.getByRole("button", { name: /Local burner/ }).click();
   await host.page.waitForFunction(() => !document.querySelector("dialog[open]"), null, { timeout: 30000 });
-  await host.page.locator(".rail-create").click();
+  await host.page.getByRole("button", { name: "New group", exact: true }).click();
   await dialog(host).locator('input[name="name"]').fill(GROUP);
   await dialog(host).locator('textarea[name="description"]').fill("Anyone can join. Cricket calls all season.");
-  await dialog(host).locator('select[name="visibility"]').selectOption("public");
+  await dialog(host).locator('input[name="visibility"][value="public"]').check();
   await dialog(host).getByRole("button", { name: /Create group/ }).click();
   await host.page.waitForFunction(() => !document.querySelector("dialog[open]"), null, { timeout: 20000 });
   await host.page.locator('.channel[data-channel="pools"]').click();

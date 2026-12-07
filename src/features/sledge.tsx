@@ -25,6 +25,8 @@ import {
   type SolanaSigner,
 } from "../lib/solana-wallet";
 import { blinkUrl } from "../lib/backend";
+import { winningPoolReturn } from "../lib/pool-return";
+import { InterfaceIcon } from "./interface-icon";
 
 export const post = <T,>(path: string, data: unknown = {}) => request<T>(path, { method: "POST", body: JSON.stringify(data) });
 export const errText = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong.");
@@ -57,10 +59,8 @@ export function useNow(ms = 1000) {
   }, [ms]);
   return now;
 }
-export const multiplier = (side: bigint, other: bigint) => (side === 0n ? null : 1 + Number(other) / Number(side));
-/** Implied chance of YES from the pool split (50% when nobody has staked). */
-export const chance = (yes: bigint, no: bigint) => (yes + no === 0n ? 50 : Number((yes * 100n) / (yes + no)));
-export const fmtMult = (m: number | null) => (m === null ? "" : m >= 10 ? `${m.toFixed(0)}×` : `${m.toFixed(1)}×`);
+/** Percentage of deposited stake on Yes. A neutral bar is used for an unfunded pool. */
+export const yesStakeShare = (yes: bigint, no: bigint) => (yes + no === 0n ? 50 : Number((yes * 100n) / (yes + no)));
 /** Volume in whole test USDC, with a k suffix from 10,000. */
 export const volume = (minor: bigint) => {
   const whole = Number(minor / UNIT);
@@ -73,12 +73,14 @@ export function SledgeSheet({
   onClose,
   error,
   className,
+  busy = false,
 }: {
   title: string;
   children: ReactNode;
   onClose: () => void;
   error?: string;
   className?: string;
+  busy?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId=useId();
@@ -92,10 +94,10 @@ export function SledgeSheet({
     };
   }, []);
   return (
-    <dialog ref={ref} className={"sheet sledge-sheet" + (className ? " " + className : "")} aria-labelledby={titleId} onCancel={e=>{e.preventDefault();onClose();}}>
+    <dialog ref={ref} className={"sheet sledge-sheet" + (className ? " " + className : "")} aria-labelledby={titleId} onCancel={e=>{e.preventDefault();if(!busy)onClose();}}>
       <div className="sheet-header">
         <h2 id={titleId}>{title}</h2>
-        <button className="icon" aria-label="Close" onClick={onClose}>
+        <button className="icon" aria-label="Close" onClick={onClose} disabled={busy}>
           ×
         </button>
       </div>
@@ -154,10 +156,9 @@ export function Surface({
 }
 
 export function Bar({ yes, no, large }: { yes: bigint; no: bigint; large?: boolean }) {
-  const total = yes + no;
-  const pct = total === 0n ? 50 : Number((yes * 100n) / total);
+  const pct = yesStakeShare(yes, no);
   return (
-    <div className={"sledge-bar" + (large ? " large" : "")} role="img" aria-label={`Yes ${pct}%, No ${100 - pct}%`}>
+    <div className={"sledge-bar" + (large ? " large" : "") + (yes + no === 0n ? " unfunded" : "")} role="img" aria-label={yes + no === 0n ? "No stakes yet" : `Stake split: Yes ${pct}%, No ${100 - pct}%`}>
       <span style={{ width: `${pct}%` }} />
     </div>
   );
@@ -179,8 +180,8 @@ export function StatusChip({ status, outcome, closeAt, now }: { status: MarketPo
             : status === "disputed"
               ? "Disputed"
               : outcome === "void"
-                ? "Void · refunded"
-                : `Settled · ${outcome.toUpperCase()}`;
+                ? "Void"
+                : `Resolved · ${outcome.toUpperCase()}`;
   return <span className={"chip sledge-chip sledge-" + status}>{text}</span>;
 }
 
@@ -207,9 +208,9 @@ export function useSolanaWallet(linked: WalletLink[], onLinked: () => Promise<vo
   return { signers, address, isLinked, connect, link };
 }
 
-export function WalletPicker({ signers, onPick, onClose, busy }: { signers: SolanaSigner[]; onPick: (s: SolanaSigner) => void; onClose: () => void; busy?: boolean }) {
+export function WalletPicker({ signers, onPick, onClose, busy, error }: { signers: SolanaSigner[]; onPick: (s: SolanaSigner) => void; onClose: () => void; busy?: boolean; error?: string }) {
   return (
-    <SledgeSheet title="Connect a Solana wallet" onClose={onClose}>
+    <SledgeSheet title="Connect a Solana wallet" onClose={onClose} error={error} busy={busy}>
       <p className="muted">Sledge settles pools on Solana {solanaCluster}. You never need SOL: we cover network fees.</p>
       {signers.map((s) => (
         <button key={s.name} className="button login-button" disabled={busy} onClick={() => onPick(s)}>
@@ -372,7 +373,7 @@ export function SledgePools({ group, profile, roomId, compact }: { group: GroupD
   );
 }
 
-/** Polymarket-style market card: chance, Yes/No with the current payout, volume. */
+/** A pool card shows deposited stake. The quote appears once the user chooses an amount. */
 export function MarketCard({
   pool,
   now,
@@ -380,6 +381,8 @@ export function MarketCard({
   compact,
   onOpen,
   onBack,
+  saved,
+  onSave,
 }: {
   pool: MarketPoolSummary;
   now: number;
@@ -387,11 +390,13 @@ export function MarketCard({
   compact?: boolean;
   onOpen: () => void;
   onBack?: (side: "yes" | "no") => void;
+  saved?: boolean;
+  onSave?: () => void;
 }) {
   const yes = BigInt(pool.yesTotal);
   const no = BigInt(pool.noTotal);
   const empty = yes + no === 0n;
-  const pct = chance(yes, no);
+  const pct = yesStakeShare(yes, no);
   const left = until(pool.closeAt, now);
   const open = pool.status === "open" && !!left;
   return (
@@ -400,23 +405,28 @@ export function MarketCard({
         <span className="pm-cat">
           {groupName && <b className="pm-group">{groupName}</b>}
           {pool.category}
-          {pool.kind === "live" && <b className="pm-live">LIVE</b>}
+          {pool.kind === "live" && <b className="pm-live">Quick pool</b>}
         </span>
-        <span className={"pm-chance" + (empty ? " empty" : "")} style={{ ["--pct" as string]: pct }} aria-label={`${pct}% chance of YES`}>
-          <b>{pct}%</b>
-          <small>chance</small>
-        </span>
+        {onSave && <button className="market-save" aria-label={`Save pool: ${pool.question}`} aria-pressed={saved} onClick={onSave}
+          title={saved ? "Remove from saved pools" : "Save pool"}><InterfaceIcon name="bookmark" filled={saved} /></button>}
       </div>
       <button className="pm-title" onClick={onOpen}>
         {pool.question}
       </button>
+      <div className="market-stake-split">
+        <div className="spread small">
+          <span>{empty ? "No stakes yet" : "Yes stake share"}</span>
+          {!empty && <b>{pct}%</b>}
+        </div>
+        <Bar yes={yes} no={no} />
+      </div>
       {open && onBack ? (
         <div className="pm-buttons">
           <button className="pm-yes" onClick={() => onBack("yes")} aria-label={`Back YES on ${pool.question}`}>
-            Yes <span>{fmtMult(multiplier(yes, no))}</span>
+            Back Yes
           </button>
           <button className="pm-no" onClick={() => onBack("no")} aria-label={`Back NO on ${pool.question}`}>
-            No <span>{fmtMult(multiplier(no, yes))}</span>
+            Back No
           </button>
         </div>
       ) : (
@@ -425,9 +435,8 @@ export function MarketCard({
         </div>
       )}
       <div className="pm-foot">
-        <span className="pm-vol">{volume(yes + no)} USDC Vol.</span>
-        <span>{pool.yesPeople + pool.noPeople} in</span>
-        <span>{open ? `closes in ${left}` : pool.status === "final" ? "settled" : "closed"}</span>
+        <span className="pm-vol">{volume(yes + no)} test USDC staked</span>
+        {open && <span>Closes in {left}</span>}
       </div>
     </article>
   );
@@ -609,12 +618,15 @@ export function PoolSheet({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [loadError, setLoadError] = useState("");
+  const [unrecorded, setUnrecorded] = useState<{ signature: string; kind: string; address: string } | null>(null);
   const now = useNow(1000);
   const load = useCallback(async () => {
     try {
       setPool(await request<MarketPool>(`/pools/${id}`));
+      setLoadError("");
     } catch (e) {
-      setError(errText(e));
+      setLoadError(errText(e));
     }
   }, [id]);
   useEffect(() => {
@@ -623,6 +635,7 @@ export function PoolSheet({
     return () => window.clearInterval(t);
   }, [load]);
   const act = async (label: string, fn: (address: string) => Promise<void>) => {
+    if (busy || unrecorded) return;
     setBusy(true);
     setError("");
     setNotice("");
@@ -642,16 +655,24 @@ export function PoolSheet({
       setBusy(false);
     }
   };
+  const saveReceipt = ({ signature, kind, address }: NonNullable<typeof unrecorded>) =>
+    post(`/pools/${id}/receipts`, { signature, kind, wallet: solanaAccountRef(address) });
   const send = async (path: string, body: unknown, kind: string, address: string) => {
     const prepared = await post<MarketPrepared>(path, body);
     const signature = await signAndSend(prepared.transaction);
-    await post(`/pools/${id}/receipts`, { signature, kind, wallet: solanaAccountRef(address) });
+    const receipt = { signature, kind, address };
+    try {
+      await saveReceipt(receipt);
+    } catch (error) {
+      setUnrecorded(receipt);
+      throw error;
+    }
     return prepared;
   };
   if (!pool)
     return (
-      <SledgeSheet title="Pool" onClose={onClose} error={error}>
-        <p className="muted">Loading from Solana…</p>
+      <SledgeSheet title="Pool" onClose={onClose} error={loadError}>
+        {loadError ? <button className="button" onClick={() => void load()}>Retry pool</button> : <p className="muted" role="status">Loading from Solana…</p>}
       </SledgeSheet>
     );
   const yes = BigInt(pool.yesTotal);
@@ -664,27 +685,29 @@ export function PoolSheet({
   }
   const mine = side === "yes" ? yes : no;
   const other = side === "yes" ? no : yes;
-  const fee = (other * BigInt(pool.feeBps)) / 10_000n;
-  const gross = stake === 0n ? 0n : stake + ((other - fee) * stake) / (mine + stake);
+  const gross = winningPoolReturn(stake, mine + stake, other, pool.feeBps);
+  const min = BigInt(pool.minStake);
+  const max = BigInt(pool.maxStake);
+  const inRange = stake >= min && stake <= max && stake > 0n;
+  const canStake = pool.status === "open" && !!until(pool.closeAt, now);
+  const presets = ["1", "5", "10", "25"].filter((value) => parseMoney(value) >= min && parseMoney(value) <= max);
+  const displayAmount = (value: bigint) => money(value, 6).replace(/\.?0+$/, "");
   const myYes = BigInt(pool.myStake.yes);
   const myNo = BigInt(pool.myStake.no);
   const objectionLeft = pool.objectionEndsAt ? until(pool.objectionEndsAt, now) : null;
   const myPayout =
-    pool.status !== "final"
+    pool.status !== "final" || pool.settlement === "pending"
       ? null
       : pool.settlement !== "settled"
         ? myYes + myNo
-        : pool.outcome === "yes"
-          ? myYes === 0n
-            ? 0n
-            : myYes + (no * myYes) / yes
-          : myNo === 0n
-            ? 0n
-            : myNo + (yes * myNo) / no;
+        : pool.positions.filter((position) => position.mine && position.side === pool.outcome)
+            .reduce((total, position) => total + winningPoolReturn(
+              BigInt(position.stake), pool.outcome === "yes" ? yes : no,
+              pool.outcome === "yes" ? no : yes, pool.feeBps), 0n);
   const share = encodeURIComponent(`${pool.question} Back YES or NO on Sledge: ${pool.shareUrl}`);
   const blink = `https://dial.to/?action=solana-action:${encodeURIComponent(blinkUrl(pool.address))}&cluster=devnet`;
   return (
-    <SledgeSheet title={pool.kind === "live" ? "Live pool" : "Pool"} onClose={onClose} error={error}>
+    <SledgeSheet title={pool.kind === "live" ? "Live pool" : "Pool"} onClose={onClose} error={error} busy={busy}>
       <div className="sledge-detail">
         <div className="spread">
           <span className="small muted">
@@ -699,40 +722,65 @@ export function PoolSheet({
           <span className="small muted">{pool.yesPeople + pool.noPeople} in</span>
           <b className="no">NO {money(no)}</b>
         </div>
-        {notice && <p className="sledge-notice">{notice}</p>}
+        {notice && <p className="sledge-notice" role="status">{notice}</p>}
+        {loadError && <p className="callout" role="status">Pool data could not refresh. <button className="button small" onClick={() => void load()}>Retry</button></p>}
+        {unrecorded && (
+          <div className="callout actions">
+            <p>Your transaction confirmed on Solana. Save the existing receipt to finish.</p>
+            <button className="button" disabled={busy} onClick={async () => {
+              setBusy(true);
+              setError("");
+              try {
+                await saveReceipt(unrecorded);
+                setUnrecorded(null);
+                setNotice("Receipt saved.");
+                await load();
+              } catch (error) {
+                setError(errText(error));
+              } finally {
+                setBusy(false);
+              }
+            }}>Save receipt</button>
+            <a className="button ghost" href={`https://explorer.solana.com/tx/${unrecorded.signature}?cluster=${solanaCluster}`} target="_blank" rel="noreferrer">View transaction</a>
+          </div>
+        )}
 
-        {pool.status === "open" && (
+        {canStake && (
           <div className="sledge-stake">
             <div className="sledge-sides">
-              <button className={"sledge-side yes" + (side === "yes" ? " active" : "")} onClick={() => setSide("yes")}>
+              <button className={"sledge-side yes" + (side === "yes" ? " active" : "")} aria-pressed={side === "yes"} disabled={busy} onClick={() => setSide("yes")}>
                 Back YES
               </button>
-              <button className={"sledge-side no" + (side === "no" ? " active" : "")} onClick={() => setSide("no")}>
+              <button className={"sledge-side no" + (side === "no" ? " active" : "")} aria-pressed={side === "no"} disabled={busy} onClick={() => setSide("no")}>
                 Back NO
               </button>
             </div>
-            <div className="sledge-amounts">
-              {["1", "5", "10", "25"].map((a) => (
-                <button key={a} className={"chip" + (amount === a ? " selected" : "")} onClick={() => setAmount(a)}>
+            <label className="field">
+              <span>Stake amount (test USDC)</span>
+              <input aria-label="Amount" value={amount} inputMode="decimal" disabled={busy} aria-invalid={!inRange} aria-describedby="pool-stake-limits" onChange={(e) => setAmount(e.target.value)} />
+            </label>
+            <div className="sledge-amounts" role="group" aria-label="Quick stake amounts">
+              {presets.map((a) => (
+                <button key={a} className={"chip" + (amount === a ? " selected" : "")} aria-pressed={amount === a} disabled={busy} onClick={() => setAmount(a)}>
                   {a}
                 </button>
               ))}
-              <input aria-label="Amount" value={amount} inputMode="decimal" onChange={(e) => setAmount(e.target.value)} />
             </div>
-            {stake > 0n && (
-              <p className="small">
-                If {side.toUpperCase()} wins you get about <b>{money(gross)}</b> (+{money(gross - stake)}). Max loss {money(stake)}.{" "}
-                <span className="muted">Estimate as of now; the final split depends on everyone's stakes.</span>
-              </p>
+            <p className="small" id="pool-stake-limits">Allowed per entry: {displayAmount(min)}–{displayAmount(max)} test USDC.</p>
+            {inRange && (
+              <div className="stake-review">
+                <div><span>Est. return if {side === "yes" ? "Yes" : "No"} wins</span><b>{money(gross)} test USDC</b></div>
+                <div><span>Max loss</span><b>{displayAmount(stake)} test USDC</b></div>
+                <p className="small">Includes your stake and the current fee. The return changes as others enter.</p>
+              </div>
             )}
             {wallet.address ? (
               <button
                 className="button primary wide"
-                disabled={busy || stake === 0n}
+                disabled={busy || !inRange || !!unrecorded || !!loadError}
                 onClick={() =>
-                  void act(`You backed ${side.toUpperCase()} with ${money(stake)}.`, async (address) => {
-                    const prepared = await send(`/pools/${id}/stake`, { side, amount: stake.toString(), wallet: solanaAccountRef(address) }, "stake", address);
-                    if (prepared.faucet) setNotice("50 free test USDC were added to your wallet with this stake.");
+                  void act(`You backed ${side.toUpperCase()} with ${displayAmount(stake)} test USDC.`, async (address) => {
+                    await send(`/pools/${id}/stake`, { side, amount: stake.toString(), wallet: solanaAccountRef(address) }, "stake", address);
                   })
                 }
               >
@@ -743,7 +791,7 @@ export function PoolSheet({
                 ◎ Connect wallet to stake
               </button>
             )}
-            <p className="small muted">First stake? It comes with 50 free test USDC. No SOL needed.</p>
+            <p className="small muted">The relayer covers network fees. Eligible wallets receive test USDC if needed.</p>
           </div>
         )}
 
@@ -757,7 +805,7 @@ export function PoolSheet({
                     <button
                       key={o}
                       className={"button " + (o === "void" ? "ghost" : "primary")}
-                      disabled={busy}
+                      disabled={busy || !!unrecorded}
                       onClick={() => void act(`Proposed ${o.toUpperCase()}.`, async (address) => void (await send(`/pools/${id}/propose`, { outcome: o, wallet: solanaAccountRef(address) }, "propose", address)))}
                     >
                       {o === "void" ? "Void (refund all)" : `Result: ${o.toUpperCase()}`}
@@ -779,7 +827,7 @@ export function PoolSheet({
             {pool.canObject && (
               <button
                 className="button ghost"
-                disabled={busy}
+                disabled={busy || !!unrecorded}
                 onClick={() => void act("Objection sent. The Sledge arbiter will decide.", async (address) => void (await send(`/pools/${id}/object`, { wallet: solanaAccountRef(address) }, "object", address)))}
               >
                 Object to this result
@@ -794,8 +842,10 @@ export function PoolSheet({
               {pool.settlement === "settled"
                 ? `${pool.outcome.toUpperCase()} won`
                 : pool.settlement === "refundVoid"
-                  ? "Void: everyone refunded"
-                  : "Not enough on both sides: everyone refunded"}
+                  ? "Void: refunds due"
+                  : pool.settlement === "pending"
+                    ? "Result recorded. Waiting for settlement."
+                    : "Not enough on both sides: refunds due"}
             </h4>
             {myPayout !== null && (myYes > 0n || myNo > 0n) && (
               <p>
@@ -872,17 +922,22 @@ export function PoolSheet({
 export function SledgeReceipts() {
   const [rows, setRows] = useState<MarketReceipt[] | null>(null);
   const [error, setError] = useState("");
-  useEffect(() => {
+  const load = useCallback(async () => {
     if (!solanaConfigured) return;
-    request<MarketReceipt[]>("/markets/receipts")
-      .then(setRows)
-      .catch((e) => setError(errText(e)));
+    setError("");
+    try {
+      setRows(await request<MarketReceipt[]>("/markets/receipts"));
+    } catch (error) {
+      setError(errText(error));
+    }
   }, []);
+  useEffect(() => { void load(); }, [load]);
   if (!solanaConfigured) return null;
   return (
     <section className="subsection sledge-section">
-      <h3>Solana pools</h3>
-      {error && <p className="sheet-error">{error}</p>}
+      <h3>Pool stakes</h3>
+      {error && <div className="feed-feedback" role="alert"><p>{error}</p><button className="button small" onClick={() => void load()}>Retry receipts</button></div>}
+      {!rows && !error && <p className="small muted" role="status">Loading pool receipts…</p>}
       {rows && !rows.length && <p className="small muted">No stakes yet. Open a group and back a side.</p>}
       {rows?.map((r) => (
         <details className="practice-receipt" key={r.id}>
@@ -890,13 +945,13 @@ export function SledgeReceipts() {
           <div>
             <b>{r.question}</b>
             <p className="small muted">
-              <span className={r.side}>{r.side.toUpperCase()}</span> {money(r.amount)} ·{" "}
+              <span className={r.side}>{r.side.toUpperCase()}</span> {money(r.amount)} test USDC ·{" "}
               {r.status === "final" ? "Resolved · "+r.outcome.toUpperCase()+" · check settlement on-chain" : r.status}
             </p>
           </div>
           <span className="badge">Solana receipt</span></summary>
           <a className="button ghost" href={r.explorerUrl} target="_blank" rel="noreferrer">
-            Receipt ↗
+            View stake transaction
           </a>
           <CaseComposer kind="support" target={{type:"receipt",id:r.id,groupId:null,label:"Your Solana receipt "+r.id.slice(0,8)}} title="Get help with this receipt"/>
         </details>

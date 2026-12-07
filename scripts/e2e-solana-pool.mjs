@@ -57,7 +57,7 @@ try {
   await login(host);
 
   log("host creates a group (rail +)");
-  await host.page.locator(".rail-create").click();
+  await host.page.getByRole("button", { name: "New group", exact: true }).click();
   await dialog(host).locator('input[name="name"]').fill("Weekend XI");
   await dialog(host).locator('textarea[name="description"]').fill("Cricket and football calls with the boys");
   await dialog(host).getByRole("button", { name: /Create group/ }).click();
@@ -131,7 +131,7 @@ try {
 
   log("predictions tab shows Solana receipts");
   await dialog(host).getByRole("button", { name: "Close" }).click();
-  await host.page.locator(".rail-home").click();
+  await host.page.getByRole("button", { name: "Sledge home", exact: true }).click();
   await host.page.getByRole("button", { name: /My predictions/ }).first().click();
   await host.page.getByText("Solana pools").waitFor({ timeout: 20000 });
   await host.page.waitForTimeout(1500);

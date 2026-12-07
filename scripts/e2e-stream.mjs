@@ -64,10 +64,10 @@ try {
   await host.page.goto(APP + "/", { waitUntil: "networkidle" });
   await host.page.getByRole("button", { name: "Sign in" }).first().click();
   await login(host);
-  await host.page.locator(".rail-create").click();
+  await host.page.getByRole("button", { name: "New group", exact: true }).click();
   await dialog(host).locator('input[name="name"]').fill(GROUP);
   await dialog(host).locator('textarea[name="description"]').fill("Live watch-alongs and quick bets.");
-  await dialog(host).locator('select[name="visibility"]').selectOption("public");
+  await dialog(host).locator('input[name="visibility"][value="public"]').check();
   await dialog(host).getByRole("button", { name: /Create group/ }).click();
   await host.page.waitForFunction(() => !document.querySelector("dialog[open]"), null, { timeout: 20000 });
   await host.page.locator('.channel[data-channel="live"]').click();
@@ -129,7 +129,7 @@ try {
   await heckle.waitFor({ timeout: 20000 });
   await heckle.getByRole("button", { name: /Remove/ }).click();
   await studio(host).getByText(/was removed from the stream/).waitFor({ timeout: 20000 });
-  await heckler.page.locator(".rail-home").click();
+  await heckler.page.getByRole("button", { name: "Sledge home", exact: true }).click();
   await heckler.page.locator(".stream-card", { hasText: TITLE }).first().click();
   await viewer(heckler).getByText("The host removed you from this stream.").waitFor({ timeout: 20000 });
   await shot(heckler, "removed");

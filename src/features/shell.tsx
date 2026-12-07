@@ -6,6 +6,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { request, type ChatHead, type Group, type GroupDetail, type Profile, type StreamSummary } from "@vertigo/consumer-contracts";
 import { onSolanaAccount, solanaCluster, solanaConfigured } from "../lib/solana-wallet";
 import { short } from "./sledge";
+import { InterfaceIcon, SledgeMark } from "./interface-icon";
+import { ThemeToggle } from "./theme-toggle";
 
 export type Channel =
   | { kind: "general" }
@@ -27,6 +29,43 @@ export type Nav =
   | { view: "account" };
 export const GENERAL: Channel = { kind: "general" };
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const destinations = [
+  { view: "home", label: "Explore", icon: "explore" },
+  { view: "discover", label: "Groups", icon: "groups" },
+  { view: "predictions", label: "My predictions", icon: "picks" },
+  { view: "activity", label: "Activity", icon: "activity" },
+] as const;
+
+export function ProductNav({ nav, profile, checking, unread, go, onLogin, onCreate }: {
+  nav: Nav; profile: Profile | null; checking: boolean; unread: number;
+  go: (nav: Nav) => void; onLogin: () => void; onCreate: () => void;
+}) {
+  return (
+    <header className="product-header">
+      <button className="product-brand" onClick={() => go({ view: "home" })} aria-label="Sledge home">
+        <SledgeMark /><span>sledge</span>
+      </button>
+      <nav className="product-tabs" aria-label="Main navigation">
+        {destinations.filter(({view}) => profile || view !== "activity").map(({ view, label, icon }) => {
+          const current = nav.view === view || (view === "discover" && nav.view === "group");
+          return (
+            <button key={view} aria-current={current ? "page" : undefined} onClick={() => view === "predictions" && !profile ? onLogin() : go({ view })}>
+              <InterfaceIcon name={icon} /><span>{label}</span>
+              {view === "activity" && unread > 0 && <small className="product-count">{unread}</small>}
+            </button>
+          );
+        })}
+      </nav>
+      <div className="product-actions">
+        <button className="button product-create" aria-label="New group" onClick={onCreate}><InterfaceIcon name="plus" /><span>New group</span></button>
+        <ThemeToggle />
+        {profile ? <button className="product-profile" onClick={() => go({ view: "account" })} aria-label="Account" title={profile.displayName}>{initials(profile.displayName)}</button>
+          : <button className="button primary" onClick={onLogin} disabled={checking}>Sign in</button>}
+      </div>
+    </header>
+  );
+}
 
 export const channelKey = (c: Channel) => (c.kind === "room" ? "room:" + c.roomId : c.kind);
 export function navHash(n: Nav): string {
@@ -266,9 +305,13 @@ export function ChannelSidebar({
   };
   return (
     <div className="side-scroll">
-      <div className="group-menu" ref={menuRef}>
+      <div className="group-menu group-identity" ref={menuRef}>
         <button className="side-header group-header" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu((m) => !m)}>
-          <b>{group.name}</b>
+          <span className="group-emblem" aria-hidden="true">{initials(group.name)}</span>
+          <span className="group-identity-copy">
+            <b>{group.name}</b>
+            <small>{group.visibility === "private" ? "Invite-only" : "Public"} · {group.members.length} {group.members.length === 1 ? "member" : "members"}</small>
+          </span>
           <span aria-hidden>{menu ? "×" : "▾"}</span>
         </button>
         {menu && (
@@ -297,13 +340,12 @@ export function ChannelSidebar({
         )}
       </div>
       <div className="channel-list">
-        <p className="channel-cat">Text</p>
-        {ch(GENERAL, "#", "general")}
+        {ch(GENERAL, "#", "Group chat")}
         {solanaConfigured && (
           <>
-            <p className="channel-cat">Markets</p>
-            {ch({ kind: "pools" }, "◎", "pools")}
-            {ch({ kind: "parlays" }, "▤", "parlays")}
+            <p className="channel-cat">Predictions</p>
+            {ch({ kind: "pools" }, "◎", "Pools")}
+            {ch({ kind: "parlays" }, "▤", "Parlays")}
           </>
         )}
         {(group.rooms.length > 0 || canManage) && (
@@ -323,7 +365,7 @@ export function ChannelSidebar({
             {ch(
               { kind: "live" },
               live || studioLive ? "🔴" : "🎙",
-              live || studioLive ? "LIVE" : "watch-along",
+              live || studioLive ? "Live now" : "Watch together",
               live ? (
                 <span className="channel-live">
                   <span>{live.hostName}</span>

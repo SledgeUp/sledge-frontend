@@ -14,12 +14,16 @@ import {
   type WalletLink,
 } from "@vertigo/consumer-contracts";
 import { solanaConfigured } from "../lib/solana-wallet";
-import { Bar, MarketCard, PoolSheet, Surface, WalletPicker, chance, errText, money, until, useNow, useSolanaWallet, volume } from "./sledge";
+import type { PredictionIntent } from "../lib/prediction-intent";
+import { InterfaceIcon } from "./interface-icon";
+import { initials } from "./shell";
+import { Bar, MarketCard, PoolSheet, Surface, WalletPicker, yesStakeShare, errText, money, until, useNow, useSolanaWallet, volume } from "./sledge";
 
-type OpenGroup = (groupId: string, slipId?: string) => Promise<void>;
+type OpenGroup = (groupId: string, slipId: string) => Promise<void>;
 type Side = "yes" | "no";
-const FILTERS = ["All", "Live", "Streams", "Cricket", "Football", "Ending soon", "Parlays"] as const;
+const FILTERS = ["All", "Cricket", "Football", "Live", "Streams", "Ending soon", "Parlays", "Saved"] as const;
 type Filter = (typeof FILTERS)[number];
+const savedMarketKey = "sledge-saved-pools";
 
 function LiveBadge({ replay }: { replay: boolean }) {
   return <span className={"live-badge" + (replay ? " replay" : "")}>{replay ? "REPLAY" : "LIVE"}</span>;
@@ -34,12 +38,11 @@ function MarketLine({ market, now }: { market: LiveMarket; now: number }) {
     <div className="live-market">
       <div className="spread">
         <b>{market.question}</b>
-        <span className="pm-mini-chance">{chance(yes, no)}%</span>
+        <span className="pm-mini-chance">{yes + no > 0n ? `${yesStakeShare(yes, no)}% of stakes on Yes` : "No stakes yet"}</span>
       </div>
       <Bar yes={yes} no={no} />
       <div className="spread small">
-        <span className="muted">{volume(yes + no)} USDC Vol.</span>
-        <span className="muted">{(pool?.yesPeople ?? 0) + (pool?.noPeople ?? 0)} in</span>
+        <span className="muted">{volume(yes + no)} test USDC staked</span>
         <span className="muted">{left ? `closes in ${left}` : "closed"}</span>
       </div>
     </div>
@@ -71,12 +74,16 @@ function LiveCard({ match, now, onOpen }: { match: LiveMatchSummary; now: number
 export function ExploreLive({
   profile,
   onLogin,
+  onCreateGroup,
+  onBrowseGroups,
   onOpenGroup,
   onWatch,
   onRoom,
 }: {
   profile: Profile | null;
-  onLogin: () => void;
+  onLogin: (intent: PredictionIntent) => void;
+  onCreateGroup: () => void;
+  onBrowseGroups: () => void;
   onOpenGroup: OpenGroup;
   onWatch: (streamId: string) => void;
   onRoom: (matchId: string) => void;
@@ -85,7 +92,17 @@ export function ExploreLive({
   const [error, setError] = useState("");
   const [pool, setPool] = useState<{ p: ExplorePool; side?: Side } | null>(null);
   const [filter, setFilter] = useState<Filter>("All");
+  const [query, setQuery] = useState("");
+  const [saved, setSaved] = useState<string[]>([]);
+  const [openingParlay, setOpeningParlay] = useState<string | null>(null);
+  const [actionError, setActionError] = useState("");
   const now = useNow(1000);
+  useEffect(() => {
+    try {
+      const value: unknown = JSON.parse(localStorage.getItem(savedMarketKey) ?? "[]");
+      if (Array.isArray(value)) setSaved(value.filter((id): id is string => typeof id === "string").slice(0, 100));
+    } catch { /* The shortlist is optional when browser storage is unavailable. */ }
+  }, []);
   const load = useCallback(async () => {
     try {
       setFeed(await request<ExploreFeed>("/explore"));
@@ -101,29 +118,149 @@ export function ExploreLive({
   }, [load]);
   if (!solanaConfigured) return null;
   const show = (section: "streams" | "live" | "pools" | "parlays") =>
-    filter === "All" ||
+    (query.trim() ? section === "pools" : filter === "All") ||
     (filter === "Streams" && section === "streams") ||
     (filter === "Live" && (section === "live" || section === "streams")) ||
     (filter === "Parlays" && section === "parlays") ||
-    ((filter === "Cricket" || filter === "Football" || filter === "Ending soon") && (section === "pools" || section === "live"));
+    ((filter === "Cricket" || filter === "Football") && (section === "pools" || section === "live")) ||
+    ((filter === "Saved" || filter === "Ending soon") && section === "pools");
   const live = (feed?.live ?? []).filter((m) => filter !== "Cricket" && filter !== "Football" ? true : (m.sport === "cricket") === (filter === "Cricket"));
   const pools = (feed?.pools ?? [])
+    .filter((p) => `${p.question} ${p.groupName} ${p.category}`.toLowerCase().includes(query.trim().toLowerCase()))
+    .filter((p) => filter !== "Saved" || saved.includes(p.id))
     .filter((p) => (filter === "Cricket" || filter === "Football" ? p.category === filter : true))
     .filter((p) => (filter === "Ending soon" ? p.status === "open" && Date.parse(p.closeAt) - now < 86_400_000 : true))
     .sort((a, b) => (filter === "Ending soon" ? Date.parse(a.closeAt) - Date.parse(b.closeAt) : 0));
-  const back = (p: ExplorePool, side?: Side) => (profile ? setPool({ p, side }) : onLogin());
+  const featured = feed?.pools.find((p) => p.status === "open" && until(p.closeAt, now));
+  const featuredParlay = feed?.parlays.find((p) => p.status === "open" && until(p.closeAt, now));
+  const groups = [...new Set((feed?.pools ?? []).map((p) => p.groupName))].slice(0, 3);
+  const toggleSaved = (id: string) => {
+    const next = saved.includes(id) ? saved.filter((value) => value !== id) : [id, ...saved].slice(0, 100);
+    setSaved(next);
+    try { localStorage.setItem(savedMarketKey, JSON.stringify(next)); } catch { /* Saving still works for this visit. */ }
+  };
+  const back = (p: ExplorePool, side?: Side) => profile
+    ? setPool({ p, side })
+    : onLogin({ kind: "pool", groupId: p.groupId, poolId: p.id, side });
+  const openParlay = async (groupId: string, parlayId: string) => {
+    if (!profile) return onLogin({ kind: "parlay", groupId, parlayId });
+    if (openingParlay) return;
+    setOpeningParlay(parlayId);
+    setActionError("");
+    try {
+      await onOpenGroup(groupId, parlayId);
+    } catch (error) {
+      setActionError(errText(error));
+    } finally {
+      setOpeningParlay(null);
+    }
+  };
   return (
     <>
+      <div className="explore-stage">
+        <section className="feature-pick" aria-labelledby="feature-title">
+          <div className="feature-copy">
+            <div className="feature-context">
+              <span className="feature-dot" />
+              {featured ? `${featured.category} / ${featured.groupName}` : "Sledge"}
+            </div>
+            <h2 id="feature-title">{featured?.question ?? "What’s your call?"}</h2>
+            {featured ? (
+              <>
+                <div className="feature-picks">
+                  <button className="feature-yes" onClick={() => back(featured, "yes")}>Pick Yes</button>
+                  <button className="feature-no" onClick={() => back(featured, "no")}>Pick No</button>
+                  <button className="feature-info" onClick={() => back(featured)}>Pool details <InterfaceIcon name="chevron" /></button>
+                </div>
+                <div className="feature-split">
+                  <Bar yes={BigInt(featured.yesTotal)} no={BigInt(featured.noTotal)} />
+                  <div><span>Yes <b>{money(featured.yesTotal)}</b></span><small>Test USDC staked</small><span>No <b>{money(featured.noTotal)}</b></span></div>
+                </div>
+              </>
+            ) : (
+              <>
+                <p>Start a pool with friends and see who calls it right.</p>
+                <button className="feature-yes" onClick={onCreateGroup}>Create a group</button>
+              </>
+            )}
+          </div>
+        </section>
+        <aside className="explore-social" aria-label="Play with friends">
+          {featuredParlay ? (
+            <button className="feature-ticket" aria-label={`Open parlay: ${featuredParlay.title}`} disabled={!!openingParlay}
+              onClick={() => void openParlay(featuredParlay.groupId, featuredParlay.id)}>
+              <span className="ticket-tag"><InterfaceIcon name="picks" /> Shared parlay</span>
+              <strong>{featuredParlay.title}</strong>
+              <span className="ticket-track" aria-hidden="true">
+                {Array.from({ length: featuredParlay.legCount }, (_, i) => <i key={i}>{i + 1}</i>)}
+              </span>
+              <span className="ticket-end"><span>{featuredParlay.legCount} legs · {money(featuredParlay.entryFee)} test USDC</span><InterfaceIcon name="chevron" /></span>
+            </button>
+          ) : (
+            <div className="feature-ticket ticket-empty">
+              <span className="ticket-tag"><InterfaceIcon name="groups" /> Play with friends</span>
+              <strong>Start your own pool</strong>
+              <button className="button" onClick={onCreateGroup}>Create a group</button>
+            </div>
+          )}
+          <button className="feature-groups" onClick={onBrowseGroups}>
+            <span className="group-stack" aria-hidden="true">{groups.length ? groups.map((name) => <i key={name}>{initials(name)}</i>) : <InterfaceIcon name="groups" />}</span>
+            <span><b>Find your group</b><small>Browse groups or start your own</small></span><InterfaceIcon name="chevron" />
+          </button>
+        </aside>
+      </div>
+      <div className="explore-toolbar">
       <div className="chips explore-filters" role="group" aria-label="Filter markets">
         {FILTERS.map((f) => (
           <button key={f} className={"chip" + (filter === f ? " selected" : "")} aria-pressed={filter === f} onClick={() => setFilter(f)}>
-            {f === "Live" && <span className="live-dot" aria-hidden />}
-            {f}
+            {f === "Saved" && <InterfaceIcon name="bookmark" filled={filter === f} />}
+            {f === "Live" ? "Match rooms" : f}{f === "Saved" && saved.length > 0 ? ` ${saved.length}` : ""}
           </button>
         ))}
       </div>
-      {error && <p className="sheet-error">{error}</p>}
-      {show("streams") && feed && feed.streams.length > 0 && (
+      <label className="market-search">
+        <InterfaceIcon name="search" />
+        <input type="search" aria-label="Search pools" placeholder="Search pools" value={query} onChange={(event) => {
+          setQuery(event.target.value);
+          if (filter === "Live" || filter === "Streams" || filter === "Parlays") setFilter("All");
+        }} />
+      </label>
+      </div>
+      {error && (
+        <div className="feed-feedback" role="status">
+          <p>{feed ? "Couldn’t refresh markets. Showing the last update." : "Markets are temporarily unavailable."}</p>
+          <button className="button small" onClick={() => void load()}>Retry</button>
+        </div>
+      )}
+      {!feed && !error && <p className="feed-feedback" role="status">Loading markets…</p>}
+      {actionError && <p className="sheet-error" role="alert">{actionError}</p>}
+      {show("pools") && feed && (
+        <>
+          <section className="section-head">
+            <div>
+              <h2>{filter === "Saved" ? "Saved pools" : filter === "Ending soon" ? "Ending soon" : "Open pools"}</h2>
+              <p className="muted">{filter === "Saved" ? "Your shortlist on this browser." : "Pick a side in a pool from a public group."}</p>
+            </div>
+            {!!pools.length && <span className="pool-count">{pools.length} {pools.length === 1 ? "pool" : "pools"}</span>}
+          </section>
+          {pools.length ? (
+            <div className="pm-grid">
+              {pools.map((p) => (
+                <MarketCard key={p.id} pool={p} now={now} groupName={p.groupName} onOpen={() => back(p)} onBack={(side) => back(p, side)}
+                  saved={saved.includes(p.id)} onSave={() => toggleSaved(p.id)} />
+              ))}
+            </div>
+          ) : (
+            <div className="feed-feedback">
+              <p>{filter === "Saved" && !query.trim() ? "Save a pool to find it here while it’s open." : (filter === "All" && !query.trim()) ? "No public pools are open right now." : "No open pools match this search."}</p>
+              <button className="button small" onClick={() => { if (filter === "All" && !query.trim()) onBrowseGroups(); else { setFilter("All"); setQuery(""); } }}>
+                {filter === "All" && !query.trim() ? "Find a group" : "Browse all pools"}
+              </button>
+            </div>
+          )}
+        </>
+      )}
+      {show("streams") && !query.trim() && feed && feed.streams.length > 0 && (
         <>
           <section className="section-head">
             <div>
@@ -148,12 +285,12 @@ export function ExploreLive({
           </div>
         </>
       )}
-      {show("live") && (
+      {show("live") && !query.trim() && feed && (live.length > 0 || feed.scores.length > 0 || filter === "Live") && (
         <>
           <section className="section-head">
             <div>
-              <h2>Live now</h2>
-              <p className="muted">Back a side every over or 10 minutes. Sledge opens and settles each micro-pool on Solana.</p>
+              <h2>Match rooms</h2>
+              <p className="muted">Follow the score and make a pick as play unfolds.</p>
             </div>
             <a className="button ghost small" href="/stats">
               Live stats ↗
@@ -166,7 +303,7 @@ export function ExploreLive({
               ))}
             </div>
           ) : (
-            <p className="small muted">{feed ? "No live rooms right now." : "Loading live rooms…"}</p>
+            <p className="feed-feedback">No match rooms are open right now.</p>
           )}
           {feed && feed.scores.length > 0 && (
             <div className="live-scores">
@@ -180,43 +317,25 @@ export function ExploreLive({
           )}
         </>
       )}
-      {show("pools") && (
-        <>
-          <section className="section-head">
-            <div>
-              <h2>{filter === "Ending soon" ? "Ending soon" : "Open pools"}</h2>
-              <p className="muted">Questions from public groups. Join in one tap and back a side.</p>
-            </div>
-          </section>
-          {pools.length ? (
-            <div className="pm-grid">
-              {pools.map((p) => (
-                <MarketCard key={p.id} pool={p} now={now} groupName={p.groupName} onOpen={() => back(p)} onBack={(side) => back(p, side)} />
-              ))}
-            </div>
-          ) : (
-            <p className="small muted">{feed ? "No public pools yet. Start a public group and ask the first question." : ""}</p>
-          )}
-        </>
-      )}
-      {show("parlays") && feed && feed.parlays.length > 0 && (
+      {show("parlays") && !query.trim() && feed && (feed.parlays.length > 0 || filter === "Parlays") && (
         <>
           <section className="section-head">
             <div>
               <h2>Open parlays</h2>
-              <p className="muted">Pick every leg; tickets that hit split the pot.</p>
+              <p className="muted">Pick multiple outcomes on one ticket. Enter solo or share it with friends.</p>
             </div>
           </section>
+          {!feed.parlays.length && <p className="feed-feedback">No public parlays are open right now.</p>}
           <div className="pm-grid">
             {feed.parlays.map((p) => (
-              <button key={p.id} className="pm-card pm-parlay" onClick={() => (profile ? void onOpenGroup(p.groupId, p.id) : onLogin())}>
+              <button key={p.id} className="pm-card pm-parlay" disabled={!!openingParlay} onClick={() => void openParlay(p.groupId, p.id)}>
                 <span className="pm-cat">
                   <b className="pm-group">{p.groupName}</b>
                   {p.legCount} legs
                 </span>
-                <span className="pm-title">{p.title}</span>
+                <span className="pm-title">{openingParlay === p.id ? "Opening parlay…" : p.title}</span>
                 <div className="pm-foot">
-                  <span>Ticket {money(p.entryFee)}</span>
+                  <span>{money(p.entryFee)} test USDC per ticket</span>
                   <span>{p.ticketCount} tickets</span>
                   <span className="pm-vol">pot {money(p.pot)}</span>
                 </div>
@@ -225,6 +344,7 @@ export function ExploreLive({
           </div>
         </>
       )}
+      {filter === "Streams" && feed && !feed.streams.length && <p className="feed-feedback">No public groups are streaming right now.</p>}
       {pool && profile && (
         <JoinAndStake poolId={pool.p.id} groupId={pool.p.groupId} initialSide={pool.side} profile={profile} onClose={() => setPool(null)} />
       )}
@@ -251,6 +371,8 @@ export function JoinAndStake({
 }) {
   const [linked, setLinked] = useState<WalletLink[]>([]);
   const [picking, setPicking] = useState(false);
+  const [connecting, setConnecting] = useState(false);
+  const [connectError, setConnectError] = useState("");
   const refreshLinked = useCallback(async () => setLinked(await request<WalletLink[]>("/wallets")), []);
   const wallet = useSolanaWallet(linked, refreshLinked);
   useEffect(() => {
@@ -265,14 +387,27 @@ export function JoinAndStake({
         profile={profile}
         wallet={wallet}
         joinGroupId={join ? groupId : undefined}
-        onConnect={() => setPicking(true)}
+        onConnect={() => { setConnectError(""); setPicking(true); }}
         onClose={onClose}
       />
       {picking && (
         <WalletPicker
           signers={wallet.signers}
-          onClose={() => setPicking(false)}
-          onPick={(s) => void wallet.connect(s).then(() => setPicking(false))}
+          busy={connecting}
+          error={connectError}
+          onClose={() => { if (!connecting) setPicking(false); }}
+          onPick={async (signer) => {
+            setConnecting(true);
+            setConnectError("");
+            try {
+              await wallet.connect(signer);
+              setPicking(false);
+            } catch (error) {
+              setConnectError(errText(error));
+            } finally {
+              setConnecting(false);
+            }
+          }}
         />
       )}
     </>
@@ -290,7 +425,7 @@ export function MatchRoom({
 }: {
   id: string;
   profile: Profile | null;
-  onLogin: () => void;
+  onLogin: (intent: PredictionIntent) => void;
   onClose: () => void;
   variant?: "sheet" | "pane";
 }) {
@@ -301,6 +436,7 @@ export function MatchRoom({
   const load = useCallback(async () => {
     try {
       setMatch(await request<LiveMatch>(`/live/${id}`));
+      setError("");
     } catch (e) {
       setError(errText(e));
     }
@@ -317,12 +453,12 @@ export function MatchRoom({
   if (!match)
     return (
       <Surface variant={variant} title="Match room" onClose={onClose} error={error} testId="match-pane" className="match-pane">
-        <p className="muted">Loading the match…</p>
+        {error ? <button className="button" onClick={() => void load()}>Retry match</button> : <p className="muted" role="status">Loading the match…</p>}
       </Surface>
     );
   const back = (m: LiveMarket, side?: Side) => {
     if (!m.pool) return;
-    if (!profile) return onLogin();
+    if (!profile) return onLogin({ kind: "pool", poolId: m.pool.id, groupId: match.groupId, matchId: id, side });
     setStake({ poolId: m.pool.id, groupId: match.groupId, side });
   };
   const opensIn = match.next ? until(match.next.opensAt, now) : null;

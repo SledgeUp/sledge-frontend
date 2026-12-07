@@ -28,14 +28,12 @@ node scripts/check-consumer-isolation.mjs
 
 ## Layout
 
-The app looks like Discord with Polymarket-style markets:
-- **Rail (far left).** Home, then your groups as round icons. A red dot means someone is live; a white pip means new messages. Then "+" (create group) and 🧭 (discover public groups).
-- **Channel list.** For a group: `# general`, `# pools`, `# parlays`, one channel per room, and a stage channel for live streams. The group menu (name ▾) has Invite people, Group settings, Edit group and Create room. At home, the list holds Explore, Discover groups, My predictions, Activity and Account. Your profile and wallet sit at the bottom, with a live bar while you are streaming.
-- **Main pane.** Chat channels (Sledge posts new pools, parlays, go-live and results as cards; Yes/No on a card opens the stake sheet with that side picked), market grids, or a live stream or match room. Streams and match rooms open here, not in a pop-up. The host's studio keeps streaming while they browse other channels.
-- **Members panel (right).** Owner, hosts and members. Owners and hosts manage roles from it.
-- **Markets.** Each card shows the chance of YES (the pool split), volume, and Yes/No buttons with the current payout multiplier. Pools are pari-mutuel, so there are no cents.
-- **Links.** Navigation lives in the hash (`#/g/<group>/<channel>`, `#/match/<id>`, `#/stream/<id>`), so reloads and shared links land in the same place. Older share links (`#pool=`, `#slip=`, `#stream=`, `#invite=`) still work.
-- **Mobile.** The rail and channel list slide in from ☰; the members panel opens from 👥.
+- **Explore.** The featured pool shows the current stake split and direct Yes/No picks. Search public pools by question, group, or category. Save open pools in this browser to revisit them from Saved.
+- **Groups.** Open public groups and your private groups from the directory. Inside a group, use the sidebar for chat, pools, parlays, and watch-alongs. Hosts manage invites and room settings from the group menu.
+- **Predictions and activity.** Review entries and receipts or open updates from your groups. Linked wallets and support tools are in Account.
+- **Market cards.** The split reflects tokens staked on each side. The stake form calculates an estimated return after fees for the chosen amount.
+- **Links.** Hash routes open groups, rooms, and streams directly. Older pool, slip, stream, and invite links still work.
+- **Mobile.** The main destinations sit in a bottom bar. The menu in group views opens the group sidebar, and the member button opens the member list.
 
 ## B4 — care and privacy
 

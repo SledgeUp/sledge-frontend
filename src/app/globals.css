@@ -1,41 +1,42 @@
 :root {
-  /* Discord-style dark layers with Sledge's lime accent; Yes/No in market green and red. */
-  --rail: #0e0f11;
-  --side: #16171a;
-  --main: #1c1d21;
-  --elev: #232429;
-  --elev2: #2a2c32;
-  --hover: #2f3138;
-  --input: #141518;
-  --border: #2c2e34;
-  --border-strong: #3a3d45;
-  --ink: #f2f3f5;
-  --ink-soft: #dbdee3;
-  --muted: #a3a6ad;
-  --faint: #6d717a;
-  --accent: #b9f28c;
-  --accent-hover: #cdf7a9;
-  --accent-ink: #13210b;
-  --accent-soft: rgba(185, 242, 140, 0.12);
-  --accent-line: rgba(185, 242, 140, 0.45);
-  --yes: #3dd68c;
-  --yes-soft: rgba(61, 214, 140, 0.14);
-  --no: #f2555a;
-  --no-soft: rgba(242, 85, 90, 0.14);
-  --no-line: rgba(242, 85, 90, 0.5);
-  --live: #ff3b3b;
-  --gold: #f5c451;
-  --warn: #ffd27a;
+  --rail: light-dark(#f3e8dc, #120e0b);
+  --side: light-dark(#fffaf4, #15100c);
+  --main: light-dark(#fbf5ed, #0c0907);
+  --elev: light-dark(#ffffff, #1c1510);
+  --elev2: light-dark(#f3e8dc, #2c2017);
+  --hover: light-dark(#efe2d3, #382b21);
+  --input: light-dark(#fffaf4, #120e0b);
+  --border: light-dark(#ead9c8, #443325);
+  --border-strong: light-dark(#d3baa4, #745c47);
+  --ink: light-dark(#38261a, #fff7ed);
+  --ink-soft: light-dark(#5e4938, #f0e0ce);
+  --muted: light-dark(#785f4b, #d0b9a2);
+  --faint: light-dark(#785f4b, #bda58e);
+  --accent: light-dark(#a7460b, #ffb26b);
+  --accent-hover: light-dark(#833506, #ffd1a5);
+  --accent-ink: light-dark(#ffffff, #261407);
+  --accent-soft: light-dark(#fbe8d5, #3d2b18);
+  --accent-line: light-dark(#dca276, #a97247);
+  --yes: light-dark(#056b68, #86e4d7);
+  --yes-soft: light-dark(#ddf4ef, #173631);
+  --no: light-dark(#a32f21, #ff9f8b);
+  --no-soft: light-dark(#fce9e3, #40231c);
+  --no-line: light-dark(#e0ab9e, #bb755f);
+  --live: light-dark(#a32f21, #ff9f8b);
+  --gold: light-dark(#85611d, #f5cc77);
+  --warn: light-dark(#83571b, #f6c777);
   --role-owner: var(--accent);
-  --role-host: #7cc4ff;
-  /* Older names, so existing styles pick up the new palette. */
+  --role-host: var(--yes);
   --bg: var(--main);
   --panel: var(--elev);
   --panel2: var(--elev2);
   --green: var(--accent);
   --green-dark: var(--accent-soft);
-  --danger: #ff9b9e;
-  color-scheme: dark;
+  --danger: var(--no);
+  --yes-ink: light-dark(#ffffff, #092521);
+  --no-ink: light-dark(#ffffff, #32130c);
+  --control-line: light-dark(#967d67, #92745a);
+  color-scheme: light dark;
   font-family:
     var(--font-sans),
     Inter,
@@ -46,6 +47,8 @@
     "Segoe UI",
     sans-serif;
 }
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
 * {
   box-sizing: border-box;
 }
@@ -298,7 +301,7 @@ label.field {
   position: sticky;
   top: 0;
   z-index: 5;
-  background: rgba(15, 19, 16, 0.96);
+  background: var(--elev);
   border-bottom: 1px solid var(--border);
   height: 78px;
   padding: 0 40px;
@@ -1084,7 +1087,7 @@ details > summary {
 }
 .practice-created,
 .practice-detail {
-  background: #101912;
+  background: var(--input);
   border: 1px solid var(--border);
   border-radius: 14px;
   padding: 16px;
@@ -1123,8 +1126,8 @@ details > summary {
   font-weight: 700;
 }
 .practice-steps .done {
-  color: #c4dbc0;
-  border-color: #53714c;
+  color: var(--ink-soft);
+  border-color: var(--border-strong);
 }
 .practice-choice-grid,
 .practice-side-grid {
@@ -1149,8 +1152,8 @@ details > summary {
   font-size: 12px;
 }
 .practice-choice.active {
-  border-color: #83b66a;
-  background: #273b25;
+  border-color: var(--accent-line);
+  background: var(--accent-soft);
   color: var(--green);
 }
 .practice-choice.side-yes,
@@ -1160,9 +1163,9 @@ details > summary {
   font-weight: 700;
 }
 .practice-choice.side-no.active {
-  background: #392423;
-  border-color: #a06158;
-  color: #ffd6cd;
+  background: var(--no-soft);
+  border-color: var(--no-line);
+  color: var(--danger);
 }
 .practice-block,
 .practice-quote {
@@ -1179,8 +1182,8 @@ details > summary {
   margin: 6px 0;
 }
 .practice-quote {
-  background: #17271b;
-  border-color: #3d5840;
+  background: var(--accent-soft);
+  border-color: var(--accent-line);
 }
 .practice-rules-box {
   margin: 14px 0;
@@ -1201,7 +1204,7 @@ details > summary {
 }
 .practice-metrics > div {
   border: 1px solid var(--border);
-  background: #101812;
+  background: var(--input);
   padding: 10px;
   border-radius: 9px;
   min-width: 0;
@@ -1217,16 +1220,16 @@ details > summary {
   overflow-wrap: anywhere;
 }
 .practice-side-grid > div {
-  border: 1px solid #436242;
-  background: #1e3221;
+  border: 1px solid var(--accent-line);
+  background: var(--accent-soft);
   border-radius: 10px;
   padding: 12px;
   color: var(--accent);
 }
 .practice-side-grid > div:last-child {
-  background: #322421;
-  border-color: #734c44;
-  color: #ffc1b4;
+  background: var(--no-soft);
+  border-color: var(--no-line);
+  color: var(--danger);
 }
 .practice-side-grid span {
   display: block;
@@ -1254,7 +1257,7 @@ details > summary {
   align-items: center;
   gap: 12px;
   width: 100%;
-  background: #111a14;
+  background: var(--input);
   color: var(--ink);
   border: 1px solid var(--border);
   padding: 12px;
@@ -1269,7 +1272,7 @@ details > summary {
   color: var(--muted);
 }
 .practice-round-card:hover:not(:disabled) {
-  border-color: #6f9c5f;
+  border-color: var(--accent-line);
 }
 .practice-round-card:disabled {
   cursor: default;
@@ -1337,7 +1340,7 @@ details > summary {
   max-width: min(440px, calc(100vw - 34px));
   padding: 13px 16px;
   border: 1px solid var(--border-strong);
-  background: #243629;
+  background: var(--hover);
   border-radius: 12px;
   box-shadow: 0 12px 28px #0007;
 }
@@ -1356,7 +1359,7 @@ details > summary {
   }
 }
 .practice-share {
-  background: #101812;
+  background: var(--input);
   border: 1px solid var(--border);
   border-radius: 10px;
   padding: 12px;
@@ -1370,7 +1373,7 @@ details > summary {
 }
 .practice-receipt {
   margin: 10px 0;
-  background: #111b14;
+  background: var(--input);
   border: 1px solid var(--border);
   border-radius: 12px;
   padding: 14px;
@@ -1416,7 +1419,7 @@ details > summary {
   border: 1px solid var(--border);
   border-radius: 14px;
   padding: clamp(12px, 2vw, 18px);
-  background: #122017;
+  background: var(--input);
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -1438,7 +1441,7 @@ details > summary {
   justify-content: space-between;
   gap: 8px;
   padding: 10px 12px;
-  background: #101913;
+  background: var(--input);
   border: 1px solid var(--border);
   border-radius: 9px;
 }
@@ -1501,13 +1504,13 @@ summary:focus-visible, [tabindex="0"]:focus-visible { outline: 2px solid var(--g
 .care-panel .button { margin-top: 0; }
 .care-form { display: grid; gap: 10px; margin: 10px 0; }
 .care-form .button { justify-self: start; white-space: normal; }
-.care-disclosure { border: 1px solid var(--border); background: #101a13; padding: 12px 15px; border-radius: 11px; min-width:0; }
+.care-disclosure { border: 1px solid var(--border); background: var(--input); padding: 12px 15px; border-radius: 11px; min-width:0; }
 .care-disclosure > summary { cursor:pointer; font-weight:650; padding: 5px 0; }
 .care-disclosure[open] > summary { margin-bottom: 10px; color: var(--green); }
 .care-disclosure > p { margin: 8px 0; }
-.care-confirm { border-left: 3px solid var(--green); padding: 10px 12px; margin: 8px 0; background:#19291a; }
+.care-confirm { border-left: 3px solid var(--green); padding: 10px 12px; margin: 8px 0; background:var(--accent-soft); }
 .care-confirm .button { margin-top: 8px; }
-.care-note { padding: 11px 12px; margin: 8px 0; border: 1px solid var(--border); border-radius: 8px; background: #122017; }
+.care-note { padding: 11px 12px; margin: 8px 0; border: 1px solid var(--border); border-radius: 8px; background: var(--input); }
 .care-note small { color:var(--muted); }
 .care-text { white-space: pre-wrap; overflow-wrap:anywhere; }
 .care-case > p { margin:10px 0; }
@@ -1516,7 +1519,7 @@ summary:focus-visible, [tabindex="0"]:focus-visible { outline: 2px solid var(--g
 .care-preferences { display:grid; gap:12px; }
 .care-preferences .button { justify-self:start; }
 .care-stat-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
-.care-stat-grid > div { display:grid; gap:3px; border:1px solid var(--border); background:#102016; padding:12px; border-radius:10px; }
+.care-stat-grid > div { display:grid; gap:3px; border:1px solid var(--border); background:var(--input); padding:12px; border-radius:10px; }
 .care-stat-grid b { font-size:24px; line-height:1.2; font-variant-numeric:tabular-nums; }
 .care-stat-grid span { font-size:12px; color:var(--muted); }
 .care-table { overflow-x:auto; max-width:100%; }
@@ -1524,7 +1527,7 @@ summary:focus-visible, [tabindex="0"]:focus-visible { outline: 2px solid var(--g
 .care-table th,.care-table td { border-bottom:1px solid var(--border); padding:10px; min-width:85px; }
 .care-table th { color:var(--muted); font-weight:600; }
 .onboard-steps { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
-.onboard-step { text-align:left; background:#111a14; color:var(--ink); border:1px solid var(--border); border-radius:10px; display:flex; align-items:center; gap:10px; padding:12px; min-width:0; }
+.onboard-step { text-align:left; background:var(--input); color:var(--ink); border:1px solid var(--border); border-radius:10px; display:flex; align-items:center; gap:10px; padding:12px; min-width:0; }
 .onboard-step > span:nth-child(2) { flex:1; min-width:0; }
 .onboard-step:hover { border-color:var(--green); }
 .onboard-step b,.onboard-step small { display:block; }
@@ -1712,7 +1715,7 @@ summary:focus-visible, [tabindex="0"]:focus-visible { outline: 2px solid var(--g
   font-weight: 700;
 }
 .sledge-side.yes.active {
-  background: var(--green-dark);
+  background: var(--yes-soft);
   border-color: var(--yes);
   color: var(--yes);
 }

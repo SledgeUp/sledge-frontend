@@ -8,8 +8,8 @@ import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
 
 const origin = process.env.WALLET_QA_ORIGIN ?? "http://localhost:3410";
-const authOrigin = "http://127.0.0.1:3412";
-const apiOrigin = "http://127.0.0.1:3411";
+const authOrigin = process.env.WALLET_QA_AUTH_ORIGIN ?? "http://127.0.0.1:3412";
+const apiOrigin = process.env.WALLET_QA_API_ORIGIN ?? "http://127.0.0.1:3411";
 const wallet = "11111111111111111111111111111111";
 const profile = { id: "3b85e3f4-cd31-44c6-9637-b1bbc1341332", displayName: "Wallet QA" };
 const user = { id: profile.id, aud: "authenticated", user_metadata: {}, app_metadata: {}, created_at: new Date().toISOString() };
@@ -53,7 +53,7 @@ try {
       "access-control-allow-headers": "authorization, apikey, content-type, x-client-info, x-supabase-api-version",
     },
   });
-  await page.route(authOrigin + "/**", (route) => {
+  await page.route(authOrigin + "/auth/**", (route) => {
     const path = new URL(route.request().url());
     if (route.request().method() === "OPTIONS") return json(route, {});
     if (path.pathname.endsWith("/token") && path.searchParams.get("grant_type") === "web3") {
@@ -64,7 +64,7 @@ try {
     if (path.pathname.endsWith("/user")) return json(route, user);
     throw Error("Unexpected auth fixture route: " + path.pathname);
   });
-  await page.route(apiOrigin + "/**", (route) => {
+  await page.route(apiOrigin + "/api/v1/**", (route) => {
     const req = route.request();
     const path = new URL(req.url()).pathname.replace(/^\/api\/v1/, "");
     const data = (data) => json(route, {ok:true,data});
@@ -90,14 +90,14 @@ try {
     return data([]);
   });
 
-  await page.goto(origin);
+  await page.goto(origin, { waitUntil: "domcontentloaded" });
   const openSignIn = () => page.getByRole("button", {name:"Sign in",exact:true}).filter({visible:true}).first().click();
   const dialog = page.getByRole("dialog");
   const pick = () => dialog.getByRole("button", {name:"QA Solana Wallet"}).click();
   await openSignIn();
   await pick();
   await page.getByRole("alert").filter({hasText:"Signed in, but your Solana wallet could not be linked."}).waitFor();
-  await page.locator(".home-link").filter({hasText:"Account"}).click();
+  await page.locator(".product-header").getByRole("button", {name:"Account",exact:true}).click();
   await page.getByRole("button", {name:"Link a wallet",exact:true}).click();
   await pick();
   await dialog.getByRole("alert").filter({hasText:"Wallet proof is invalid or expired."}).waitFor();
