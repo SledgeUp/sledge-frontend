@@ -406,3 +406,25 @@ button.feature-ticket:hover { background: var(--elev2); border-color: var(--acce
 }
 .parlay-legs-edit .parlay-leg-fields { display: grid; gap: 6px; min-width: 0; }
 .parlay-legs-edit > li > .icon { margin-top: 6px; }
+
+/* Event resolution: auto-resolve form, the pool's official-result panel, objections. */
+.chip.auto-chip { border-color: var(--accent-line); color: var(--accent); font-weight: 700; }
+.chip.auto-chip.selected { background: var(--accent); color: var(--accent-ink); }
+.auto-resolve { display: grid; gap: 10px; margin: 6px 0 4px; }
+.auto-preview { display: grid; gap: 4px; padding: 12px; border-radius: 12px; background: var(--accent-soft); border: 1px solid var(--accent-line); }
+.auto-preview b { font-size: .95rem; }
+.resolution-panel { display: grid; gap: 6px; margin-top: 12px; padding: 12px 14px; border-radius: 14px; background: var(--input); border: 1px solid var(--border); }
+.resolution-panel h4 { margin: 0; font-size: .95rem; }
+.resolution-panel code { font-size: .8rem; padding: 1px 5px; border-radius: 5px; background: var(--elev2); }
+.resolution-source { font-size: .72rem; font-weight: 700; padding: 3px 8px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); }
+.resolution-events { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 6px; border-top: 1px solid var(--border); padding-top: 8px; }
+.resolution-events li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: baseline; font-size: .82rem; }
+.resolution-events time { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.resolution-events a { color: var(--accent); text-decoration: none; }
+.objection-form { display: grid; gap: 8px; margin-top: 8px; }
+.ops-disputes { display: grid; gap: 12px; }
+.ops-dispute { display: grid; gap: 8px; padding: 14px; border-radius: 14px; border: 1px solid var(--border); background: var(--elev); }
+.ops-dispute header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.ops-state { font-size: .72rem; font-weight: 750; text-transform: uppercase; letter-spacing: .04em; padding: 3px 8px; border-radius: 99px; background: var(--no-soft); color: var(--no); }
+.ops-state.stalled { background: var(--accent-soft); color: var(--accent); }
+.ops-evidence { font-size: .8rem; max-height: 160px; overflow: auto; margin: 0; padding: 10px; border-radius: 10px; background: var(--input); white-space: pre-wrap; word-break: break-word; }
