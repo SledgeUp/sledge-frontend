@@ -15,10 +15,9 @@ The Sledge web app (Next.js 16): sign-in (Google, Sign in with Solana, Ethereum 
 | `src/app/stats/page.tsx` | Public live stats page (`/stats`) |
 | `scripts/e2e-solana-parlay.mjs` | Browser end-to-end check of parlays: a co-owned ticket (6/4), a solo ticket, live leg results, the proposal and a 12/8 payout |
 
-Shared schemas come from the backend as a git dependency pinned to a commit: `@vertigo/consumer-contracts` → `github:SledgeUp/sledge-backend#<sha>&path:/packages/consumer-contracts`. Bump the commit when the backend contract changes. CI reads that private dependency with `BACKEND_DEPLOY_KEY`, the private half of a read-only deploy key on sledge-backend. `BACKEND_READ_TOKEN`, a fine-grained read token, also works.
+Shared schemas come from the backend as a git dependency pinned to a commit: `@vertigo/consumer-contracts` → `github:SledgeUp/sledge-backend#<sha>&path:/packages/consumer-contracts`. Bump the commit when the backend contract changes. sledge-backend is public, so CI and Vercel install it without credentials.
 
 ```sh
-gh auth setup-git            # lets git (and pnpm) read the private sledge-backend repo
 pnpm install --frozen-lockfile
 cp .env.example .env.local   # NEXT_PUBLIC_API_URL, Supabase, Solana values
 pnpm dev                     # http://localhost:3200 (use localhost, not 127.0.0.1, for Sign in with Solana)
