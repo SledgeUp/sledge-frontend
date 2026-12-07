@@ -5,7 +5,12 @@ import { Select, minuteOptions } from "./select";
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { CaseComposer } from "./care";
 import {
+  describeRule,
+  objectionReasons,
   request,
+  type ResolutionEvent,
+  type ResolutionFixtures,
+  type ResolutionRule,
   type GroupDetail,
   type MarketPool,
   type MarketPoolSummary,
@@ -461,6 +466,24 @@ const templates = [
   { category: "Football", label: "Goal in 10 min", question: "Goal in the next 10 minutes?", criteria: "YES if any goal is scored in the next 10 minutes of play. NO otherwise. VOID if play is suspended.", source: "Live match centre", kind: "live" as const, closeIn: 10 },
 ];
 
+const tableBands = {
+  top1: { op: "lte", value: 1, label: "Top of the table" },
+  top4: { op: "lte", value: 4, label: "In the top 4" },
+  top10: { op: "lte", value: 10, label: "In the top half" },
+  bottom3: { op: "gte", value: 18, label: "In the bottom 3" },
+} as const;
+const readTableIn = [
+  { value: 10, label: "10 min" },
+  { value: 30, label: "30 min" },
+  { value: 60, label: "1 hour" },
+  { value: 180, label: "3 hours" },
+  { value: 1440, label: "1 day" },
+  { value: 4320, label: "3 days" },
+  { value: 10080, label: "7 days" },
+];
+const kickoffLabel = (iso: string) =>
+  new Date(iso).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+
 export function CreatePoolSheet({
   group,
   initialRoomId,
@@ -486,6 +509,41 @@ export function CreatePoolSheet({
   const [roomId, setRoomId] = useState(initialRoomId ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // Auto-resolve from official data (football-data.org): Sledge proposes the result with evidence.
+  const [auto, setAuto] = useState(false);
+  const [fixtures, setFixtures] = useState<ResolutionFixtures | null>(null);
+  const [autoKind, setAutoKind] = useState<"table" | "match">("table");
+  const [teamId, setTeamId] = useState<number | null>(null);
+  const [band, setBand] = useState<keyof typeof tableBands>("top1");
+  const [readIn, setReadIn] = useState(60);
+  const [matchId, setMatchId] = useState<number | null>(null);
+  const [pickSide, setPickSide] = useState<"home" | "draw" | "away">("home");
+  useEffect(() => {
+    if (!auto || fixtures) return;
+    request<ResolutionFixtures>("/resolution/fixtures")
+      .then((f) => {
+        setFixtures(f);
+        setTeamId(f.table[0]?.teamId ?? null);
+        setMatchId(f.matches[0]?.matchId ?? null);
+        if (!f.table.length && f.matches.length) setAutoKind("match");
+      })
+      .catch((e) => setError(errText(e)));
+  }, [auto, fixtures]);
+  const buildRule = (now: number): ResolutionRule | null => {
+    if (!auto || !fixtures?.available) return null;
+    if (autoKind === "table") {
+      const team = fixtures.table.find((x) => x.teamId === teamId);
+      if (!team) return null;
+      const b = tableBands[band];
+      return { type: "table_position", competition: "PL", teamId: team.teamId, team: team.team, op: b.op, value: b.value, asOf: new Date(Math.ceil((now + readIn * 60_000) / 60_000) * 60_000).toISOString() };
+    }
+    const m = fixtures.matches.find((x) => x.matchId === matchId);
+    if (!m) return null;
+    return { type: "football_match_result", competition: m.competition, matchId: m.matchId, home: m.home, away: m.away, pick: pickSide, kickoff: m.kickoff };
+  };
+  const previewRule = buildRule(Date.now());
+  const preview = previewRule ? describeRule(previewRule) : null;
+  const selectedMatch = fixtures?.matches.find((x) => x.matchId === matchId);
   const pick = (next: (typeof templates)[number]) => {
     setT(next);
     setQuestion(next.question);
@@ -500,19 +558,23 @@ export function CreatePoolSheet({
     try {
       if (!wallet.address) throw new Error("Connect your Solana wallet first.");
       if (!wallet.isLinked) await wallet.link();
+      const rule = auto ? buildRule(Date.now()) : null;
+      if (auto && !rule) throw new Error("Pick a team or a fixture first.");
+      const text = rule ? describeRule(rule) : null;
       const prepared = await post<MarketPrepared & { id: string }>(`/groups/${group.id}/pools`, {
-        question,
-        criteria,
-        source,
-        category: t.category,
+        question: text?.question ?? question,
+        criteria: text?.criteria ?? criteria,
+        source: rule ? "football-data.org" : source,
+        category: rule ? "Football" : t.category,
         roomId: roomId || null,
-        closeAt: new Date(Date.now() + closeIn * 60_000).toISOString(),
+        closeAt: rule ? (rule.type === "table_position" ? rule.asOf : rule.kickoff) : new Date(Date.now() + closeIn * 60_000).toISOString(),
         objectionMinutes: objection,
         minStake: "1000000",
         maxStake: parseMoney(maxStake).toString(),
-        kind: t.kind,
+        kind: rule ? "standard" : t.kind,
         matchRef: null,
         wallet: solanaAccountRef(wallet.address),
+        ...(rule ? { resolution: { mode: "auto", rule } } : {}),
       });
       const signature = await signAndSend(prepared.transaction);
       await post(`/pools/${prepared.id}/receipts`, { signature, kind: "create", wallet: solanaAccountRef(wallet.address) });
@@ -525,14 +587,98 @@ export function CreatePoolSheet({
   };
   return (
     <SledgeSheet title="New pool" onClose={onClose} error={error}>
-      <p className="muted small">Pick a template or write your own. You resolve it after the match; friends can object.</p>
+      <p className="muted small">
+        {auto
+          ? "Sledge reads the official result from football-data.org and proposes it on Solana with the evidence. Friends can still object; the Sledge arbiter settles disputes."
+          : "Pick a template or write your own. You resolve it after the match; friends can object."}
+      </p>
       <div className="chips">
+        <button className={"chip auto-chip" + (auto ? " selected" : "")} onClick={() => setAuto(true)}>
+          ⚡ Auto-resolve · official data
+        </button>
         {templates.map((x) => (
-          <button key={x.category + x.label} className={"chip" + (x === t ? " selected" : "")} onClick={() => pick(x)}>
+          <button
+            key={x.category + x.label}
+            className={"chip" + (!auto && x === t ? " selected" : "")}
+            onClick={() => {
+              setAuto(false);
+              pick(x);
+            }}
+          >
             {x.category} · {x.label}
           </button>
         ))}
       </div>
+      {auto && (
+        <div className="auto-resolve">
+          {!fixtures ? (
+            <p className="muted small" role="status">Loading fixtures…</p>
+          ) : !fixtures.available ? (
+            <p className="callout">Official results aren&apos;t connected yet. Use a template for now.</p>
+          ) : (
+            <>
+              <div className="chips">
+                <button className={"chip" + (autoKind === "table" ? " selected" : "")} disabled={!fixtures.table.length} onClick={() => setAutoKind("table")}>
+                  Premier League table
+                </button>
+                <button className={"chip" + (autoKind === "match" ? " selected" : "")} disabled={!fixtures.matches.length} onClick={() => setAutoKind("match")}>
+                  Match result
+                </button>
+              </div>
+              {autoKind === "table" ? (
+                <div className="sledge-row">
+                  <label className="field">
+                    <span>Team</span>
+                    <Select value={teamId} onChange={setTeamId} options={fixtures.table.map((x) => ({ value: x.teamId, label: `${x.position}. ${x.team} · ${x.points} pts` }))} />
+                  </label>
+                  <label className="field">
+                    <span>Will they be</span>
+                    <Select value={band} onChange={setBand} options={(Object.keys(tableBands) as (keyof typeof tableBands)[]).map((k) => ({ value: k, label: tableBands[k].label }))} />
+                  </label>
+                  <label className="field">
+                    <span>Read the table in</span>
+                    <Select value={readIn} onChange={setReadIn} options={readTableIn} />
+                  </label>
+                </div>
+              ) : (
+                <div className="sledge-row">
+                  <label className="field">
+                    <span>Fixture</span>
+                    <Select
+                      value={matchId}
+                      onChange={setMatchId}
+                      options={fixtures.matches.map((m) => ({ value: m.matchId, label: `${m.competition} · ${m.home} v ${m.away} · ${kickoffLabel(m.kickoff)}` }))}
+                    />
+                  </label>
+                  <label className="field">
+                    <span>Pick</span>
+                    <Select
+                      value={pickSide}
+                      onChange={setPickSide}
+                      options={[
+                        { value: "home", label: `${selectedMatch?.home ?? "Home"} win` },
+                        { value: "draw", label: "Draw" },
+                        { value: "away", label: `${selectedMatch?.away ?? "Away"} win` },
+                      ]}
+                    />
+                  </label>
+                </div>
+              )}
+              {preview && previewRule && (
+                <div className="auto-preview">
+                  <b>{preview.question}</b>
+                  <p className="small muted">{preview.criteria}</p>
+                  <p className="small">
+                    Entries close {previewRule.type === "table_position" ? `when the table is read (${kickoffLabel(previewRule.asOf)})` : `at kickoff (${kickoffLabel(previewRule.kickoff)})`}.
+                  </p>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      )}
+      {!auto && (
+      <>
       <label className="field">
         <span>Question</span>
         <input value={question} maxLength={160} onChange={(e) => setQuestion(e.target.value)} />
@@ -545,11 +691,15 @@ export function CreatePoolSheet({
         <span>Result source</span>
         <input value={source} maxLength={200} onChange={(e) => setSource(e.target.value)} />
       </label>
+      </>
+      )}
       <div className="sledge-row">
-        <label className="field">
-          <span>Entries close in</span>
-          <Select value={closeIn} onChange={setCloseIn} options={minuteOptions([2, 3, 5, 10, 30, 60, 120, 240, 720, 1440])} />
-        </label>
+        {!auto && (
+          <label className="field">
+            <span>Entries close in</span>
+            <Select value={closeIn} onChange={setCloseIn} options={minuteOptions([2, 3, 5, 10, 30, 60, 120, 240, 720, 1440])} />
+          </label>
+        )}
         <label className="field">
           <span>Objection window</span>
           <Select value={objection} onChange={setObjection} options={minuteOptions([1, 2, 5, 15, 30, 60, 180, 720])} />
@@ -569,7 +719,7 @@ export function CreatePoolSheet({
         Created on Solana {solanaCluster}. Stakes are test USDC (min 1). Fees are covered by Sledge.
       </p>
       {wallet.address ? (
-        <button className="button primary wide" disabled={busy} onClick={() => void submit()}>
+        <button className="button primary wide" disabled={busy || (auto && !previewRule)} onClick={() => void submit()}>
           {busy ? "Waiting for your wallet…" : wallet.isLinked ? "Create pool" : "Verify wallet & create pool"}
         </button>
       ) : (
@@ -582,6 +732,93 @@ export function CreatePoolSheet({
 }
 
 // ------------------------------------------------------------------ pool detail
+
+const objectionLabels: Record<(typeof objectionReasons)[number], string> = {
+  "wrong-result": "The result is wrong",
+  "wrong-source": "The source is wrong",
+  "not-final": "The result isn't final yet",
+  "rule-mismatch": "The rule doesn't match the question",
+  other: "Something else",
+};
+const eventText = (e: ResolutionEvent) => {
+  const out = (e.outcome ?? "").toUpperCase();
+  if (e.kind === "proposed") return `Proposed ${out}${e.note ? ` · ${e.note}` : ""}`;
+  if (e.kind === "objected") {
+    const [code, ...rest] = (e.reason ?? "").split(":");
+    const label = objectionLabels[code as (typeof objectionReasons)[number]] ?? e.reason ?? "No reason given";
+    return `Objection: ${label}${rest.length ? ` (${rest.join(":").trim()})` : ""}`;
+  }
+  if (e.kind === "decided") return `Sledge arbiter decided ${out === "UPHOLD" ? "to uphold" : out}${e.note ? `: ${e.note}` : ""}`;
+  if (e.kind === "timeout") return `No arbiter decision in time; ${out} stands`;
+  return e.note ?? e.kind;
+};
+
+/** Where the result comes from, the evidence committed on Solana, and every step since. */
+function ResolutionPanel({ pool }: { pool: MarketPool }) {
+  const r = pool.resolution;
+  const events = pool.resolutionEvents ?? [];
+  if (!r && !events.length) return null;
+  const tx = (sig: string) => `https://explorer.solana.com/tx/${sig}${pool.cluster === "devnet" ? "?cluster=devnet" : ""}`;
+  const when = (iso: string) => new Date(iso).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  return (
+    <div className="resolution-panel">
+      {r && (
+        <>
+          <div className="spread">
+            <h4>Official result</h4>
+            <span className="resolution-source">football-data.org</span>
+          </div>
+          <p className="small muted">{r.description}</p>
+          {r.status === "waiting" && (
+            <p className="small">
+              {pool.status === "open" ? "Sledge reads the official result once entries close." : `Checking the official result${r.nextCheckAt ? ` · next check ${when(r.nextCheckAt)}` : ""}.`}
+            </p>
+          )}
+          {r.status === "failed" && (
+            <p className="small">The result couldn&apos;t be read yet{r.error ? ` (${r.error})` : ""}. Sledge retries automatically, and the arbiter steps in if it stays stuck.</p>
+          )}
+          {r.evidenceHash && (
+            <p className="small">
+              Evidence SHA-256 <code>{r.evidenceHash.slice(0, 12)}…</code> committed on Solana
+              {r.proposalSignature && (
+                <>
+                  {" · "}
+                  <a href={tx(r.proposalSignature)} target="_blank" rel="noopener noreferrer">
+                    Proposal ↗
+                  </a>
+                </>
+              )}
+            </p>
+          )}
+          {r.oracle && (
+            <p className="small">
+              Attested by the Switchboard oracle network (value {r.oracle.value}) ·{" "}
+              <a href={tx(r.oracle.signature)} target="_blank" rel="noopener noreferrer">
+                Quote ↗
+              </a>
+            </p>
+          )}
+        </>
+      )}
+      {events.length > 0 && (
+        <ol className="resolution-events">
+          {events.map((e, i) => (
+            <li key={i}>
+              <time dateTime={e.createdAt}>{when(e.createdAt)}</time>
+              <span>{eventText(e)}</span>
+              {e.signature && (
+                <a href={tx(e.signature)} target="_blank" rel="noopener noreferrer" aria-label="View on Solana Explorer">
+                  ↗
+                </a>
+              )}
+            </li>
+          ))}
+        </ol>
+      )}
+      {r && pool.status !== "final" && <p className="small muted">If no result is proposed by {when(pool.resolveBy)}, everyone is refunded.</p>}
+    </div>
+  );
+}
 
 export function PoolSheet({
   id,
@@ -609,7 +846,10 @@ export function PoolSheet({
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [loadError, setLoadError] = useState("");
-  const [unrecorded, setUnrecorded] = useState<{ signature: string; kind: string; address: string } | null>(null);
+  const [unrecorded, setUnrecorded] = useState<{ signature: string; kind: string; address: string; reason?: string } | null>(null);
+  const [objecting, setObjecting] = useState(false);
+  const [objectReason, setObjectReason] = useState<(typeof objectionReasons)[number]>("wrong-result");
+  const [objectNote, setObjectNote] = useState("");
   const now = useNow(1000);
   const load = useCallback(async () => {
     try {
@@ -645,12 +885,12 @@ export function PoolSheet({
       setBusy(false);
     }
   };
-  const saveReceipt = ({ signature, kind, address }: NonNullable<typeof unrecorded>) =>
-    post(`/pools/${id}/receipts`, { signature, kind, wallet: solanaAccountRef(address) });
-  const send = async (path: string, body: unknown, kind: string, address: string) => {
+  const saveReceipt = ({ signature, kind, address, reason }: NonNullable<typeof unrecorded>) =>
+    post(`/pools/${id}/receipts`, { signature, kind, wallet: solanaAccountRef(address), ...(reason ? { reason } : {}) });
+  const send = async (path: string, body: unknown, kind: string, address: string, reason?: string) => {
     const prepared = await post<MarketPrepared>(path, body);
     const signature = await signAndSend(prepared.transaction);
-    const receipt = { signature, kind, address };
+    const receipt = { signature, kind, address, reason };
     try {
       await saveReceipt(receipt);
     } catch (error) {
@@ -803,6 +1043,8 @@ export function PoolSheet({
                   ))}
                 </div>
               </>
+            ) : pool.resolution ? (
+              <p>Entries are closed. Sledge is reading the official result and will propose it here.</p>
             ) : (
               <p>Entries are closed. Waiting for {pool.creatorName} to propose the result.</p>
             )}
@@ -814,18 +1056,45 @@ export function PoolSheet({
             <p>
               Proposed result: <b>{pool.proposed.toUpperCase()}</b>. {objectionLeft ? `Objections close in ${objectionLeft}.` : "Finalizing…"}
             </p>
-            {pool.canObject && (
-              <button
-                className="button ghost"
-                disabled={busy || !!unrecorded}
-                onClick={() => void act("Objection sent. The Sledge arbiter will decide.", async (address) => void (await send(`/pools/${id}/object`, { wallet: solanaAccountRef(address) }, "object", address)))}
-              >
+            {pool.canObject && !objecting && (
+              <button className="button ghost" disabled={busy || !!unrecorded} onClick={() => setObjecting(true)}>
                 Object to this result
               </button>
+            )}
+            {pool.canObject && objecting && (
+              <div className="objection-form">
+                <label className="field">
+                  <span>Why are you objecting?</span>
+                  <Select value={objectReason} onChange={setObjectReason} options={objectionReasons.map((r) => ({ value: r, label: objectionLabels[r] }))} />
+                </label>
+                <label className="field">
+                  <span>Details (optional)</span>
+                  <input value={objectNote} maxLength={200} placeholder="e.g. the final score was 2–2" onChange={(e) => setObjectNote(e.target.value)} />
+                </label>
+                <div className="actions">
+                  <button className="button ghost" disabled={busy} onClick={() => setObjecting(false)}>
+                    Cancel
+                  </button>
+                  <button
+                    className="button primary"
+                    disabled={busy || !!unrecorded}
+                    onClick={() =>
+                      void act("Objection sent. The Sledge arbiter will decide.", async (address) => {
+                        const reason = objectNote.trim() ? `${objectReason}: ${objectNote.trim()}` : objectReason;
+                        await send(`/pools/${id}/object`, { wallet: solanaAccountRef(address) }, "object", address, reason);
+                        setObjecting(false);
+                      })
+                    }
+                  >
+                    Send objection
+                  </button>
+                </div>
+              </div>
             )}
           </div>
         )}
         {pool.status === "disputed" && <p className="callout">Someone objected. The Sledge arbiter will decide the result.</p>}
+        <ResolutionPanel pool={pool} />
         {pool.status === "final" && (
           <div className="sledge-result">
             <h4>

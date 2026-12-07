@@ -11,6 +11,7 @@ import {
   type GroupModerationRecord,
   type GroupDetail,
   type Profile,
+  type OpsDispute,
 } from "@vertigo/consumer-contracts";
 const post = <T,>(path: string, data: unknown) =>
   request<T>(path, { method: "POST", body: JSON.stringify(data) });
@@ -544,6 +545,110 @@ export function GroupCare({
     </section>
   );
 }
+/** Operators settle disputed (or stalled) markets with the Sledge arbiter key, after reading the
+ *  evidence and every objection. Each decision is recorded and posted to the group. */
+function DisputesPanel() {
+  const task = useTask(),
+    [items, setItems] = useState<OpsDispute[] | null>(null),
+    [notes, setNotes] = useState<Record<string, string>>({});
+  const refresh = async () => setItems(await request<OpsDispute[]>("/ops/disputes"));
+  useEffect(() => {
+    task.run(refresh);
+  }, []);
+  const decide = (d: OpsDispute, choice: string) =>
+    task.run(async () => {
+      const note = (notes[d.id] ?? "").trim();
+      if (note.length < 3) throw new Error("Write a short note explaining the decision.");
+      if (d.kind === "pool") await post(`/ops/pools/${d.id}/arbitrate`, { outcome: choice, note });
+      else await post(`/ops/parlays/${d.id}/arbitrate`, { decision: choice, note });
+      await refresh();
+    }, "Decision sent to Solana and posted to the group.");
+  const when = (iso: string) => new Date(iso).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  return (
+    <section className="panel care-panel care-wide">
+      <div className="spread">
+        <div>
+          <p className="eyebrow">Sledge arbiter</p>
+          <h2>Disputes</h2>
+        </div>
+        <button className="button small" disabled={task.busy} onClick={() => task.run(refresh)}>
+          Refresh
+        </button>
+      </div>
+      <p className="muted">
+        Disputed markets, and closed markets nobody has resolved. Read the evidence and every objection, then decide. Decisions are signed with the arbiter key on Solana.
+      </p>
+      <Feedback error={task.error} notice={task.notice} busy={task.busy} />
+      {items && !items.length && <p className="muted small">Nothing to decide right now.</p>}
+      <div className="ops-disputes">
+        {(items ?? []).map((d) => {
+          const choices: { value: string; label: string }[] =
+            d.kind === "parlay"
+              ? [
+                  { value: "uphold", label: "Uphold results" },
+                  { value: "void", label: "Void every leg" },
+                ]
+              : [
+                  ...(d.proposed ? [{ value: d.proposed, label: `Uphold ${d.proposed.toUpperCase()}` }] : []),
+                  ...(["yes", "no", "void"] as const).filter((o) => o !== d.proposed).map((o) => ({ value: o, label: o === "void" ? "Void (refund all)" : o.toUpperCase() })),
+                ];
+          return (
+            <article key={d.kind + d.id} className="ops-dispute">
+              <header>
+                <div>
+                  <b>{d.question}</b>
+                  <p className="small muted">
+                    {d.groupName} · {d.kind === "pool" ? (d.auto ? "auto-resolved pool" : "creator-resolved pool") : "parlay"} · closed {when(d.closeAt)} · refunds after {when(d.resolveBy)}
+                  </p>
+                </div>
+                <span className={"ops-state " + d.state}>{d.state}</span>
+              </header>
+              <p className="small">
+                Proposed: <b>{d.proposed ? d.proposed.toUpperCase() : "nothing yet"}</b> · {d.people} {d.people === 1 ? "person" : "people"} ·{" "}
+                <a href={d.explorerUrl} target="_blank" rel="noopener noreferrer">
+                  On-chain ↗
+                </a>
+              </p>
+              {d.resolution?.evidence && (
+                <details>
+                  <summary className="small">
+                    Evidence from {d.resolution.source} · SHA-256 {d.resolution.evidenceHash?.slice(0, 12)}…
+                  </summary>
+                  <pre className="ops-evidence">{JSON.stringify(d.resolution.evidence, null, 2)}</pre>
+                </details>
+              )}
+              {d.events.length > 0 && (
+                <ul className="small">
+                  {d.events.map((e, i) => (
+                    <li key={i}>
+                      {when(e.createdAt)} · {e.kind}
+                      {e.userName ? ` by ${e.userName}` : ""}
+                      {e.outcome ? ` · ${e.outcome.toUpperCase()}` : ""}
+                      {e.reason ? ` · “${e.reason}”` : ""}
+                      {e.note ? ` · ${e.note}` : ""}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <label className="field">
+                <span>Decision note (posted to the group)</span>
+                <input value={notes[d.id] ?? ""} maxLength={500} placeholder="e.g. Official table shows Arsenal 2nd; objection upheld." onChange={(e) => setNotes((n) => ({ ...n, [d.id]: e.target.value }))} />
+              </label>
+              <div className="actions">
+                {choices.map((c) => (
+                  <button key={c.value} className={"button small" + (c.value === d.proposed || c.value === "uphold" ? " primary" : "")} disabled={task.busy} onClick={() => decide(d, c.value)}>
+                    {c.label}
+                  </button>
+                ))}
+              </div>
+            </article>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
 function OperatorPanel() {
   const task = useTask(),
     [queue, setQueue] = useState<{
@@ -898,7 +1003,12 @@ export function CareAccount({ profile }: { profile: Profile }) {
           <p className="small muted">No requests yet.</p>
         )}
       </section>
-      {prefs?.operator && <OperatorPanel />}
+      {prefs?.operator && (
+        <>
+          <DisputesPanel />
+          <OperatorPanel />
+        </>
+      )}
     </>
   );
 }
