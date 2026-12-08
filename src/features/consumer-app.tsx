@@ -952,6 +952,12 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
     (!!shownGroup && !!inGroup && ["general", "room", "live"].includes(inGroup.channel.kind) && !!profile);
 
 
+  const onboarding = profile && (
+    <Onboarding key={profile.id} profile={profile}
+      onGroup={() => setModal("create-group")}
+      onAccount={() => go({ view: "account" })}
+      onExploreGroups={() => go({ view: "discover" })} />
+  );
   const homeView = (
     <div className="pad home">
       {!solanaConfigured && (
@@ -963,7 +969,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
           <button className="button primary" onClick={() => (profile ? setModal("create-group") : login())}>Create a group</button>
         </section>
       )}
-      {profile&&<Onboarding key={"onboarding:"+profile.id} profile={profile} onGroup={()=>setModal("create-group")} onAccount={()=>go({ view: "account" })} onExploreGroups={()=>go({ view: "discover" })}/>}
+      {!solanaConfigured && onboarding}
       {solanaConfigured && (
         <ExploreLive
           key={"explore:" + (profile?.id ?? "guest")}
@@ -974,6 +980,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
           onWatch={(streamId) => go({ view: "stream", streamId })}
           onRoom={(matchId) => go({ view: "match", matchId })}
           onOpenGroup={openPublicParlay}
+          onboarding={onboarding}
         />
       )}
                 {(practiceEnabled || !solanaConfigured) && (
