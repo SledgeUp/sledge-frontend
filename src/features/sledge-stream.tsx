@@ -33,7 +33,16 @@ import { signAndSend, solanaAccountRef } from "../lib/solana-wallet";
 import { MarketCard, Surface, WalletPicker, startConnect, errText, money, post, until, useNow, useSolanaWallet } from "./sledge";
 import { JoinAndStake } from "./sledge-live";
 
-type ChatMessage = { id: string; from: string; name: string; text: string; mine?: boolean };
+type ChatMessage = { id: string; from: string; name: string; text: string; mine?: boolean; reaction?: boolean; at?: number };
+
+/** Adds a reaction to the chat; quick repeat taps by the same person join one line (up to 12). */
+function withReaction(list: ChatMessage[], r: { from: string; name: string; emoji: string; mine?: boolean }): ChatMessage[] {
+  const now = Date.now();
+  const last = list[list.length - 1];
+  if (last?.reaction && last.from === r.from && now - (last.at ?? 0) < 4000 && [...last.text].length < 12)
+    return [...list.slice(0, -1), { ...last, text: last.text + r.emoji, at: now }];
+  return [...list.slice(-100), { id: `${now}-${Math.random()}`, from: r.from, name: r.name, text: r.emoji, mine: r.mine, reaction: true, at: now }];
+}
 type Burst = { id: number; emoji: string; left: number };
 const REACTIONS = ["🔥", "😂", "😱", "👏", "🏏", "⚽"];
 const enc = new TextEncoder();
@@ -88,6 +97,10 @@ function useStreamRoom(credentials: StreamToken | null, onData: (msg: RoomMessag
         if (cancelled) return;
         setConnected(true);
         setAudioBlocked(!room.canPlaybackAudio);
+        // Open the data channel now: a viewer's first message (chat or reaction) can be lost while
+        // LiveKit sets up its publisher connection on demand. Others ignore this message type.
+        if (room.localParticipant.permissions?.canPublishData)
+          void room.localParticipant.publishData(enc.encode(JSON.stringify({ type: "hello" })), { reliable: true, topic: "hello" }).catch(() => undefined);
         for (const p of room.remoteParticipants.values()) for (const pub of p.trackPublications.values()) if (pub.track) attach(pub.track as RemoteTrack);
       })
       .catch(() => setConnected(false));
@@ -131,8 +144,8 @@ function Chat({ messages, canChat, onSend, onRemove }: { messages: ChatMessage[]
       <div className="stream-chat-list" ref={listRef}>
         {messages.length === 0 && <p className="small muted">No messages yet. Talk is cheap: start sledging.</p>}
         {messages.map((m) => (
-          <p key={m.id} className={m.mine ? "mine" : ""}>
-            <b>{m.name}</b> {m.text}
+          <p key={m.id} className={(m.mine ? "mine" : "") + (m.reaction ? " reaction" : "")}>
+            <b>{m.name}</b> {m.reaction ? <span className="chat-reaction" aria-label={`reacted ${m.text}`}>{m.text}</span> : m.text}
             {onRemove && !m.mine && userIdOf(m.from) && (
               <button className="link small" onClick={() => onRemove(m)} aria-label={`Remove ${m.name}`}>
                 remove
@@ -235,7 +248,10 @@ export function StreamViewer({
   const now = useNow(1000);
   const room = useStreamRoom(credentials, (msg, from) => {
     if (msg.type === "chat" && msg.text) setMessages((m) => [...m.slice(-100), { id: `${Date.now()}-${Math.random()}`, from: from?.identity ?? "", name: from?.name || "Someone", text: msg.text! }]);
-    if (msg.type === "reaction" && msg.emoji && REACTIONS.includes(msg.emoji)) add(msg.emoji);
+    if (msg.type === "reaction" && msg.emoji && REACTIONS.includes(msg.emoji)) {
+      add(msg.emoji);
+      setMessages((m) => withReaction(m, { from: from?.identity ?? "", name: from?.name || "Someone", emoji: msg.emoji! }));
+    }
     if (msg.type === "score" && isPublisher(from)) {
       const value = parseScore(msg);
       if (value) setScore({ value, at: Date.now() });
@@ -279,6 +295,7 @@ export function StreamViewer({
     if (!credentials?.canChat) return onLogin();
     add(emoji);
     void room.send({ type: "reaction", emoji }, "reaction");
+    setMessages((m) => withReaction(m, { from: credentials?.identity ?? "", name: profile?.displayName ?? "You", emoji, mine: true }));
   };
   // Fall back to the host's video if score updates stop (host tool closed or older host).
   const liveScore = watch && score && now - score.at < 15_000 ? score.value : null;
@@ -298,6 +315,7 @@ export function StreamViewer({
                   referrerPolicy="strict-origin-when-cross-origin"
                   allowFullScreen
                 />
+                <Reactions bursts={bursts} />
               </div>
               <p className="watch-credit">
                 {watchMeta ? <>© {watchMeta.channel} · </> : null}
@@ -437,7 +455,10 @@ export function StreamStudio({
   }, [refreshLinked]);
   const room = useStreamRoom(live, (msg, from) => {
     if (msg.type === "chat" && msg.text) setMessages((m) => [...m.slice(-100), { id: `${Date.now()}-${Math.random()}`, from: from?.identity ?? "", name: from?.name || "Someone", text: msg.text! }]);
-    if (msg.type === "reaction" && msg.emoji && REACTIONS.includes(msg.emoji)) add(msg.emoji);
+    if (msg.type === "reaction" && msg.emoji && REACTIONS.includes(msg.emoji)) {
+      add(msg.emoji);
+      setMessages((m) => withReaction(m, { from: from?.identity ?? "", name: from?.name || "Someone", emoji: msg.emoji! }));
+    }
   });
   // Camera or screen preview before going live.
   useEffect(() => {
