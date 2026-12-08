@@ -504,13 +504,35 @@ dialog.sheet.market-screen {
 
 /* Pool and parlay screens: the match-night photo behind the content, under a theme veil. */
 dialog.sheet.market-screen.market-photo {
-  --veil-top: light-dark(#f6f7efd9, #050505a8);
-  --veil-mid: light-dark(#f6f7eff2, #050505e3);
+  --veil-top: light-dark(#f6f7efd9, #05050585);
+  --veil-mid: light-dark(#f6f7eff2, #050505d4);
   background:
     linear-gradient(180deg, var(--veil-top) 0, var(--veil-mid) 440px, var(--main) 780px),
-    url("/match-night.jpg") center 30% / cover no-repeat,
+    var(--event-photo, url("/match-night.jpg")) center 30% / cover no-repeat,
     var(--main);
 }
+/* Event photos: original AI-generated images, no crests, logos or real players. */
+.photo-cricket { --event-photo: url("/events/cricket-night.jpg"); }
+.photo-football { --event-photo: url("/events/football-night.jpg"); }
+.photo-europe { --event-photo: url("/events/football-europe.jpg"); }
+.photo-watch { --event-photo: url("/events/watch-along.jpg"); }
+
+/* Live stage with no stream: the event photo behind the empty-state card. */
+.stage-photo {
+  display: grid; place-items: center; min-height: min(560px, calc(100dvh - 170px)); padding: 24px;
+  border-radius: 23px; overflow: hidden; color-scheme: dark;
+  background:
+    linear-gradient(180deg, #05050570 0%, #050505c2 100%),
+    var(--event-photo, url("/events/watch-along.jpg")) center 40% / cover no-repeat,
+    #050505;
+}
+.stage-photo .stage-empty {
+  margin: 0; color: var(--ink);
+  background: color-mix(in srgb, var(--elev) 86%, transparent);
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  box-shadow: 0 24px 72px #0006;
+}
+@media (max-width: 760px) { .stage-photo { min-height: 420px; padding: 14px; border-radius: 18px; } }
 .product-shell .market-screen.market-photo > .sheet-header {
   background: color-mix(in srgb, var(--main) 70%, transparent);
   backdrop-filter: blur(14px);
