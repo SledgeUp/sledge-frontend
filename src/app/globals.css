@@ -2121,7 +2121,8 @@ button.onboard-step:hover { background: var(--hover); }
 .stream-video video {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  /* Letterbox instead of crop: phone cameras, screen shares and canvases keep their shape. */
+  object-fit: contain;
   display: block;
 }
 .stream-placeholder {
