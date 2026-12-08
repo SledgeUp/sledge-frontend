@@ -465,7 +465,7 @@ function ParlaySheet({
   };
   if (!parlay)
     return (
-      <SledgeSheet className="market-screen" title="Parlay" onClose={onClose} error={error}>
+      <SledgeSheet className="market-screen market-photo" title="Parlay" onClose={onClose} error={error}>
         <p className="muted">Loading from Solana…</p>
       </SledgeSheet>
     );
@@ -479,7 +479,7 @@ function ParlaySheet({
   const myStake = myTickets.reduce((a, t) => a + t.owners.filter((o) => o.mine && o.funded).reduce((b, o) => b + BigInt(o.share), 0n), 0n);
   const share = encodeURIComponent(`${parlay.title}: ${parlay.legs.length} legs on Sledge. Pick every leg: ${parlay.shareUrl}`);
   return (
-    <SledgeSheet className="market-screen" title="Parlay" onClose={onClose} error={error} busy={busy}>
+    <SledgeSheet className="market-screen market-photo" title="Parlay" onClose={onClose} error={error} busy={busy}>
       <div className="market-layout parlay-layout"><section className="market-heading">
         <div className="spread">
           <span className="small muted">

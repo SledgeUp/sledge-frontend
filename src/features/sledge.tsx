@@ -32,6 +32,7 @@ import {
 } from "../lib/solana-wallet";
 import { winningPoolReturn } from "../lib/pool-return";
 import { InterfaceIcon } from "./interface-icon";
+import { OddsChart } from "./odds-chart";
 
 export const post = <T,>(path: string, data: unknown = {}) => request<T>(path, { method: "POST", body: JSON.stringify(data) });
 export const errText = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong.");
@@ -920,7 +921,7 @@ export function PoolSheet({
   };
   if (!pool)
     return (
-      <SledgeSheet className="market-screen" title="Pool" onClose={onClose} error={loadError}>
+      <SledgeSheet className="market-screen market-photo" title="Pool" onClose={onClose} error={loadError}>
         {loadError ? <button className="button" onClick={() => void load()}>Retry pool</button> : <p className="muted" role="status">Loading from Solana…</p>}
       </SledgeSheet>
     );
@@ -955,7 +956,7 @@ export function PoolSheet({
               pool.outcome === "yes" ? no : yes, pool.feeBps), 0n);
   const share = encodeURIComponent(`${pool.question} Back YES or NO on Sledge: ${pool.shareUrl}`);
   return (
-    <SledgeSheet className="market-screen" title={pool.kind === "live" ? "Live pool" : "Pool"} onClose={onClose} error={error} busy={busy}>
+    <SledgeSheet className="market-screen market-photo" title={pool.kind === "live" ? "Live pool" : "Pool"} onClose={onClose} error={error} busy={busy}>
       <div className="market-layout"><section className="market-heading">
         <div className="spread">
           <span className="small muted">
@@ -971,6 +972,7 @@ export function PoolSheet({
           <span className="small muted">{pool.yesPeople + pool.noPeople} in</span>
           <b className="no">NO {money(no)}</b>
         </div>
+        <OddsChart history={pool.history} yesTotal={yes} noTotal={no} />
         {notice && <p className="sledge-notice" role="status">{notice}</p>}
         {loadError && <p className="callout" role="status">Pool data could not refresh. <button className="button small" onClick={() => void load()}>Retry</button></p>}
         {unrecorded && (
