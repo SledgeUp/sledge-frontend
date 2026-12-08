@@ -64,6 +64,7 @@ import {
   type Nav,
 } from "./shell";
 import { InterfaceIcon } from "./interface-icon";
+import { eventPhoto, photoClass } from "./event-photo";
 import {
   clearSolanaConnection,
   connectSolana,
@@ -1473,6 +1474,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
       );
     return (
       <div className="pad">
+        <div className={"stage-photo" + photoClass(eventPhoto(`${group.name} ${group.description ?? ""}`, null, "watch"))}>
         <div className="stage-empty">
           <span className="stage-icon" aria-hidden>
             ▷
@@ -1488,6 +1490,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
               🔴 Go live
             </button>
           )}
+        </div>
         </div>
       </div>
     );

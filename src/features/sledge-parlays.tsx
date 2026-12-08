@@ -21,6 +21,7 @@ import {
   type WalletLink,
 } from "@vertigo/consumer-contracts";
 import { signAndSend, solanaAccountRef, solanaCluster, solanaConfigured } from "../lib/solana-wallet";
+import { eventPhoto, photoClass } from "./event-photo";
 import { SledgeSheet, WalletChip, WalletPicker, startConnect, errText, money, parseMoney, post, until, useNow, useSolanaWallet } from "./sledge";
 
 type Wallet = ReturnType<typeof useSolanaWallet>;
@@ -479,7 +480,7 @@ function ParlaySheet({
   const myStake = myTickets.reduce((a, t) => a + t.owners.filter((o) => o.mine && o.funded).reduce((b, o) => b + BigInt(o.share), 0n), 0n);
   const share = encodeURIComponent(`${parlay.title}: ${parlay.legs.length} legs on Sledge. Pick every leg: ${parlay.shareUrl}`);
   return (
-    <SledgeSheet className="market-screen market-photo" title="Parlay" onClose={onClose} error={error} busy={busy}>
+    <SledgeSheet className={"market-screen market-photo" + photoClass(eventPhoto([parlay.title, ...parlay.legs.map((l) => `${l.question} ${l.criteria}`)].join(" ")))} title="Parlay" onClose={onClose} error={error} busy={busy}>
       <div className="market-layout parlay-layout"><section className="market-heading">
         <div className="spread">
           <span className="small muted">

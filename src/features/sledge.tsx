@@ -33,6 +33,7 @@ import {
 import { winningPoolReturn } from "../lib/pool-return";
 import { InterfaceIcon } from "./interface-icon";
 import { OddsChart } from "./odds-chart";
+import { eventPhoto, photoClass } from "./event-photo";
 
 export const post = <T,>(path: string, data: unknown = {}) => request<T>(path, { method: "POST", body: JSON.stringify(data) });
 export const errText = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong.");
@@ -956,7 +957,7 @@ export function PoolSheet({
               pool.outcome === "yes" ? no : yes, pool.feeBps), 0n);
   const share = encodeURIComponent(`${pool.question} Back YES or NO on Sledge: ${pool.shareUrl}`);
   return (
-    <SledgeSheet className="market-screen market-photo" title={pool.kind === "live" ? "Live pool" : "Pool"} onClose={onClose} error={error} busy={busy}>
+    <SledgeSheet className={"market-screen market-photo" + photoClass(eventPhoto(`${pool.question} ${pool.criteria} ${pool.source}`, pool.category))} title={pool.kind === "live" ? "Live pool" : "Pool"} onClose={onClose} error={error} busy={busy}>
       <div className="market-layout"><section className="market-heading">
         <div className="spread">
           <span className="small muted">
