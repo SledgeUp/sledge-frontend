@@ -97,7 +97,7 @@ export default async function Landing() {
             <h1>Call it with<br/>your friends.</h1>
             <p className="lp-lede">Create prediction pools for your group chat. Back a side on your own, or put several picks on one ticket and split the winnings with friends.</p>
             <div className="lp-cta">
-              <a className="lp-button lp-primary lp-big" href="/app">Explore pools</a>
+              <a className="lp-button lp-primary lp-big" href="/app#/explore">Explore pools</a>
               <a className="lp-button lp-ghost lp-big" href="#how">How it works</a>
             </div>
             <p className="lp-note">Play with test USDC on Solana devnet. Network fees are covered.</p>
@@ -105,10 +105,10 @@ export default async function Landing() {
           <div className="lp-photo" aria-hidden="true" />
         </section>
         <section className="lp-section lp-board" aria-labelledby="pools-heading">
-          <header><h2 id="pools-heading">Open pools</h2><a href="/app">See all pools</a></header>
+          <header><h2 id="pools-heading">Open pools</h2><a href="/app#/explore">See all pools</a></header>
           {markets.length ? <div className="lp-markets">{markets.map(p => <MarketPreview key={p.id} pool={p} />)}</div> :
-            <p>{explore ? "There are no public pools open for entries right now." : "The live pool list is temporarily unavailable."} <a href="/app">Open Explore</a></p>}
-          {live > 0 && <a href="/app">{live} live match {live === 1 ? "room" : "rooms"}</a>}
+            <p>{explore ? "There are no public pools open for entries right now." : "The live pool list is temporarily unavailable."} <a href="/app#/explore">Open Explore</a></p>}
+          {live > 0 && <a href="/app#/explore">{live} live match {live === 1 ? "room" : "rooms"}</a>}
         </section>
         {stats && (
           <section className="lp-stats" aria-label="Live on Solana devnet">

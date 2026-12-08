@@ -11,17 +11,18 @@
 .lp-button svg { width:18px; }
 .lp-primary { background:var(--accent); color:var(--accent-ink); }
 .lp-primary:hover { background:var(--accent-hover); }
-.lp-hero { position:relative; isolation:isolate; display:grid; grid-template-columns:1fr 1fr; min-height:430px; background:var(--cover,#512913); color:#fff; }
+.lp-hero { position:relative; isolation:isolate; display:grid; grid-template-columns:1fr 1fr; min-height:430px; background:var(--cover); color:#fff; }
 .lp-hero-copy { padding:clamp(32px,4.7vw,80px); align-self:center; }
-.lp-hero h1 { font:var(--cover-weight,650) clamp(3.1rem,6.5vw,6.2rem)/.98 var(--cover-type,var(--font-display)),sans-serif; letter-spacing:-.058em; }
+.lp-hero h1 { font:500 clamp(3.1rem,6.5vw,6.2rem)/.98 var(--cover-type); letter-spacing:-.058em; }
 .lp-lede { color:inherit; max-width:41ch; margin:20px 0 28px; font-size:1.07rem; line-height:1.48; }
 .lp-cta { gap:12px; flex-wrap:wrap; }
-.lp-cta .lp-primary { background:var(--cover-action,#fff1df); color:var(--cover,#512913); }
+.lp-cta .lp-primary { background:var(--cover-action); color:var(--cover); }
+.lp-cta .lp-button:focus-visible { outline-color: #fff; }
 .lp-ghost { border:1px solid #ffffff80; color:white; }
 .lp-note { margin-top:20px; color:#ffffffd9; font-size:.82rem; }
 .lp-photo { background:url("/match-night.jpg") center 40%/cover; }
 .lp-section { padding-block:clamp(32px,5vw,68px) 0; scroll-margin-top:20px; }
-.lp-section h2,.lp-final h2 { font:var(--cover-weight,700) clamp(1.9rem,3.3vw,3rem)/1.07 var(--cover-type,var(--font-display)),sans-serif; letter-spacing:-.045em; margin:0 0 22px; }
+.lp-section h2,.lp-final h2 { font:500 clamp(1.9rem,3.3vw,3rem)/1.07 var(--cover-type); letter-spacing:-.045em; margin:0 0 22px; }
 .lp-board header,.lp-receipt div { display:flex; justify-content:space-between; align-items:baseline; gap:12px; }
 .lp-board header a,.lp-story a,.lp-stats a,.lp-open a:hover,.lp-board > p a { text-decoration:underline; text-underline-offset:4px; color:var(--accent); font-weight:600; }
 .lp-markets,.lp-steps,.lp-features { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:24px; }

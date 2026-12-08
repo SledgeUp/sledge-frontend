@@ -85,6 +85,7 @@ export function navHash(n: Nav): string {
 export function parseNav(hash: string): Nav | null {
   if (!hash.startsWith("#/")) return null;
   const [a, b, c, d] = hash.slice(2).split("/");
+  if (a === "explore" && !b) return { view: "home" };
   if (a === "g" && b && UUID.test(b)) {
     if (c === "room" && d && UUID.test(d)) return { view: "group", groupId: b, channel: { kind: "room", roomId: d } };
     const kinds = ["general", "pools", "parlays", "live", "settings", "practice", "slips"] as const;
