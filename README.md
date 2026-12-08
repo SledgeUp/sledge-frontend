@@ -1,10 +1,24 @@
 # Sledge frontend
 
-The Sledge web app (Next.js 16): sign-in (Google, Sign in with Solana, Ethereum wallets), groups, rooms, teams and invites, Solana pools (create, stake, resolve, share as Blinks) and on-chain parlays (2–10 legs, solo or co-owned tickets, live leg results, automatic payout), plus B's practice competitions. **It talks only to [sledge-backend](https://github.com/SledgeUp/sledge-backend)** over HTTPS, sending the Supabase access token as a Bearer header; wallets sign transactions in the browser, and the backend's relayer pays the fees.
+The Next.js web app for Sledge, a social prediction market on **Solana devnet with test USDC**. Use Sign in with Solana to join public or private groups, switch between Chat and Pools in match rooms, back Yes or No, split parlay tickets with friends, and join watch-alongs with scorecards and reactions.
+
+[Try Sledge](https://sledgeup.vercel.app/app) · [Technical walkthrough](https://gist.github.com/ManiBAJPAI22/37969499448b5dad114098309824e5bb) · [Program on Solana Explorer](https://explorer.solana.com/address/6r2eQFQed2DD9PzfgQ3cf5SUkQC5JS4tsfgLw1xkaQR3?cluster=devnet)
+
+![Public markets and a featured parlay in Sledge Explore](https://raw.githubusercontent.com/SledgeUp/sledge-frontend/e07f1f7b6e1a99a37f69d83c54d8cdb64f796c95/explore.jpg)
+
+## Submission walkthrough
+
+Start in Explore or open a [public pool](https://sledgeup.vercel.app/pool/3GTcEoLqC6whs5ShsMXpX9a1YPA4rY3wtMwFeecBLHYw). In a group, create a custom pool or choose an official football result. The pool view shows stake share, the resolution timeline, and an Explorer link. In Parlays, choose an all-correct or highest-score contest and fund a ticket solo or with friends. My predictions shows pool and parlay receipts.
+
+- **One ticket, two owners.** Two rehearsal wallets funded a 10 test USDC ticket that hit all three picks. It was the only funded ticket and each owner received 5. [Host payout](https://explorer.solana.com/tx/5dksbeNRceVwMHEeCpM5a7PTdno2bCiqH4JgRyLFwpKnjuz92mXxMv62TgoCaPcHdoYGjyxG9KpBTBztMJcptbrW?cluster=devnet) · [Friend payout](https://explorer.solana.com/tx/3ndaAfkivuUg1jKWmDie7HTpDTt76bhbJrbCDu7vuNCwsWkJcrW1UEWDAHFpNX6q7WRfKrsxEbPv43DoD8v2qEWw?cluster=devnet)
+- **Custom pool.** Two wallets backed opposite sides with 5 each. The creator proposed Yes and the keeper paid 10 test USDC to the winning wallet. [Pool payout](https://explorer.solana.com/tx/58UVBy8oWbcwPBcjYmMvyn1sANccGQ8QdNzqXmAkTRACXSiA4XmeUYBa8HHKTtLNas2Wu92gVK2GBLJxkQGWiAgN?cluster=devnet)
+- **Official football data.** The Feyenoord proposal includes a SHA-256 evidence hash in its Solana transaction memo. [Proposal](https://explorer.solana.com/tx/9XB3UFH2wuNoZYdVfVh2tYdt9pku14279Y4SKC1WY7g3Y1xe3F3P5VGyPcf6nCH8Z1jz7oPygHah5wjJpCp1vst?cluster=devnet)
+
+## Code map
 
 | Path | What it is |
 | --- | --- |
-| `src/features/` | Screens: `consumer-app.tsx` (state and views), `shell.tsx` (Discord-style rail, channel list, members panel, hash routes), `chat.tsx` (group chat channels with Sledge cards), `practice*.tsx` and `parlay.tsx` (B), `sledge.tsx` (Solana pools), `sledge-live.tsx` (public Explore feed and live match rooms), `sledge-stream.tsx` (group live streams: host studio with quick bets, viewer with chat, reactions, win alerts and leaderboard), `sledge-parlays.tsx` (on-chain parlays; it recomputes each parlay's leg fingerprint against the one stored on Solana). B's practice slips are hidden when Solana is configured |
+| `src/features/` | Screens: `consumer-app.tsx` (state and views), `shell.tsx` (Discord-style rail, channel list, members panel, hash routes), `chat.tsx` (group chat channels with pool announcements and group chat), `practice*.tsx` and `parlay.tsx` (B), `sledge.tsx` (Solana pools), `sledge-live.tsx` (public Explore feed and live match rooms), `sledge-stream.tsx` (group live streams: host studio with quick bets, viewer with chat, reactions, win alerts and leaderboard), `sledge-parlays.tsx` (on-chain parlays; it recomputes each parlay's leg fingerprint against the one stored on Solana). B's practice slips are hidden when Solana is configured |
 | `src/lib/api.ts` | Points the shared `request()` client at `NEXT_PUBLIC_API_URL` with the user's token |
 | `src/lib/solana-wallet.ts` | Wallet Standard wallets (Phantom, Solflare, ...), plus a localnet-only burner for development |
 | `src/app/pool/[address]`, `src/app/api/og/pool/[address]`, `src/app/actions.json` | Public share page, live card image, and the Blink mapping to the backend's Actions |
@@ -34,17 +48,16 @@ node scripts/check-consumer-isolation.mjs
 - **Links.** Hash routes open groups, rooms, and streams directly. Older pool, slip, stream, and invite links still work.
 - **Mobile.** The main destinations sit in a bottom bar. The menu in group views opens the group sidebar, and the member button opens the member list.
 
-## B4 — care and privacy
+## Care and privacy
 
 The Account screen includes onboarding preferences, private support, personal data export, and deletion-request review. Group hosts can review explicitly shared reports and audited moderation actions. Predictions retain confirmed own receipts after membership removal, and the UI distinguishes result determination from payment. Operator access and pilot analytics are configured in the backend only. See [the B4 implementation and release checklist](https://github.com/SledgeUp/sledge-backend/blob/main/docs/consumer/engineer-b/B4_IMPLEMENTATION.md).
 
-Guest layout and keyboard smoke: start the local frontend, then run `node scripts/smoke-b4-ui.mjs` (requires a compatible Playwright Chromium installation). Set `B4_UI_ORIGIN` or `B4_CHROMIUM_PATH` when using a different local port or browser. Verified at 320, 375 and 1280 pixels on 4 December 2026. Authenticated two-user devnet and hosted migration checks remain joint release gates.
+Guest layout and keyboard smoke: start the local frontend, then run `node scripts/smoke-b4-ui.mjs` (requires a compatible Playwright Chromium installation). Set `B4_UI_ORIGIN` or `B4_CHROMIUM_PATH` when using a different local port or browser. Verified at 320, 375 and 1280 pixels on 4 December 2026.
 
 ## Sledge repositories
 
 | Repository | Role |
 | --- | --- |
-| **sledge-frontend** (this) | Web app |
-| [sledge-backend](https://github.com/SledgeUp/sledge-backend) | API, ledger, economics, chain adapters |
-| [sledge-svm](https://github.com/SledgeUp/sledge-svm) | Solana program |
-| [sledge-evm](https://github.com/SledgeUp/sledge-evm) | EVM contracts (Engineer B) |
+| [Frontend](https://github.com/SledgeUp/sledge-frontend) | Groups, match rooms, pools, parlays and watch-alongs |
+| [Backend](https://github.com/SledgeUp/sledge-backend) | API, receipt verification, sponsored fees, resolution and settlement jobs |
+| [Solana program](https://github.com/SledgeUp/sledge-svm) | On-chain vaults, stakes, funding, scoring and payouts |
