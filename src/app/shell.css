@@ -617,6 +617,7 @@ button.pm-card {
   overflow-wrap: anywhere;
 }
 .market-stake-split {
+  margin-top: auto;
   min-width: 0;
   color: var(--muted);
 }

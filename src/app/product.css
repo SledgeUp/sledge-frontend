@@ -156,10 +156,11 @@
 .feature-pagination { block-size: 44px; }
 .feature-controls { display: flex; justify-content: center; align-items: center; gap: 2px; }
 .feature-controls button {
-  display: grid; place-items: center; width: 40px; height: 44px;
+  display: grid; place-items: center; width: min(40px, 12%); height: 44px;
   border: 0; border-radius: 6px; color: var(--ink); background: transparent;
 }
 .feature-controls button:hover { background: var(--accent-soft); }
+.feature-playback { margin-right: 2px; }
 .feature-prev svg { transform: rotate(180deg); }
 .feature-dot-button span {
   width: 7px; height: 7px; border: 1px solid var(--muted); border-radius: 99px;

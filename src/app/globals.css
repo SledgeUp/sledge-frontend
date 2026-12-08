@@ -1381,7 +1381,7 @@ details > summary {
   border-radius: 12px;
   padding: 14px;
 }
-.practice-receipt summary {
+.practice-receipt > summary {
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -1390,28 +1390,37 @@ details > summary {
   color: var(--ink);
   list-style: none;
 }
-.practice-receipt summary::-webkit-details-marker {
+.practice-receipt > summary::-webkit-details-marker {
   display: none;
 }
-.practice-receipt summary::after {
+.practice-receipt > summary::after {
   content: "＋";
   color: var(--green);
 }
-.practice-receipt[open] summary::after {
+.practice-receipt[open] > summary::after {
   content: "−";
 }
-.practice-receipt summary > div {
+.practice-receipt > summary > div {
   min-width: 0;
   flex: 1;
 }
-.practice-receipt summary b,
-.practice-receipt summary small {
+.practice-receipt > summary b,
+.practice-receipt > summary small {
   display: block;
   overflow-wrap: anywhere;
 }
-.practice-receipt summary small {
+.practice-receipt > summary small {
   color: var(--muted);
 }
+.receipt-actions {
+  display: grid;
+  gap: 12px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+.receipt-actions > a { justify-self: start; white-space: normal; }
+.receipt-actions > .care-disclosure { background: var(--main); }
 .parlay-panel {
   padding: clamp(12px, 2vw, 22px);
   display: flex;
