@@ -51,11 +51,17 @@ try {
 
   log("host creates a pool and a parlay in it");
   await host.page.getByRole("button", { name: "＋ New pool" }).click();
+  await dialog(host).getByText("Use an optional sports template").click();
+  await dialog(host).getByRole("button", { name: "Cricket · Team wins" }).click();
   await dialog(host).getByRole("button", { name: /Create pool/ }).click();
   await dialog(host).getByText("Back YES").waitFor({ timeout: 45000 });
   await dialog(host).getByRole("button", { name: "Close" }).click();
   await host.page.locator('.channel[data-channel="parlays"]').click();
   await host.page.getByRole("button", { name: "＋ New parlay" }).click();
+  await dialog(host).getByLabel("Name", { exact: true }).fill("Weekend parlay");
+  await dialog(host).getByText("Optional sports templates").click();
+  await dialog(host).getByRole("button", { name: /Cricket · team wins/i }).click();
+  await dialog(host).getByRole("button", { name: /Cricket · player 50\+/i }).click();
   await dialog(host).getByRole("button", { name: /Create parlay/ }).click();
   await dialog(host).getByText("Your ticket", { exact: true }).waitFor({ timeout: 45000 });
   await dialog(host).getByRole("button", { name: "Close" }).click();

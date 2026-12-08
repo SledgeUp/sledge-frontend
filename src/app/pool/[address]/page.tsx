@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { money } from "../../../lib/actions";
-import { blinkUrl, publicPool } from "../../../lib/backend";
+import { publicPool } from "../../../lib/backend";
 
 export const dynamic = "force-dynamic";
 
@@ -26,7 +26,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function PoolPage({ params }: Props) {
   const { address } = await params;
   const pool = await load(address);
-  const blink = `https://dial.to/?action=solana-action:${encodeURIComponent(blinkUrl(address))}&cluster=devnet`;
   const yes = BigInt(pool?.yesTotal ?? "0");
   const no = BigInt(pool?.noTotal ?? "0");
   const total = yes + no;
@@ -50,12 +49,9 @@ export default async function PoolPage({ params }: Props) {
               <a className="button primary" href={`/#pool=${address}`}>
                 Open in Sledge
               </a>
-              <a className="button" href={blink} target="_blank" rel="noreferrer">
-                Stake from any Solana wallet ↗
-              </a>
             </div>
             <p className="muted small">
-              Devnet test USDC only. Winners split the losing side; the program pays out automatically.
+              This link opens as a Blink in clients that support Solana Actions. Use Sledge to view the pool in your browser.
             </p>
           </>
         ) : (

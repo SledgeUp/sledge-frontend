@@ -84,6 +84,8 @@ try {
   log("host opens a pool; Sledge posts it into #general");
   await host.page.locator('.channel[data-channel="pools"]').click();
   await host.page.getByRole("button", { name: "＋ New pool" }).click();
+  await dialog(host).getByText("Use an optional sports template").click();
+  await dialog(host).getByRole("button", { name: "Cricket · Team wins" }).click();
   await dialog(host).getByRole("button", { name: /Create pool/ }).click();
   await dialog(host).getByText("Back YES").waitFor({ timeout: 45000 });
   await dialog(host).getByRole("button", { name: "Close" }).click();

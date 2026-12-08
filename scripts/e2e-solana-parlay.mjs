@@ -86,8 +86,15 @@ try {
 
   log("host creates a 3-leg parlay (refund everyone if nobody is perfect)");
   await host.page.getByRole("button", { name: "＋ New parlay" }).click();
-  await dialog(host).locator("select").nth(0).selectOption("2");
-  await dialog(host).locator("select").nth(1).selectOption("1");
+  await dialog(host).getByLabel("Name", { exact: true }).fill("Weekend parlay");
+  await dialog(host).getByText("Optional sports templates").click();
+  for (const template of ["Cricket · team wins", "Cricket · player 50+", "Cricket · total runs"]) {
+    await dialog(host).getByRole("button", { name: "＋ " + template, exact: true }).click();
+  }
+  await dialog(host).getByRole("button", { name: "Tickets close in" }).click();
+  await dialog(host).getByRole("option", { name: "2 min", exact: true }).click();
+  await dialog(host).getByRole("button", { name: "Objection window" }).click();
+  await dialog(host).getByRole("option", { name: "1 min", exact: true }).click();
   await shot(host, "create");
   await dialog(host).getByRole("button", { name: /Create parlay/ }).click();
   await dialog(host).getByText("Your ticket", { exact: true }).waitFor({ timeout: 45000 });
