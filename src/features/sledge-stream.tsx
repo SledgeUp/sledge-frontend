@@ -460,7 +460,7 @@ export function StreamStudio({
       setNotice(`${m.name} was removed from the stream.`);
     });
   };
-  const shareUrl = live ? `${window.location.origin}/#stream=${live.id}` : "";
+  const shareUrl = live ? `${window.location.origin}/app#stream=${live.id}` : "";
   return (
     <Surface
       variant={variant}

@@ -41,7 +41,7 @@ export default async function StatsPage() {
             <p className="small muted">Updated {new Date(s.asOf).toUTCString()}. Devnet with test USDC only.</p>
           </>
         )}
-        <a className="button primary" href="/">
+        <a className="button primary" href="/app">
           Open Sledge
         </a>
       </div>

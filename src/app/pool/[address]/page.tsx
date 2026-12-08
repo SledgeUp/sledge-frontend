@@ -46,7 +46,7 @@ export default async function PoolPage({ params }: Props) {
               <b className="no">NO {money(no, 0)}</b>
             </div>
             <div className="actions">
-              <a className="button primary" href={`/#pool=${address}`}>
+              <a className="button primary" href={`/app#pool=${address}`}>
                 Open in Sledge
               </a>
             </div>
