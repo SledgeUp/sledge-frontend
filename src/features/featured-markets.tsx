@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ExplorePool } from "@vertigo/consumer-contracts";
 import { InterfaceIcon } from "./interface-icon";
 import { Bar, money } from "./sledge";
@@ -45,7 +45,6 @@ export function FeaturedMarkets({ pools, now, onCreateGroup, onOpen }: {
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
   const touchStart = useRef<{ x: number; y: number } | null>(null);
-  const slideId = useId();
   const slides = [null, ...featuredMarkets(pools, now)];
   const current = Math.max(0, slides.findIndex((pool) => (pool?.id ?? null) === marketId));
   const market = slides[current];
@@ -68,11 +67,18 @@ export function FeaturedMarkets({ pools, now, onCreateGroup, onOpen }: {
 
   return (
     <section className="feature-carousel" aria-label="Featured markets" aria-roledescription="carousel"
+      tabIndex={slides.length > 1 ? 0 : undefined} aria-keyshortcuts="ArrowLeft ArrowRight"
+      onKeyDown={(event) => {
+        if (event.target !== event.currentTarget || slides.length < 2) return;
+        if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+        event.preventDefault();
+        move(event.key === "ArrowLeft" ? -1 : 1);
+      }}
       onPointerEnter={(event) => { if (event.pointerType === "mouse") setHovered(true); }}
       onPointerLeave={() => setHovered(false)}
       onFocusCapture={() => setFocused(true)}
       onBlurCapture={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false); }}>
-      <div id={slideId} className="feature-pick" data-art={art} role="group" aria-roledescription="slide"
+      <div className="feature-pick" data-art={art} role="group" aria-roledescription="slide"
         aria-label={`${current + 1} of ${slides.length}`}
         onTouchStart={(event) => {
           const touch = event.touches[0];
@@ -115,33 +121,7 @@ export function FeaturedMarkets({ pools, now, onCreateGroup, onOpen }: {
           )}
         </div>
       </div>
-      <div className="feature-pagination">
-        {slides.length > 1 && (
-          <div role="group" aria-label="Choose a featured slide" className="feature-controls"
-            onKeyDown={(event) => {
-              if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-              event.preventDefault();
-              move(event.key === "ArrowLeft" ? -1 : 1);
-            }}>
-            <button type="button" className="feature-playback" aria-label={autoplay ? "Pause slideshow" : "Play slideshow"}
-              onClick={() => setAutoplay((playing) => !playing)}>
-              <InterfaceIcon name={autoplay ? "pause" : "play"} />
-            </button>
-            <button type="button" className="feature-prev" aria-label="Previous slide" aria-controls={slideId} onClick={() => move(-1)}>
-              <InterfaceIcon name="chevron" />
-            </button>
-            {slides.map((pool, index) => (
-              <button type="button" key={pool?.id ?? "intro"} className="feature-dot-button"
-                aria-label={pool?.question ?? "What’s your call?"} aria-current={current === index ? "true" : undefined}
-                aria-controls={slideId} onClick={() => setMarketId(pool?.id ?? null)}><span /></button>
-            ))}
-            <button type="button" aria-label="Next slide" aria-controls={slideId} onClick={() => move(1)}>
-              <InterfaceIcon name="chevron" />
-            </button>
-          </div>
-        )}
-        <span className="sr-only" aria-live={rotating ? "off" : "polite"} aria-atomic="true">{title}</span>
-      </div>
+      <span className="sr-only" aria-live={rotating ? "off" : "polite"} aria-atomic="true">{title}</span>
     </section>
   );
 }

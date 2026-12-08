@@ -153,19 +153,6 @@
   padding-inline-end: .1em;
 }
 .feature-pick button:focus-visible { outline-color: #fff; }
-.feature-pagination { block-size: 44px; }
-.feature-controls { display: flex; justify-content: center; align-items: center; gap: 2px; }
-.feature-controls button {
-  display: grid; place-items: center; width: min(40px, 12%); height: 44px;
-  border: 0; border-radius: 6px; color: var(--ink); background: transparent;
-}
-.feature-controls button:hover { background: var(--accent-soft); }
-.feature-playback { margin-right: 2px; }
-.feature-prev svg { transform: rotate(180deg); }
-.feature-dot-button span {
-  width: 7px; height: 7px; border: 1px solid var(--muted); border-radius: 99px;
-}
-.feature-dot-button[aria-current="true"] span { width: 18px; background: var(--accent); border-color: var(--accent); }
 .feature-copy > p { color: #f6f5f1; max-width: 34ch; }
 .feature-picks { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .feature-picks button, .feature-copy > button {
@@ -185,7 +172,7 @@
 .feature-split .sledge-bar.unfunded { background: #ffffff42; }
 .feature-split > div:last-child { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 3px 9px; color: #f6f5f1; margin-top: 6px; font-size: .76rem; }
 .feature-split small { font-size: inherit; }
-.explore-social { margin-bottom: 44px; display: grid; grid-template-rows: 1fr auto; gap: 12px; min-width: 0; }
+.explore-social { display: grid; grid-template-rows: 1fr auto; gap: 12px; min-width: 0; }
 .explore-social:not(:has(.feature-ticket)) { grid-template: auto / 1fr; align-content: start; }
 .feature-ticket {
   position: relative; display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between;
@@ -293,7 +280,7 @@ button.feature-ticket:hover { background: var(--elev2); border-color: var(--acce
   .feature-pick:has(.feature-crest)::after { background: linear-gradient(90deg, #090b10e5, #090b1080); }
   .feature-copy { gap: 10px; }
   .feature-pick:not([data-art="intro"]) h2 { -webkit-line-clamp: 5; }
-  .explore-social { margin-bottom: 0; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto; gap: 8px; }
+  .explore-social { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto; gap: 8px; }
   .feature-ticket { padding: 12px; border-radius: 15px; gap: 7px; }
   .feature-ticket > strong { font-size: 1.2rem; }
   .ticket-tag { gap: 4px; font-size: .72rem; }
