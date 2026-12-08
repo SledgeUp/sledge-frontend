@@ -16,7 +16,7 @@ export async function GET(request: Request) {
   }
   // Invite token stays in browser session storage, never in an external redirect URL.
   const response = NextResponse.redirect(
-    new URL(success ? "/" : "/?authError=1", origin),
+    new URL(success ? "/app" : "/app?authError=1", origin),
   );
   response.headers.set("Cache-Control", "private, no-store");
   response.headers.set("Referrer-Policy", "no-referrer");

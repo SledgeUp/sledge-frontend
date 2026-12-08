@@ -857,7 +857,7 @@ export function PracticeRoundDetail({
                   () =>
                     navigator.clipboard.writeText(
                       location.origin +
-                        "/#practice=" +
+                        "/app#practice=" +
                         round.groupId +
                         "." +
                         round.id,

@@ -2434,7 +2434,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
                                         },
                                       );
                                       setNewInvite(
-                                        location.origin + "/#invite=" + r.token,
+                                        location.origin + "/app#invite=" + r.token,
                                       );
                                       await refreshCurrent();
                                     }, "Invite created.");

@@ -1,4 +1,4 @@
-import type { PublicStats } from "@vertigo/consumer-contracts";
+import type { ExploreFeed, PublicStats } from "@vertigo/consumer-contracts";
 // The Sledge backend (sledge-backend) is a separate service; the frontend only talks to it over HTTPS.
 export const API_URL = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000").replace(/\/$/, "");
 
@@ -32,6 +32,18 @@ export async function publicStats(): Promise<PublicStats | null> {
     const res = await fetch(`${API_URL}/api/v1/stats`, { cache: "no-store" });
     if (!res.ok) return null;
     const body = (await res.json()) as { ok: boolean; data?: PublicStats };
+    return body.ok && body.data ? body.data : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Signed-out Explore feed (open pools, parlays, live rooms) for the landing page. */
+export async function publicExplore(): Promise<ExploreFeed | null> {
+  try {
+    const res = await fetch(`${API_URL}/api/v1/explore`, { next: { revalidate: 60 } });
+    if (!res.ok) return null;
+    const body = (await res.json()) as { ok: boolean; data?: ExploreFeed };
     return body.ok && body.data ? body.data : null;
   } catch {
     return null;
