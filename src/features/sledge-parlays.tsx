@@ -873,11 +873,15 @@ export function SledgeParlayReceipts() {
               {r.status === "final" ? "Resolved · check settlement on-chain" : r.status}
             </p>
           </div>
-          <span className="badge">Solana receipt</span></summary>
-          <a className="button ghost" href={r.explorerUrl} target="_blank" rel="noreferrer">
-            View ticket transaction
-          </a>
-          <CaseComposer kind="support" target={{type:"receipt",id:r.id,groupId:null,label:"Your Solana parlay receipt "+r.id.slice(0,8)}} title="Get help with this receipt"/>
+            <span className="badge">Solana receipt</span>
+          </summary>
+          <div className="receipt-actions">
+            <a className="button ghost" href={r.explorerUrl} target="_blank" rel="noreferrer">
+              View ticket transaction
+            </a>
+            <CaseComposer kind="support" target={{ type: "receipt", id: r.id, groupId: null, label: r.title }}
+              title="Get help with this receipt" />
+          </div>
         </details>
       ))}
     </section>
