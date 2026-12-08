@@ -2,7 +2,7 @@
 // Engineer A: the public Explore feed and live match rooms. Anyone can browse signed out; staking
 // asks them to sign in, joins the public group, and opens the usual pool sheet. Live rooms replay
 // real past matches (labelled) and Sledge opens a micro-pool for every over or 10-minute window.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import {
   request,
   type ExploreFeed,
@@ -15,6 +15,7 @@ import {
 } from "@vertigo/consumer-contracts";
 import { solanaConfigured } from "../lib/solana-wallet";
 import type { PredictionIntent } from "../lib/prediction-intent";
+import { FeaturedMarkets } from "./featured-markets";
 import { InterfaceIcon } from "./interface-icon";
 import { initials } from "./shell";
 import { Bar, MarketCard, PoolSheet, Surface, WalletPicker, startConnect, yesStakeShare, errText, money, until, useNow, useSolanaWallet, volume } from "./sledge";
@@ -79,6 +80,7 @@ export function ExploreLive({
   onOpenGroup,
   onWatch,
   onRoom,
+  onboarding,
 }: {
   profile: Profile | null;
   onLogin: (intent: PredictionIntent) => void;
@@ -87,6 +89,7 @@ export function ExploreLive({
   onOpenGroup: OpenGroup;
   onWatch: (streamId: string) => void;
   onRoom: (matchId: string) => void;
+  onboarding?: ReactNode;
 }) {
   const [feed, setFeed] = useState<ExploreFeed | null>(null);
   const [error, setError] = useState("");
@@ -129,9 +132,8 @@ export function ExploreLive({
     .filter((p) => `${p.question} ${p.groupName} ${p.category}`.toLowerCase().includes(query.trim().toLowerCase()))
     .filter((p) => filter !== "Saved" || saved.includes(p.id))
     .filter((p) => (filter === "Cricket" || filter === "Football" ? p.category === filter : true))
-    .filter((p) => (filter === "Ending soon" ? p.status === "open" && Date.parse(p.closeAt) - now < 86_400_000 : true))
+    .filter((p) => (filter === "Ending soon" ? p.status === "open" && Date.parse(p.closeAt) > now && Date.parse(p.closeAt) - now < 86_400_000 : true))
     .sort((a, b) => (filter === "Ending soon" ? Date.parse(a.closeAt) - Date.parse(b.closeAt) : 0));
-  const featured = feed?.pools.find((p) => p.status === "open" && until(p.closeAt, now));
   const featuredParlay = feed?.parlays.find((p) => p.status === "open" && until(p.closeAt, now));
   const groups = [...new Set((feed?.pools ?? []).map((p) => p.groupName))].slice(0, 3);
   const toggleSaved = (id: string) => {
@@ -158,35 +160,9 @@ export function ExploreLive({
   return (
     <>
       <div className="explore-stage">
-        <section className="feature-pick" aria-labelledby="feature-title">
-          <div className="feature-copy">
-            <div className="feature-context">
-              <span className="feature-dot" />
-              {featured ? `${featured.category} / ${featured.groupName}` : "Sledge"}
-            </div>
-            <h2 id="feature-title">{featured?.question ?? "What’s your call?"}</h2>
-            {featured ? (
-              <>
-                <div className="feature-picks">
-                  <button className="feature-yes" onClick={() => back(featured, "yes")}>Pick Yes</button>
-                  <button className="feature-no" onClick={() => back(featured, "no")}>Pick No</button>
-                  <button className="feature-info" onClick={() => back(featured)}>Pool details <InterfaceIcon name="chevron" /></button>
-                </div>
-                <div className="feature-split">
-                  <Bar yes={BigInt(featured.yesTotal)} no={BigInt(featured.noTotal)} />
-                  <div><span>Yes <b>{money(featured.yesTotal)}</b></span><small>Test USDC staked</small><span>No <b>{money(featured.noTotal)}</b></span></div>
-                </div>
-              </>
-            ) : (
-              <>
-                <p>Start a pool with friends and see who calls it right.</p>
-                <button className="feature-yes" onClick={onCreateGroup}>Create a group</button>
-              </>
-            )}
-          </div>
-        </section>
+        <FeaturedMarkets pools={feed?.pools ?? []} now={now} onCreateGroup={onCreateGroup} onOpen={back} />
         <aside className="explore-social" aria-label="Play with friends">
-          {featuredParlay ? (
+          {featuredParlay && (
             <button className="feature-ticket" aria-label={`Open parlay: ${featuredParlay.title}`} disabled={!!openingParlay}
               onClick={() => void openParlay(featuredParlay.groupId, featuredParlay.id)}>
               <span className="ticket-tag"><InterfaceIcon name="picks" /> Shared parlay</span>
@@ -196,12 +172,6 @@ export function ExploreLive({
               </span>
               <span className="ticket-end"><span>{featuredParlay.legCount} legs · {money(featuredParlay.entryFee)} test USDC</span><InterfaceIcon name="chevron" /></span>
             </button>
-          ) : (
-            <div className="feature-ticket ticket-empty">
-              <span className="ticket-tag"><InterfaceIcon name="groups" /> Play with friends</span>
-              <strong>Start your own pool</strong>
-              <button className="button" onClick={onCreateGroup}>Create a group</button>
-            </div>
           )}
           <button className="feature-groups" onClick={onBrowseGroups}>
             <span className="group-stack" aria-hidden="true">{groups.length ? groups.map((name) => <i key={name}>{initials(name)}</i>) : <InterfaceIcon name="groups" />}</span>
@@ -209,6 +179,7 @@ export function ExploreLive({
           </button>
         </aside>
       </div>
+      {onboarding}
       <div className="explore-toolbar">
       <div className="chips explore-filters" role="group" aria-label="Filter markets">
         {FILTERS.map((f) => (

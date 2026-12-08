@@ -352,70 +352,53 @@ export function Onboarding({
   const steps = [
     {
       title: "Set a display name",
-      desc: "Help friends recognize you.",
       done: profile.displayName !== "New member",
       action: onAccount,
     },
     {
       title: "Start or join a group",
-      desc: "Private with friends, or open to others.",
       done: prefs.hasGroup,
       action: prefs.hasGroup ? onExploreGroups : onGroup,
     },
     {
       title: "Invite friends",
-      desc: "Use a private, expiring link.",
       done: prefs.hasInvite,
       action: onExploreGroups,
     },
     {
       title: "Build a shared slip",
-      desc: "Add predictions and decide how to participate.",
       done: prefs.hasDraft,
       action: onExploreGroups,
     },
   ];
+  const completed = steps.filter((step) => step.done).length;
+  if (completed === steps.length) return null;
+
   return (
-    <section className="panel care-onboard">
-      <div className="spread">
-        <div>
-          <p className="eyebrow">Getting started</p>
-          <h2>Make it yours.</h2>
-          <p>
-            {steps.filter((s) => s.done).length} of {steps.length} steps
-            complete · No wallet funding needed
-          </p>
-        </div>
-        <button
-          className="button small ghost"
-          disabled={task.busy}
-          onClick={() =>
-            task.run(async () =>
-              setPrefs(
-                await patch<CareSettings>("/care/settings", {
-                  onboardingDismissed: true,
-                }),
-              ),
-            )
-          }
-        >
-          Dismiss
-        </button>
-      </div>
-      <div className="onboard-steps">
-        {steps.map((s) => (
-          <button key={s.title} className="onboard-step" onClick={s.action}>
-            <span className={"onboard-dot " + (s.done ? "done" : "")}>
-              {s.done ? "✓" : "○"}
-            </span>
-            <span>
-              <b>{s.title}</b>
-              <small>{s.desc}</small>
-            </span>
-            <span aria-hidden>→</span>
-          </button>
-        ))}
-      </div>
+    <section className="care-onboard" aria-label="Getting started">
+      <details>
+        <summary>
+          <strong>Getting started</strong>
+          <span>{completed} of {steps.length} complete</span>
+        </summary>
+        <ul className="onboard-steps">
+          {steps.map((step) => (
+            <li key={step.title}>
+              {step.done ? (
+                <span className="onboard-step"><span aria-label="Complete" role="img">✓</span>{step.title}</span>
+              ) : (
+                <button type="button" className="onboard-step" onClick={step.action}>
+                  <span aria-hidden="true">○</span>{step.title}
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      </details>
+      <button type="button" className="onboard-dismiss" aria-label="Dismiss getting started" disabled={task.busy}
+        onClick={() => task.run(async () => {
+          setPrefs(await patch<CareSettings>("/care/settings", { onboardingDismissed: true }));
+        })}>×</button>
       <Feedback {...task} />
     </section>
   );

@@ -16,7 +16,7 @@ const H = 168;
 const PAD = { top: 12, right: 44, bottom: 26, left: 2 };
 
 /**
- * Yes chance (Yes share of the stake) after each recorded stake, as a step line. Steps are evenly
+ * Yes share of the stake after each recorded stake, as a step line. Steps are evenly
  * spaced so a burst of early stakes stays readable; times are in the tooltip and the axis ends.
  */
 export function OddsChart({ history, yesTotal, noTotal }: { history: MarketPoolPoint[] | undefined; yesTotal: bigint; noTotal: bigint }) {
@@ -45,7 +45,7 @@ export function OddsChart({ history, yesTotal, noTotal }: { history: MarketPoolP
 
   const head = (
     <div className="odds-head">
-      <h4 id={titleId}>Yes chance</h4>
+      <h4 id={titleId}>Yes stake share</h4>
       {steps.length > 0 && <b className="odds-now">{steps.at(-1)!.chance}%</b>}
     </div>
   );
@@ -84,7 +84,7 @@ export function OddsChart({ history, yesTotal, noTotal }: { history: MarketPoolP
   };
   const a = active === null ? null : steps[active]!;
   const ax = active === null ? 0 : (x(active) + x(active + 1)) / 2;
-  const summary = `Yes chance after each of ${history.length} stake${history.length === 1 ? "" : "s"}: ${first.chance}% after the first, ${end.chance}% now.`;
+  const summary = `Yes stake share after each of ${history.length} stake${history.length === 1 ? "" : "s"}: ${first.chance}% after the first, ${end.chance}% now.`;
 
   return (
     <div className="odds-chart">
@@ -139,9 +139,9 @@ export function OddsChart({ history, yesTotal, noTotal }: { history: MarketPoolP
         )}
       </div>
       <table className="sr-only">
-        <caption>Yes chance after each stake</caption>
+        <caption>Yes stake share after each stake</caption>
         <thead>
-          <tr><th>Stake</th><th>Time</th><th>Yes chance</th></tr>
+          <tr><th>Stake</th><th>Time</th><th>Yes stake share</th></tr>
         </thead>
         <tbody>
           {steps.map((s, i) => (
