@@ -15,6 +15,7 @@ import {
   type RemoteParticipant,
   type RemoteTrack,
 } from "livekit-client";
+import { youtubeEmbedUrl, youtubeId, youtubeMeta, youtubeWatchUrl } from "../lib/youtube";
 import {
   request,
   type GroupDetail,
@@ -192,13 +193,26 @@ export function StreamViewer({
   onLogin,
   onClose,
   variant = "sheet",
+  watchAlong,
 }: {
   id: string;
   profile: Profile | null;
   onLogin: () => void;
   onClose: () => void;
   variant?: "sheet" | "pane";
+  /** Text holding a YouTube link (the group description). The video becomes the main player, the stream moves to the side. */
+  watchAlong?: string | null;
 }) {
+  const watch = youtubeId(watchAlong);
+  const [watchMeta, setWatchMeta] = useState<{ title: string; channel: string; channelUrl: string } | null>(null);
+  useEffect(() => {
+    if (!watch) return;
+    let live = true;
+    void youtubeMeta(watch).then((m) => live && setWatchMeta(m));
+    return () => {
+      live = false;
+    };
+  }, [watch]);
   const [stream, setStream] = useState<MarketStream | null>(null);
   const [credentials, setCredentials] = useState<StreamToken | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -257,21 +271,39 @@ export function StreamViewer({
     <Surface variant={variant} title={stream?.title ?? "Live stream"} onClose={onClose} error={error} className="stream-sheet" testId="stream-pane">
       <div className="stream-layout">
         <div className="stream-main">
-          <div className="stream-video">
-            <video ref={room.videoRef} autoPlay playsInline muted={false} data-testid="stream-video" />
-            <audio ref={room.audioRef} autoPlay />
-            {!room.hasVideo && <div className="stream-placeholder">{stream?.status === "ended" ? "Stream ended" : room.connected ? "Waiting for the host's video…" : "Connecting…"}</div>}
-            <div className="stream-overlay">
-              {stream?.status === "live" ? <span className="live-badge">LIVE</span> : <span className="chip">Ended</span>}
-              <span className="chip">👀 {stream?.viewers ?? 0} watching</span>
+          {watch ? (
+            <>
+              <div className="stream-video stream-watch">
+                <iframe
+                  src={youtubeEmbedUrl(watch)}
+                  title={watchMeta?.title || "Watch-along video on YouTube"}
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                  referrerPolicy="strict-origin-when-cross-origin"
+                  allowFullScreen
+                />
+              </div>
+              <p className="watch-credit">
+                {watchMeta ? <>© {watchMeta.channel} · </> : null}
+                <a href={youtubeWatchUrl(watch)} target="_blank" rel="noreferrer">Watch on YouTube ↗</a>
+              </p>
+            </>
+          ) : (
+            <div className="stream-video">
+              <video ref={room.videoRef} autoPlay playsInline muted={false} data-testid="stream-video" />
+              <audio ref={room.audioRef} autoPlay />
+              {!room.hasVideo && <div className="stream-placeholder">{stream?.status === "ended" ? "Stream ended" : room.connected ? "Waiting for the host's video…" : "Connecting…"}</div>}
+              <div className="stream-overlay">
+                {stream?.status === "live" ? <span className="live-badge">LIVE</span> : <span className="chip">Ended</span>}
+                <span className="chip">👀 {stream?.viewers ?? 0} watching</span>
+              </div>
+              <Reactions bursts={bursts} />
+              {room.audioBlocked && room.hasVideo && (
+                <button className="button small stream-unmute" onClick={() => void room.startAudio()}>
+                  🔊 Tap for sound
+                </button>
+              )}
             </div>
-            <Reactions bursts={bursts} />
-            {room.audioBlocked && room.hasVideo && (
-              <button className="button small stream-unmute" onClick={() => void room.startAudio()}>
-                🔊 Tap for sound
-              </button>
-            )}
-          </div>
+          )}
           <div className="stream-reactions">
             {REACTIONS.map((e) => (
               <button key={e} className="chip" aria-label={`React ${e}`} onClick={() => react(e)}>
@@ -291,6 +323,26 @@ export function StreamViewer({
           ))}
         </div>
         <aside className="stream-side">
+          {watch && (
+            <div className="stream-side-live">
+              <p className="small muted">Live from {stream?.hostName ?? "the host"}</p>
+              <div className="stream-video">
+                <video ref={room.videoRef} autoPlay playsInline muted={false} data-testid="stream-video" />
+                <audio ref={room.audioRef} autoPlay />
+                {!room.hasVideo && <div className="stream-placeholder">{stream?.status === "ended" ? "Stream ended" : room.connected ? "Waiting for the host's video…" : "Connecting…"}</div>}
+                <div className="stream-overlay">
+                  {stream?.status === "live" ? <span className="live-badge">LIVE</span> : <span className="chip">Ended</span>}
+                  <span className="chip">👀 {stream?.viewers ?? 0} watching</span>
+                </div>
+                <Reactions bursts={bursts} />
+                {room.audioBlocked && room.hasVideo && (
+                  <button className="button small stream-unmute" onClick={() => void room.startAudio()}>
+                    🔊 Tap for sound
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
           {stream?.current ? (
             <BetCard bet={stream.current} now={now} onBack={until(stream.current.closeAt, now) ? (side) => back(stream.current!, side) : undefined} />
           ) : (
