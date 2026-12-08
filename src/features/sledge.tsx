@@ -599,7 +599,8 @@ export function CreatePoolSheet({
     }
   };
   return (
-    <SledgeSheet title="New pool" onClose={onClose} error={error} busy={busy}>
+    <SledgeSheet className="market-screen" title="New pool" onClose={onClose} error={error} busy={busy}>
+      <div className="market-compose"><section className="market-column">
       <div className="practice-choice-grid" role="group" aria-label="How the pool resolves">
         <button className={"practice-choice" + (!auto ? " active" : "")} aria-pressed={!auto} disabled={busy} onClick={() => { setAuto(false); setError(""); }}>
           <b>Custom question</b>
@@ -693,7 +694,7 @@ export function CreatePoolSheet({
       </details>
       <label className="field">
         <span>Question</span>
-        <input value={question} placeholder="Will the rehearsal coin flip land heads?" maxLength={160} onChange={(e) => setQuestion(e.target.value)} />
+        <input value={question} placeholder="Will the captain score before half-time?" maxLength={160} onChange={(e) => setQuestion(e.target.value)} />
       </label>
       <label className="field">
         <span>How it's decided</span>
@@ -709,6 +710,7 @@ export function CreatePoolSheet({
       </label>
       </>
       )}
+      </section><section className="market-order"><h3>Entry settings</h3>
       <div className="sledge-row">
         {!auto && (
           <label className="field">
@@ -743,6 +745,7 @@ export function CreatePoolSheet({
           ◎ Connect wallet to create
         </button>
       )}
+      </section></div>
     </SledgeSheet>
   );
 }
@@ -917,7 +920,7 @@ export function PoolSheet({
   };
   if (!pool)
     return (
-      <SledgeSheet title="Pool" onClose={onClose} error={loadError}>
+      <SledgeSheet className="market-screen" title="Pool" onClose={onClose} error={loadError}>
         {loadError ? <button className="button" onClick={() => void load()}>Retry pool</button> : <p className="muted" role="status">Loading from Solana…</p>}
       </SledgeSheet>
     );
@@ -952,8 +955,8 @@ export function PoolSheet({
               pool.outcome === "yes" ? no : yes, pool.feeBps), 0n);
   const share = encodeURIComponent(`${pool.question} Back YES or NO on Sledge: ${pool.shareUrl}`);
   return (
-    <SledgeSheet title={pool.kind === "live" ? "Live pool" : "Pool"} onClose={onClose} error={error} busy={busy}>
-      <div className="sledge-detail">
+    <SledgeSheet className="market-screen" title={pool.kind === "live" ? "Live pool" : "Pool"} onClose={onClose} error={error} busy={busy}>
+      <div className="market-layout"><section className="market-heading">
         <div className="spread">
           <span className="small muted">
             {pool.category} · by {pool.creatorName}
@@ -961,6 +964,7 @@ export function PoolSheet({
           <StatusChip status={pool.status} outcome={pool.outcome} closeAt={pool.closeAt} now={now} />
         </div>
         <h3 className="sledge-question">{pool.question}</h3>
+        <p className="market-total"><b>{money(yes + no)} test USDC</b> in the pool</p>
         <Bar yes={yes} no={no} large />
         <div className="spread">
           <b className="yes">YES {money(yes)}</b>
@@ -990,6 +994,8 @@ export function PoolSheet({
           </div>
         )}
 
+        </section>
+        <aside className="market-order" aria-label="Your stake"><h3>Your stake</h3>
         {canStake && (
           <div className="sledge-stake">
             <div className="sledge-sides">
@@ -1036,10 +1042,28 @@ export function PoolSheet({
                 ◎ Connect wallet to stake
               </button>
             )}
-            <p className="small muted">The relayer covers network fees. Eligible wallets receive test USDC if needed.</p>
+            <p className="small muted">Sledge pays the network fee. Eligible wallets receive test USDC if needed.</p>
           </div>
         )}
 
+        <h4 className="sledge-subhead">Your positions</h4>
+        {pool.positions.some(p=>p.mine) ? (
+          <ul className="sledge-positions">
+            {pool.positions.filter(p=>p.mine).map((p, i) => (
+              <li key={i} className={p.mine ? "mine" : ""}>
+                <span>{p.mine ? `${profile.displayName} (you)` : p.label}</span>
+                <b className={p.side}>
+                  {p.side.toUpperCase()} {money(p.stake)}
+                </b>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="small muted">You have not staked on this pool.</p>
+        )}
+
+        </aside>
+        <section className="market-column" aria-label="Result and pool rules">
         {pool.status === "closed" && (
           <div className="callout sledge-resolve">
             {pool.canPropose ? (
@@ -1137,27 +1161,11 @@ export function PoolSheet({
           </p>
         )}
 
-        <h4 className="sledge-subhead">Your positions</h4>
-        {pool.positions.some(p=>p.mine) ? (
-          <ul className="sledge-positions">
-            {pool.positions.filter(p=>p.mine).map((p, i) => (
-              <li key={i} className={p.mine ? "mine" : ""}>
-                <span>{p.mine ? `${profile.displayName} (you)` : p.label}</span>
-                <b className={p.side}>
-                  {p.side.toUpperCase()} {money(p.stake)}
-                </b>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="small muted">You have not staked on this pool.</p>
-        )}
-
-        <details className="sledge-rules">
-          <summary>Rules</summary>
+        <details className="sledge-rules" open>
+          <summary>How this pool is decided</summary>
           <p className="small">{pool.criteria}</p>
           <p className="small muted">
-            Source: {pool.source}. Winners split the losing side pro rata; a correct pick never returns less than its stake. Void,
+            Source: {pool.source}. Winners share the losing side in proportion to their stakes. Void,
             one-sided or under-minimum pools refund everyone.
           </p>
         </details>
@@ -1186,6 +1194,7 @@ export function PoolSheet({
             On-chain ↗
           </a>
         </div>
+        </section>
       </div>
     </SledgeSheet>
   );

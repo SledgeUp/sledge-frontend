@@ -4,6 +4,7 @@ import { restoreTheme } from "../lib/theme";
 import "./globals.css";
 import "./shell.css";
 import "./product.css";
+import "./directions.css";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-sans", display: "swap" });
 const display = Bricolage_Grotesque({ subsets: ["latin"], variable: "--font-display", display: "swap" });

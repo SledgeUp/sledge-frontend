@@ -428,3 +428,74 @@ button.feature-ticket:hover { background: var(--elev2); border-color: var(--acce
 .ops-state { font-size: .72rem; font-weight: 750; text-transform: uppercase; letter-spacing: .04em; padding: 3px 8px; border-radius: 99px; background: var(--no-soft); color: var(--no); }
 .ops-state.stalled { background: var(--accent-soft); color: var(--accent); }
 .ops-evidence { font-size: .8rem; max-height: 160px; overflow: auto; margin: 0; padding: 10px; border-radius: 10px; background: var(--input); white-space: pre-wrap; word-break: break-word; }
+
+/* Pools and tickets use the viewport. The payment controls have their own column. */
+dialog.sheet.market-screen {
+  inset: 0; margin: 0; width: 100%; max-width: none; height: 100dvh; max-height: none;
+  padding: 0 max(24px, calc((100vw - 1120px) / 2)) 48px;
+  background: var(--main); border: 0; border-radius: 0; box-shadow: none;
+  overscroll-behavior: contain; scrollbar-gutter: stable;
+}
+.product-shell .market-screen > .sheet-header {
+  position: sticky; top: 0; z-index: 3; min-height: 72px; margin: 0 0 30px;
+  background: var(--main); border-bottom: 1px solid var(--border);
+}
+.market-screen .sheet-header h2 { font-size: 1.25rem; letter-spacing: -.035em; }
+.market-screen .sheet-header .icon { width: 44px; height: 44px; }
+.market-layout, .market-compose {
+  display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  grid-template-areas: "heading order" "info order"; gap: 24px clamp(24px, 5vw, 70px);
+  align-items: start; grid-template-rows: min-content 1fr;
+}
+.market-compose { grid-template-areas: "info order"; }
+.market-heading, .market-column, .market-order { display: grid; gap: 14px; align-content: start; min-width: 0; overflow-wrap: anywhere; }
+.market-heading { grid-area: heading; }
+.market-column { grid-area: info; }
+.market-order { grid-area: order; background: var(--elev); border-top: 3px solid var(--accent); padding: clamp(16px, 2vw, 28px); }
+.market-screen .sledge-question { font-size: clamp(1.9rem, 3.5vw, 3.5rem); line-height: 1.07; letter-spacing: -.045em; text-wrap: pretty; }
+.market-screen .sledge-subhead, .market-screen .field { margin: 0; }
+.market-screen .market-order .sledge-stake { background: none; padding: 0; border: 0; }
+.market-screen .market-order .sledge-row { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(135px,100%),1fr)); }
+.market-screen .market-column > .sledge-rules { padding-block: 12px; border-block: 1px solid var(--border); }
+.market-screen .sledge-share { flex-wrap: wrap; }
+.market-screen .sledge-share a, .market-screen .sledge-share button { font-size: .84rem; }
+.market-screen .sledge-positions { margin: 0; }
+@media(max-width: 760px) {
+  dialog.sheet.market-screen { padding-inline: 16px; padding-bottom: max(32px,env(safe-area-inset-bottom)); }
+  .product-shell .market-screen > .sheet-header { min-height: 56px; margin-bottom: 20px; }
+  .market-layout, .market-compose { grid-template-columns: minmax(0,1fr); gap: 20px; }
+  .market-layout { grid-template-areas: "heading" "order" "info"; }
+  .parlay-layout { grid-template-areas: "heading" "info" "order"; }
+  .market-compose { grid-template-areas: "info" "order"; }
+}
+.parlay-layout {
+  grid-template-areas: "heading order" "info order" "extras order";
+  grid-template-rows: min-content min-content 1fr;
+}
+.market-extras { grid-area: extras; display: grid; gap: 18px; min-width: 0; overflow-wrap: anywhere; }
+.market-screen .market-total { font-variant-numeric: tabular-nums; }
+.market-total b { color: var(--ink); }
+.market-screen .small { font-size: .875rem; }
+.market-screen .sledge-rules summary { font-weight: 650; color: var(--ink); }
+.market-screen .sledge-rules p { margin-top: 8px; }
+.market-screen .parlay-legs { padding: 0; gap: 0; counter-reset: question; }
+.market-screen .parlay-legs li { padding: 16px 0; border-bottom: 1px solid var(--border); counter-increment: question; }
+.market-screen .parlay-legs li::before { content: counter(question); color: var(--muted); font-variant-numeric: tabular-nums; }
+.market-screen .parlay-legs li > div:first-child { flex: 1; }
+.market-screen .market-order > .button.wide { margin-top: 0; }
+.market-screen .market-column .actions:has(.select) { justify-content: flex-start; margin-top: 12px; }
+.market-screen .market-column .actions > .select { flex: 1 1 220px; min-width: 0; }
+.market-screen .market-order .sledge-side { min-height: 44px; }
+.market-screen .sledge-share { border-top: 1px solid var(--border); padding-top: 14px; }
+.market-screen .sledge-share .button { background: transparent; border: 0; color: var(--muted); padding: 8px; }
+.market-screen .sledge-share .button:hover { color: var(--accent); text-decoration: underline; }
+.market-screen :is(input,textarea,button,summary) { scroll-margin-top: 90px; }
+.market-screen > .sheet-error { position: sticky; top: 72px; z-index: 2; background: var(--no-soft); color: var(--no); }
+@media(max-width:760px) {
+  .parlay-layout { grid-template-areas: "heading" "info" "order" "extras"; grid-template-rows: auto; }
+  .market-screen > .sheet-error { top: 56px; }
+  .market-screen .parlay-legs li:has(.actions) { flex-wrap: wrap; }
+  .market-screen .parlay-legs li:has(.actions) .parlay-leg-result { flex-basis: 100%; align-items: start; }
+  .market-screen .spread { flex-wrap: wrap; }
+  .market-screen input,.market-screen textarea { font-size: 16px; }
+}

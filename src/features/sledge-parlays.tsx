@@ -288,7 +288,8 @@ function CreateParlaySheet({
     }
   };
   return (
-    <SledgeSheet title="New parlay" onClose={onClose} error={error} busy={busy}>
+    <SledgeSheet className="market-screen" title="New parlay" onClose={onClose} error={error} busy={busy}>
+      <div className="market-compose"><section className="market-column">
       <p className="muted small">Add 2–{PARLAY_MAX_LEGS} Yes/No questions and say how each is decided. Close entries before play begins.</p>
       <label className="field">
         <span>Name</span>
@@ -341,6 +342,7 @@ function CreateParlaySheet({
         </div>
       </details>
       {legs.length < PARLAY_MAX_LEGS && <button className="button small" disabled={busy || copying} onClick={() => setLegs((old) => [...old, blankLeg()])}>＋ Add blank leg</button>}
+      </section><section className="market-order"><h3>Ticket settings</h3>
       <h4 className="sledge-subhead">Winning rule</h4>
       <div className="practice-choice-grid" role="group" aria-label="Winning rule">
         <button className={"practice-choice" + (mode === "perfect" ? " active" : "")} aria-pressed={mode === "perfect"} onClick={() => setMode("perfect")}>
@@ -381,6 +383,7 @@ function CreateParlaySheet({
           ◎ Connect wallet to create
         </button>
       )}
+      </section></div>
     </SledgeSheet>
   );
 }
@@ -462,7 +465,7 @@ function ParlaySheet({
   };
   if (!parlay)
     return (
-      <SledgeSheet title="Parlay" onClose={onClose} error={error}>
+      <SledgeSheet className="market-screen" title="Parlay" onClose={onClose} error={error}>
         <p className="muted">Loading from Solana…</p>
       </SledgeSheet>
     );
@@ -476,8 +479,8 @@ function ParlaySheet({
   const myStake = myTickets.reduce((a, t) => a + t.owners.filter((o) => o.mine && o.funded).reduce((b, o) => b + BigInt(o.share), 0n), 0n);
   const share = encodeURIComponent(`${parlay.title}: ${parlay.legs.length} legs on Sledge. Pick every leg: ${parlay.shareUrl}`);
   return (
-    <SledgeSheet title="Parlay" onClose={onClose} error={error} busy={busy}>
-      <div className="sledge-detail">
+    <SledgeSheet className="market-screen" title="Parlay" onClose={onClose} error={error} busy={busy}>
+      <div className="market-layout parlay-layout"><section className="market-heading">
         <div className="spread">
           <span className="small muted">
             {modeText(parlay.mode)} · by {parlay.creatorName}
@@ -487,7 +490,7 @@ function ParlaySheet({
         <h3 className="sledge-question">{parlay.title}</h3>
         <div className="spread">
           <span>
-            Pot <b>{money(parlay.pot)}</b>
+            Pot <b>{money(parlay.pot)} test USDC</b>
           </span>
           <span className="small muted">
             {parlay.ticketCount} {parlay.ticketCount === 1 ? "ticket" : "tickets"} · {money(parlay.entryFee)} each
@@ -495,6 +498,8 @@ function ParlaySheet({
         </div>
         {notice && <p className="sledge-notice" role="status">{notice}</p>}
 
+        </section>
+        <section className="market-column" aria-label="Questions and results">
         <h4 className="sledge-subhead">Legs</h4>
         <ol className="parlay-legs">
           {parlay.legs.map((l) => (
@@ -533,7 +538,7 @@ function ParlaySheet({
           ))}
         </ol>
         <p className="small muted">
-          {verified === null ? "Checking the questions against Solana…" : verified ? "These legs match the fingerprint stored on Solana." : "The questions could not be verified on Solana. Ticket payments are unavailable."}
+          {verified === null ? "Checking the questions against Solana…" : verified ? "These questions match the rules recorded on Solana." : "The questions could not be verified on Solana. Ticket payments are unavailable."}
         </p>
 
         {parlay.status === "closed" && (
@@ -585,6 +590,23 @@ function ParlaySheet({
           </div>
         )}
 
+        </section>
+        <aside className="market-order" aria-label="Ticket desk">
+        {myTickets.length > 0 && <h4 className="sledge-subhead">Your tickets</h4>}
+        {myTickets.length ? (
+          <div className="parlay-tickets">
+            {myTickets.map((t) => (
+              <TicketCard key={t.address} ticket={t} parlay={parlay} profile={profile} busy={busy || !verified} onFund={() => void act("Share paid. The ticket locks once every owner pays.", async (address) => void (await send(`/parlays/${id}/tickets/${t.address}/fund`, {}, "fund", address)))} />
+            ))}
+          </div>
+        ) : (
+          parlay.canBuy ? null : <p className="small muted">You have no tickets in this parlay.</p>
+        )}
+
+        {parlay.canBuy && !wallet.address && <div>
+          <h3>Build your ticket</h3>
+          <p>Pick a side for each question.{parlay.maxTeam > 1 ? " Pay on your own or invite friends to split the ticket." : ""}</p>
+        </div>}
         {parlay.canBuy && verified &&
           (wallet.address ? (
             <TicketBuilder parlay={parlay} group={group} profile={profile} busy={busy} onBuy={(body, address) => act("Ticket bought. Good luck.", async () => {
@@ -597,19 +619,10 @@ function ParlaySheet({
             </button>
           ))}
 
-        <h4 className="sledge-subhead">Your tickets</h4>
-        {myTickets.length ? (
-          <div className="parlay-tickets">
-            {myTickets.map((t) => (
-              <TicketCard key={t.address} ticket={t} parlay={parlay} profile={profile} busy={busy || !verified} onFund={() => void act("Share paid. The ticket locks once every owner pays.", async (address) => void (await send(`/parlays/${id}/tickets/${t.address}/fund`, {}, "fund", address)))} />
-            ))}
-          </div>
-        ) : (
-          <p className="small muted">You have no tickets in this parlay yet.</p>
-        )}
-
-        <details className="sledge-rules">
-          <summary>Rules</summary>
+        </aside>
+        <section className="market-extras" aria-label="Rules and sharing">
+        <details className="sledge-rules" open>
+          <summary>How this ticket wins</summary>
           <p className="small">
             {parlay.mode === "perfect"
               ? "Only tickets that get every leg right win, and they split the pot equally. If no ticket does, every stake is refunded."
@@ -642,6 +655,7 @@ function ParlaySheet({
             On-chain ↗
           </a>
         </div>
+        </section>
       </div>
     </SledgeSheet>
   );
