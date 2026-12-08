@@ -312,7 +312,6 @@ export function SledgePools({ group, profile, roomId, compact }: { group: GroupD
     }
   };
   if (!solanaConfigured) return null;
-  if (compact && !pools.length && !canCreate) return null;
   return (
     <section className={"subsection sledge-section" + (compact ? " compact" : "")}>
       <div className="spread">

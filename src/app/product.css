@@ -682,3 +682,11 @@ dialog.sheet.market-screen.market-photo {
 .stream-watch .stream-bursts span { font-size: clamp(2rem, 2.6vw, 3rem); filter: drop-shadow(0 2px 6px #0008); }
 .stream-reactions .chip { min-width: 44px; min-height: 40px; font-size: 1.15rem; cursor: pointer; transition: transform .12s; }
 .stream-reactions .chip:active { transform: scale(.9); }
+
+
+.product-shell .room-cover:is(.photo-cricket, .photo-football, .photo-europe) {
+  background: linear-gradient(90deg, #102519f5 5%, #102519c9 62%, #10251980),
+    var(--event-photo) 70% 48% / cover no-repeat;
+  color: #fafaf6;
+}
+.product-shell .room-cover:is(.photo-cricket, .photo-football, .photo-europe) p { color: #e2ebe2; }

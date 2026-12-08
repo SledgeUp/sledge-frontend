@@ -48,7 +48,7 @@ import { SledgeParlayReceipts, SledgeParlays } from "./sledge-parlays";
 import { ExploreLive, JoinAndStake, MatchRoom } from "./sledge-live";
 import { clearPredictionIntent, readPredictionIntent, savePredictionIntent, type PredictionIntent } from "../lib/prediction-intent";
 import { StreamStudio, StreamViewer, useGroupStream } from "./sledge-stream";
-import { ChatChannel } from "./chat";
+import { ChatChannel, MatchRoomChannel } from "./chat";
 import {
   ChannelSidebar,
   GENERAL,
@@ -1547,24 +1547,17 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
             </div>
           );
         return (
-          <>
-            {solanaConfigured && (
-              <div className="room-pools">
-                <SledgePools key={"room-pools:" + room.id} group={group} profile={profile} roomId={room.id} compact />
-              </div>
-            )}
-            <ChatChannel
-              key={"chat:" + room.id}
-              group={group}
-              profile={profile}
-              roomId={room.id}
-              channelName={room.name}
-              topic={room.description}
-              onJoin={() => joinGroup(group)}
-              onOpenParlays={toParlays}
-              onWatch={toLive}
-            />
-          </>
+          <MatchRoomChannel
+            key={room.id}
+            group={group}
+            profile={profile}
+            roomId={room.id}
+            channelName={room.name}
+            topic={room.description}
+            onJoin={() => joinGroup(group)}
+            onOpenParlays={toParlays}
+            onWatch={toLive}
+          />
         );
       }
       case "pools":

@@ -2,7 +2,7 @@
 // Group chat channels (#general and one per room), Discord-style. Messages are polled with a cursor
 // every few seconds. Sledge posts cards into the feed for new pools, parlays, go-live and results;
 // pool cards take live odds from the group's pool list and back a side without leaving the chat.
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import {
   request,
   type ChatMessage,
@@ -12,7 +12,8 @@ import {
   type Profile,
 } from "@vertigo/consumer-contracts";
 import { solanaConfigured } from "../lib/solana-wallet";
-import { MarketCard, errText, money, post, useNow } from "./sledge";
+import { MarketCard, SledgePools, errText, money, post, useNow } from "./sledge";
+import { eventPhoto, photoClass } from "./event-photo";
 import { JoinAndStake } from "./sledge-live";
 
 const POLL_MS = 2500;
@@ -100,6 +101,63 @@ function useGroupPools(groupId: string, enabled: boolean) {
   return { pools, reload: load };
 }
 
+type ChatChannelProps = {
+  group: GroupDetail;
+  profile: Profile;
+  roomId: string | null;
+  channelName: string;
+  topic?: string;
+  onJoin: () => void;
+  onOpenPools?: () => void;
+  onOpenParlays: () => void;
+  onWatch: () => void;
+  roomTabs?: boolean;
+};
+
+export function MatchRoomChannel(props: Omit<ChatChannelProps, "roomId" | "roomTabs"> & { roomId: string }) {
+  const [tab, setTab] = useState<"chat" | "pools">("chat");
+  const id = useId();
+
+  if (!solanaConfigured) return <ChatChannel {...props} />;
+
+  const photo = eventPhoto(`${props.group.name} ${props.channelName} ${props.topic ?? ""}`);
+  return (
+    <div className="room-channel">
+      <header className={"group-cover room-cover" + photoClass(photo)}>
+        <span className="group-emblem" aria-hidden="true">{initials(props.channelName)}</span>
+        <div>
+          <h2>{props.channelName}</h2>
+          {props.topic && <p>{props.topic}</p>}
+        </div>
+      </header>
+      <div className="room-tabs" role="tablist" aria-label="Room views">
+        {(["chat", "pools"] as const).map((view) => (
+          <button key={view} type="button" role="tab" id={`${id}-${view}-tab`}
+            aria-controls={`${id}-${view}`} aria-selected={tab === view} tabIndex={tab === view ? 0 : -1}
+            onClick={() => setTab(view)}
+            onKeyDown={(event) => {
+              if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+              event.preventDefault();
+              const next = event.key === "Home" ? "chat" : event.key === "End" ? "pools" : view === "chat" ? "pools" : "chat";
+              setTab(next);
+              document.getElementById(`${id}-${next}-tab`)?.focus();
+            }}>
+            {view === "chat" ? "Chat" : "Pools"}
+          </button>
+        ))}
+      </div>
+      <section className="room-tab-panel" id={`${id}-chat`} role="tabpanel"
+        aria-labelledby={`${id}-chat-tab`} hidden={tab !== "chat"}>
+        <ChatChannel {...props} roomTabs />
+      </section>
+      <section className="room-tab-panel room-pools-panel" id={`${id}-pools`} role="tabpanel"
+        aria-labelledby={`${id}-pools-tab`} tabIndex={0} hidden={tab !== "pools"}>
+        {tab === "pools" && <SledgePools group={props.group} profile={props.profile} roomId={props.roomId} compact />}
+      </section>
+    </div>
+  );
+}
+
 export function ChatChannel({
   group,
   profile,
@@ -110,19 +168,10 @@ export function ChatChannel({
   onOpenPools,
   onOpenParlays,
   onWatch,
-}: {
-  group: GroupDetail;
-  profile: Profile;
-  roomId: string | null;
-  channelName: string;
-  topic?: string;
-  onJoin: () => void;
-  onOpenPools?: () => void;
-  onOpenParlays: () => void;
-  onWatch: () => void;
-}) {
+  roomTabs = false,
+}: ChatChannelProps) {
   const { messages, setMessages, canPost, loaded, error, poll } = useChannel(group.id, roomId);
-  const { pools, reload } = useGroupPools(group.id, solanaConfigured);
+  const { pools, reload } = useGroupPools(group.id, solanaConfigured && !roomTabs);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState("");
@@ -179,14 +228,14 @@ export function ChatChannel({
           pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
         }}
       >
-        <div className="chat-welcome group-cover">
+        {!roomTabs && <div className="chat-welcome group-cover">
           <span className="group-emblem" aria-hidden="true">{initials(roomId ? channelName : group.name)}</span>
           <div>
             <h2>{roomId ? channelName : group.name}</h2>
             <p>{topic || (roomId ? "Discuss picks with everyone in this room." : "Make the call together, then see how it plays out.")}</p>
           </div>
           {solanaConfigured && onOpenPools && <button className="button" onClick={onOpenPools}>View pools</button>}
-        </div>
+        </div>}
         {error && <p className="sheet-error">{error}</p>}
         {!loaded && !error && <p className="small muted chat-loading">Loading messages…</p>}
         {messages.map((m, i) => {
@@ -222,6 +271,7 @@ export function ChatChannel({
                     m={m}
                     pool={m.refId ? pools.get(m.refId) : undefined}
                     now={now}
+                    compactPool={roomTabs}
                     onBack={(side) => (m.refId ? setStake({ poolId: m.refId, side }) : undefined)}
                     onOpenParlays={() => {
                       if (m.refId) sessionStorage.setItem("sledge-open-slip", m.refId);
@@ -281,7 +331,7 @@ export function ChatChannel({
           profile={profile}
           onClose={() => {
             setStake(null);
-            void reload();
+            if (!roomTabs) void reload();
           }}
         />
       )}
@@ -293,6 +343,7 @@ function Card({
   m,
   pool,
   now,
+  compactPool,
   onBack,
   onOpenParlays,
   onWatch,
@@ -300,6 +351,7 @@ function Card({
   m: ChatMessage;
   pool: MarketPoolSummary | undefined;
   now: number;
+  compactPool: boolean;
   onBack: (side?: "yes" | "no") => void;
   onOpenParlays: () => void;
   onWatch: () => void;
@@ -307,6 +359,18 @@ function Card({
   const e = m.embed;
   if (!e) return <p className="chat-text muted">{m.body}</p>;
   if (e.kind === "pool") {
+    if (compactPool) {
+      return (
+        <div className="chat-embed" data-kind="pool">
+          <p className="chat-text"><b>{e.creatorName}</b> opened a pool.</p>
+          {m.refId ? (
+            <button type="button" className="room-pool-link" onClick={() => onBack()}>
+              {e.question} <span aria-hidden="true">↗</span>
+            </button>
+          ) : <p className="chat-text">{e.question}</p>}
+        </div>
+      );
+    }
     // Until the pool list loads (or for a pool that dropped off it), show the snapshot.
     const shown: MarketPoolSummary = pool ?? {
       id: m.refId ?? m.id,

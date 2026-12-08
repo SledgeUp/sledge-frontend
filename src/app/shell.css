@@ -937,19 +937,34 @@ button.pm-title:hover {
   border-radius: 10px;
   padding: 10px 14px;
 }
-.room-pools {
-  flex-shrink: 0;
-  max-height: 42%;
-  overflow-y: auto;
-  padding: 12px 16px 4px;
+.room-channel { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.room-cover { flex: none; margin: 14px 16px 0; }
+.room-cover h2 { font-family: var(--font-display), var(--font-sans), sans-serif; }
+.room-tabs {
+  display: flex; flex: none; gap: 5px; padding: 6px 16px;
   border-bottom: 1px solid var(--border);
 }
-.room-pools h3 {
-  font-size: 13px;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
-  color: var(--faint);
-  margin: 0;
+.room-tabs button {
+  padding: 0 14px; min-height: 42px; border: 0; border-radius: 7px;
+  background: transparent; color: var(--muted); font-weight: 650;
+}
+.room-tabs button[aria-selected="true"] { background: var(--accent-soft); color: var(--accent); }
+.room-tabs button:hover { background: var(--hover); color: var(--ink); }
+.room-tab-panel { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.room-tab-panel[hidden] { display: none; }
+.room-pools-panel { overflow: auto; padding: 16px; }
+.room-pool-link {
+  display: inline-flex; align-items: baseline; gap: 8px; margin-top: 5px; padding: 7px 9px;
+  max-width: 100%; border: 1px solid var(--border); border-radius: 7px;
+  background: var(--elev); color: var(--ink); text-align: left; font-size: .85rem;
+  overflow-wrap: anywhere;
+}
+.room-pool-link span { color: var(--accent); }
+.room-pool-link:hover { border-color: var(--accent-line); background: var(--accent-soft); }
+@media (max-width: 760px) {
+  .room-tabs button { flex: 1; }
+  .room-cover { margin: 10px 12px 0; }
+  .room-pools-panel { padding: 12px; }
 }
 
 /* ------------------------------------------------------------------ panes: stream, studio, match */
