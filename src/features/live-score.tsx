@@ -43,7 +43,7 @@ export function parseScore(msg: Record<string, unknown>): LiveScore | null {
     overs: str(msg.overs, 8),
     status: str(msg.status),
     batters,
-    bowler: bw && str(bw.name, 40) ? { name: str(bw.name, 40)!, figures: str(bw.figures, 16) ?? "" } : undefined,
+    bowler: bw && str(bw.name, 40) ? { name: str(bw.name, 40)!, figures: str(bw.figures, 40) ?? "" } : undefined,
     over: ov && str(ov.label, 20) ? { label: str(ov.label, 20)!, balls } : undefined,
     last: str(msg.last, 160),
     event,
