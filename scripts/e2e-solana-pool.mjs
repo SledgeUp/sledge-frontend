@@ -70,9 +70,12 @@ try {
 
   log("host creates a live pool on Solana");
   await host.page.getByRole("button", { name: "＋ New pool" }).click();
+  await dialog(host).getByText("Use an optional sports template").click();
   await dialog(host).getByRole("button", { name: "Cricket · 10+ this over" }).click();
-  await dialog(host).locator("select").nth(0).selectOption("2");
-  await dialog(host).locator("select").nth(1).selectOption("1");
+  await dialog(host).getByRole("button", { name: "Entries close in" }).click();
+  await dialog(host).getByRole("option", { name: "2 min", exact: true }).click();
+  await dialog(host).getByRole("button", { name: "Objection window" }).click();
+  await dialog(host).getByRole("option", { name: "1 min", exact: true }).click();
   await shot(host, "create-pool");
   await dialog(host).getByRole("button", { name: /Create pool/ }).click();
   await dialog(host).getByRole("button", { name: "Back YES", exact: true }).waitFor({ timeout: 45000 });

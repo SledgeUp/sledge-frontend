@@ -30,7 +30,6 @@ import {
   solanaConfigured,
   type SolanaSigner,
 } from "../lib/solana-wallet";
-import { blinkUrl } from "../lib/backend";
 import { winningPoolReturn } from "../lib/pool-return";
 import { InterfaceIcon } from "./interface-icon";
 
@@ -273,6 +272,7 @@ export function SledgePools({ group, profile, roomId, compact }: { group: GroupD
   const [picking, setPicking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [refreshError, setRefreshError] = useState("");
   const now = useNow(5000);
   const canCreate = group.role === "owner" || group.role === "host";
   const refreshLinked = useCallback(async () => setLinked(await request<WalletLink[]>("/wallets")), []);
@@ -280,8 +280,9 @@ export function SledgePools({ group, profile, roomId, compact }: { group: GroupD
   const refresh = useCallback(async () => {
     try {
       setPools(await request<MarketPoolSummary[]>(`/groups/${group.id}/pools`));
-    } catch (e) {
-      setError(errText(e));
+      setRefreshError("");
+    } catch {
+      setRefreshError("Couldn’t refresh pools. Try again in a moment.");
     }
   }, [group.id]);
   useEffect(() => {
@@ -327,6 +328,7 @@ export function SledgePools({ group, profile, roomId, compact }: { group: GroupD
         </div>
       </div>
       {error && <p className="sheet-error">{error}</p>}
+      {refreshError && <div className="feed-feedback" role="status"><span>{refreshError}{pools.length > 0 && " Showing the last update."}</span><button className="button small" onClick={() => void refresh()}>Retry</button></div>}
       {pools.length ? (
         <div className="pm-grid">
           {pools.map((p) => (
@@ -499,12 +501,13 @@ export function CreatePoolSheet({
   onClose: () => void;
   onCreated: (id: string) => Promise<void>;
 }) {
-  const [t, setT] = useState(templates[0]!);
-  const [question, setQuestion] = useState(t.question);
-  const [criteria, setCriteria] = useState(t.criteria);
-  const [source, setSource] = useState(t.source);
-  const [closeIn, setCloseIn] = useState(t.closeIn);
-  const [objection, setObjection] = useState(t.kind === "live" ? 2 : 30);
+  const [template, setTemplate] = useState<(typeof templates)[number] | null>(null);
+  const [category, setCategory] = useState<"Other" | "Cricket" | "Football">("Other");
+  const [question, setQuestion] = useState("");
+  const [criteria, setCriteria] = useState("");
+  const [source, setSource] = useState("");
+  const [closeIn, setCloseIn] = useState(120);
+  const [objection, setObjection] = useState(30);
   const [maxStake, setMaxStake] = useState("100");
   const [roomId, setRoomId] = useState(initialRoomId ?? "");
   const [busy, setBusy] = useState(false);
@@ -512,6 +515,7 @@ export function CreatePoolSheet({
   // Auto-resolve from official data (football-data.org): Sledge proposes the result with evidence.
   const [auto, setAuto] = useState(false);
   const [fixtures, setFixtures] = useState<ResolutionFixtures | null>(null);
+  const [fixtureError, setFixtureError] = useState(false);
   const [autoKind, setAutoKind] = useState<"table" | "match">("table");
   const [teamId, setTeamId] = useState<number | null>(null);
   const [band, setBand] = useState<keyof typeof tableBands>("top1");
@@ -519,16 +523,20 @@ export function CreatePoolSheet({
   const [matchId, setMatchId] = useState<number | null>(null);
   const [pickSide, setPickSide] = useState<"home" | "draw" | "away">("home");
   useEffect(() => {
-    if (!auto || fixtures) return;
+    if (!auto || fixtures || fixtureError) return;
+    let active = true;
     request<ResolutionFixtures>("/resolution/fixtures")
       .then((f) => {
+        if (!active) return;
+        if (!Array.isArray(f.table) || !Array.isArray(f.matches)) throw new Error("Official fixture data is unavailable.");
         setFixtures(f);
         setTeamId(f.table[0]?.teamId ?? null);
         setMatchId(f.matches[0]?.matchId ?? null);
         if (!f.table.length && f.matches.length) setAutoKind("match");
       })
-      .catch((e) => setError(errText(e)));
-  }, [auto, fixtures]);
+      .catch(() => { if (active) setFixtureError(true); });
+    return () => { active = false; };
+  }, [auto, fixtures, fixtureError]);
   const buildRule = (now: number): ResolutionRule | null => {
     if (!auto || !fixtures?.available) return null;
     if (autoKind === "table") {
@@ -544,34 +552,39 @@ export function CreatePoolSheet({
   const previewRule = buildRule(Date.now());
   const preview = previewRule ? describeRule(previewRule) : null;
   const selectedMatch = fixtures?.matches.find((x) => x.matchId === matchId);
-  const pick = (next: (typeof templates)[number]) => {
-    setT(next);
-    setQuestion(next.question);
-    setCriteria(next.criteria);
-    setSource(next.source);
-    setCloseIn(next.closeIn);
-    setObjection(next.kind === "live" ? 2 : 30);
+  const pick = (next: (typeof templates)[number] | null) => {
+    setTemplate(next);
+    setCategory(next?.category === "Cricket" ? "Cricket" : next ? "Football" : "Other");
+    setQuestion(next?.question ?? "");
+    setCriteria(next?.criteria ?? "");
+    setSource(next?.source ?? "");
+    setCloseIn(next?.closeIn ?? 120);
+    setObjection(next?.kind === "live" ? 2 : 30);
   };
+  const manualReady = question.trim().length >= 5 && new TextEncoder().encode(question.trim()).length <= 160 && criteria.trim().length >= 3 && source.trim().length >= 3;
   const submit = async () => {
     setBusy(true);
     setError("");
     try {
       if (!wallet.address) throw new Error("Connect your Solana wallet first.");
-      if (!wallet.isLinked) await wallet.link();
       const rule = auto ? buildRule(Date.now()) : null;
       if (auto && !rule) throw new Error("Pick a team or a fixture first.");
+      if (!auto && !manualReady) throw new Error("Enter a question, a clear rule and a result source.");
+      const maximum = parseMoney(maxStake);
+      if (maximum < 1_000_000n) throw new Error("Max stake must be at least 1 test USDC.");
+      if (!wallet.isLinked) await wallet.link();
       const text = rule ? describeRule(rule) : null;
       const prepared = await post<MarketPrepared & { id: string }>(`/groups/${group.id}/pools`, {
         question: text?.question ?? question,
         criteria: text?.criteria ?? criteria,
         source: rule ? "football-data.org" : source,
-        category: rule ? "Football" : t.category,
+        category: rule ? "Football" : category,
         roomId: roomId || null,
         closeAt: rule ? (rule.type === "table_position" ? rule.asOf : rule.kickoff) : new Date(Date.now() + closeIn * 60_000).toISOString(),
         objectionMinutes: objection,
         minStake: "1000000",
-        maxStake: parseMoney(maxStake).toString(),
-        kind: rule ? "standard" : t.kind,
+        maxStake: maximum.toString(),
+        kind: !rule && template?.category === category ? template.kind : "standard",
         matchRef: null,
         wallet: solanaAccountRef(wallet.address),
         ...(rule ? { resolution: { mode: "auto", rule } } : {}),
@@ -586,35 +599,26 @@ export function CreatePoolSheet({
     }
   };
   return (
-    <SledgeSheet title="New pool" onClose={onClose} error={error}>
-      <p className="muted small">
-        {auto
-          ? "Sledge reads the official result from football-data.org and proposes it on Solana with the evidence. Friends can still object; the Sledge arbiter settles disputes."
-          : "Pick a template or write your own. You resolve it after the match; friends can object."}
-      </p>
-      <div className="chips">
-        <button className={"chip auto-chip" + (auto ? " selected" : "")} onClick={() => setAuto(true)}>
-          ⚡ Auto-resolve · official data
+    <SledgeSheet title="New pool" onClose={onClose} error={error} busy={busy}>
+      <div className="practice-choice-grid" role="group" aria-label="How the pool resolves">
+        <button className={"practice-choice" + (!auto ? " active" : "")} aria-pressed={!auto} disabled={busy} onClick={() => { setAuto(false); setError(""); }}>
+          <b>Custom question</b>
+          <span className="small">Ask any Yes/No question. You propose the result after entries close.</span>
         </button>
-        {templates.map((x) => (
-          <button
-            key={x.category + x.label}
-            className={"chip" + (!auto && x === t ? " selected" : "")}
-            onClick={() => {
-              setAuto(false);
-              pick(x);
-            }}
-          >
-            {x.category} · {x.label}
-          </button>
-        ))}
+        <button className={"practice-choice" + (auto ? " active" : "")} aria-pressed={auto} disabled={busy} onClick={() => { setAuto(true); setError(""); }}>
+          <b>Official football result</b>
+          <span className="small">Choose a match or table position. Sledge uses official data to propose the result.</span>
+        </button>
       </div>
       {auto && (
         <div className="auto-resolve">
-          {!fixtures ? (
+          <p className="small muted">Sledge reads football-data.org and publishes the proposal with evidence on Solana. Friends can still object.</p>
+          {fixtureError ? (
+            <div className="feed-feedback" role="status"><span>Couldn’t load official fixtures.</span><button className="button small" onClick={() => setFixtureError(false)}>Retry</button></div>
+          ) : !fixtures ? (
             <p className="muted small" role="status">Loading fixtures…</p>
           ) : !fixtures.available ? (
-            <p className="callout">Official results aren&apos;t connected yet. Use a template for now.</p>
+            <p className="callout">Official results are unavailable. You can still create a custom pool.</p>
           ) : (
             <>
               <div className="chips">
@@ -679,17 +683,29 @@ export function CreatePoolSheet({
       )}
       {!auto && (
       <>
+      <details className="sledge-rules">
+        <summary>Use an optional sports template</summary>
+        <div className="chips">
+          {templates.map((item) => <button key={item.category + item.label} className={"chip" + (item === template ? " selected" : "")}
+            aria-pressed={item === template} disabled={busy} onClick={() => pick(item)}>{item.category} · {item.label}</button>)}
+          {template && <button className="chip" disabled={busy} onClick={() => pick(null)}>Clear template</button>}
+        </div>
+      </details>
       <label className="field">
         <span>Question</span>
-        <input value={question} maxLength={160} onChange={(e) => setQuestion(e.target.value)} />
+        <input value={question} placeholder="Will the rehearsal coin flip land heads?" maxLength={160} onChange={(e) => setQuestion(e.target.value)} />
       </label>
       <label className="field">
         <span>How it's decided</span>
-        <textarea value={criteria} maxLength={500} onChange={(e) => setCriteria(e.target.value)} />
+        <textarea value={criteria} placeholder="State what counts as Yes, No, and when to void the pool." maxLength={500} onChange={(e) => setCriteria(e.target.value)} />
       </label>
       <label className="field">
         <span>Result source</span>
-        <input value={source} maxLength={200} onChange={(e) => setSource(e.target.value)} />
+        <input value={source} placeholder="e.g. A recording or official scorecard" maxLength={200} onChange={(e) => setSource(e.target.value)} />
+      </label>
+      <label className="field">
+        <span>Category</span>
+        <Select ariaLabel="Category" value={category} onChange={setCategory} options={[{value: "Other", label: "Other"}, {value: "Cricket", label: "Cricket"}, {value: "Football", label: "Football"}]} />
       </label>
       </>
       )}
@@ -697,12 +713,12 @@ export function CreatePoolSheet({
         {!auto && (
           <label className="field">
             <span>Entries close in</span>
-            <Select value={closeIn} onChange={setCloseIn} options={minuteOptions([2, 3, 5, 10, 30, 60, 120, 240, 720, 1440])} />
+            <Select ariaLabel="Entries close in" value={closeIn} onChange={setCloseIn} options={minuteOptions([2, 3, 5, 10, 30, 60, 120, 240, 720, 1440])} />
           </label>
         )}
         <label className="field">
           <span>Objection window</span>
-          <Select value={objection} onChange={setObjection} options={minuteOptions([1, 2, 5, 15, 30, 60, 180, 720])} />
+          <Select ariaLabel="Objection window" value={objection} onChange={setObjection} options={minuteOptions([1, 2, 5, 15, 30, 60, 180, 720])} />
         </label>
         <label className="field">
           <span>Max stake</span>
@@ -719,7 +735,7 @@ export function CreatePoolSheet({
         Created on Solana {solanaCluster}. Stakes are test USDC (min 1). Fees are covered by Sledge.
       </p>
       {wallet.address ? (
-        <button className="button primary wide" disabled={busy || (auto && !previewRule)} onClick={() => void submit()}>
+        <button className="button primary wide" disabled={busy || (auto ? !previewRule : !manualReady)} onClick={() => void submit()}>
           {busy ? "Waiting for your wallet…" : wallet.isLinked ? "Create pool" : "Verify wallet & create pool"}
         </button>
       ) : (
@@ -935,7 +951,6 @@ export function PoolSheet({
               BigInt(position.stake), pool.outcome === "yes" ? yes : no,
               pool.outcome === "yes" ? no : yes, pool.feeBps), 0n);
   const share = encodeURIComponent(`${pool.question} Back YES or NO on Sledge: ${pool.shareUrl}`);
-  const blink = `https://dial.to/?action=solana-action:${encodeURIComponent(blinkUrl(pool.address))}&cluster=devnet`;
   return (
     <SledgeSheet title={pool.kind === "live" ? "Live pool" : "Pool"} onClose={onClose} error={error} busy={busy}>
       <div className="sledge-detail">
@@ -1164,8 +1179,8 @@ export function PoolSheet({
           <a className="button" href={`https://x.com/intent/post?text=${share}`} target="_blank" rel="noreferrer">
             X
           </a>
-          <a className="button" href={blink} target="_blank" rel="noreferrer">
-            Blink ↗
+          <a className="button" href={`/pool/${encodeURIComponent(pool.address)}`} target="_blank" rel="noreferrer">
+            Open Blink link ↗
           </a>
           <a className="button ghost" href={pool.explorerUrl} target="_blank" rel="noreferrer">
             On-chain ↗
