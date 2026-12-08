@@ -35,12 +35,9 @@ import { JoinAndStake } from "./sledge-live";
 
 type ChatMessage = { id: string; from: string; name: string; text: string; mine?: boolean; reaction?: boolean; at?: number };
 
-/** Adds a reaction to the chat; quick repeat taps by the same person join one line (up to 12). */
+/** Adds a reaction to the chat as its own message (one line per tap). */
 function withReaction(list: ChatMessage[], r: { from: string; name: string; emoji: string; mine?: boolean }): ChatMessage[] {
   const now = Date.now();
-  const last = list[list.length - 1];
-  if (last?.reaction && last.from === r.from && now - (last.at ?? 0) < 4000 && [...last.text].length < 12)
-    return [...list.slice(0, -1), { ...last, text: last.text + r.emoji, at: now }];
   return [...list.slice(-100), { id: `${now}-${Math.random()}`, from: r.from, name: r.name, text: r.emoji, mine: r.mine, reaction: true, at: now }];
 }
 type Burst = { id: number; emoji: string; left: number };
