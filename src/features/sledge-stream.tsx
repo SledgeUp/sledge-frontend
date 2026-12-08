@@ -16,6 +16,7 @@ import {
   type RemoteTrack,
 } from "livekit-client";
 import { youtubeEmbedUrl, youtubeId, youtubeMeta, youtubeWatchUrl } from "../lib/youtube";
+import { LiveScorecard, parseScore, type LiveScore } from "./live-score";
 import {
   request,
   type GroupDetail,
@@ -40,7 +41,12 @@ const dec = new TextDecoder();
 const userIdOf = (identity: string) => (identity.startsWith("u:") ? identity.slice(2) : null);
 
 /** Joins the stream's LiveKit room: plays the host's video and audio, carries chat and reactions. */
-function useStreamRoom(credentials: StreamToken | null, onData: (msg: { type: string; text?: string; emoji?: string }, from: RemoteParticipant | undefined) => void) {
+type RoomMessage = { type: string; text?: string; emoji?: string } & Record<string, unknown>;
+/** Only the host's token can publish tracks, so host-only messages (the live score) must come from a publisher. */
+const isPublisher = (p: RemoteParticipant | undefined) =>
+  !!p && (p.permissions?.canPublish === true || [...p.trackPublications.values()].some((t) => t.kind === Track.Kind.Video));
+
+function useStreamRoom(credentials: StreamToken | null, onData: (msg: RoomMessage, from: RemoteParticipant | undefined) => void) {
   const roomRef = useRef<Room | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const audioRef = useRef<HTMLAudioElement>(null);
@@ -118,6 +124,10 @@ function Chat({ messages, canChat, onSend, onRemove }: { messages: ChatMessage[]
   }, [messages.length]);
   return (
     <div className="stream-chat">
+      <div className="stream-chat-head">
+        <b>Chat</b>
+        <span className="small muted">{messages.length ? `${messages.length} message${messages.length === 1 ? "" : "s"}` : "Live"}</span>
+      </div>
       <div className="stream-chat-list" ref={listRef}>
         {messages.length === 0 && <p className="small muted">No messages yet. Talk is cheap: start sledging.</p>}
         {messages.map((m) => (
@@ -145,7 +155,7 @@ function Chat({ messages, canChat, onSend, onRemove }: { messages: ChatMessage[]
           }}
         >
           <input aria-label="Chat message" value={text} maxLength={200} placeholder="Say something…" onChange={(e) => setText(e.target.value)} />
-          <button className="button small" disabled={cooling || !text.trim()}>
+          <button className="button primary" disabled={cooling || !text.trim()}>
             Send
           </button>
         </form>
@@ -214,6 +224,7 @@ export function StreamViewer({
     };
   }, [watch]);
   const [stream, setStream] = useState<MarketStream | null>(null);
+  const [score, setScore] = useState<{ value: LiveScore; at: number } | null>(null);
   const [credentials, setCredentials] = useState<StreamToken | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [alerts, setAlerts] = useState<{ id: string; text: string }[]>([]);
@@ -225,6 +236,10 @@ export function StreamViewer({
   const room = useStreamRoom(credentials, (msg, from) => {
     if (msg.type === "chat" && msg.text) setMessages((m) => [...m.slice(-100), { id: `${Date.now()}-${Math.random()}`, from: from?.identity ?? "", name: from?.name || "Someone", text: msg.text! }]);
     if (msg.type === "reaction" && msg.emoji && REACTIONS.includes(msg.emoji)) add(msg.emoji);
+    if (msg.type === "score" && isPublisher(from)) {
+      const value = parseScore(msg);
+      if (value) setScore({ value, at: Date.now() });
+    }
   });
   const load = useCallback(async () => {
     try {
@@ -265,6 +280,8 @@ export function StreamViewer({
     add(emoji);
     void room.send({ type: "reaction", emoji }, "reaction");
   };
+  // Fall back to the host's video if score updates stop (host tool closed or older host).
+  const liveScore = watch && score && now - score.at < 15_000 ? score.value : null;
   const back = (bet: MarketPoolSummary, side: "yes" | "no") => (profile ? setStaking({ id: bet.id, side }) : onLogin());
   return (
     <>
@@ -325,7 +342,9 @@ export function StreamViewer({
         <aside className="stream-side">
           {watch && (
             <div className="stream-side-live">
-              <p className="small muted">Live from {stream?.hostName ?? "the host"}</p>
+              <p className="small muted">{liveScore ? "Live score" : "Live"} from {stream?.hostName ?? "the host"}</p>
+              {liveScore && <LiveScorecard score={liveScore} live={stream?.status === "live"} viewers={stream?.viewers ?? 0} />}
+              <div hidden={!!liveScore}>
               <div className="stream-video">
                 <video ref={room.videoRef} autoPlay playsInline muted={false} data-testid="stream-video" />
                 <audio ref={room.audioRef} autoPlay />
@@ -340,6 +359,7 @@ export function StreamViewer({
                     🔊 Tap for sound
                   </button>
                 )}
+              </div>
               </div>
             </div>
           )}
