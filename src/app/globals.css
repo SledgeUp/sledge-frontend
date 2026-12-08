@@ -2124,6 +2124,29 @@ button.onboard-step:hover { background: var(--hover); }
   object-fit: cover;
   display: block;
 }
+.stream-video iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+}
+/* Watch-along: credit line under the embedded video, bottom right. */
+.watch-credit {
+  margin: -4px 2px 0;
+  text-align: right;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+.watch-credit a {
+  color: inherit;
+}
+.stream-side-live {
+  display: grid;
+  gap: 6px;
+}
+.stream-side-live > p {
+  margin: 0;
+}
 .stream-placeholder {
   position: absolute;
   inset: 0;

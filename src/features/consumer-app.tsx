@@ -1469,7 +1469,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
               </button>
             </div>
           )}
-          <StreamViewer key={live.id} id={live.id} variant="pane" profile={profile} onLogin={login} onClose={() => go({ view: "group", groupId: group.id, channel: GENERAL })} />
+          <StreamViewer key={live.id} id={live.id} variant="pane" profile={profile} onLogin={login} watchAlong={group.description} onClose={() => go({ view: "group", groupId: group.id, channel: GENERAL })} />
         </>
       );
     return (
