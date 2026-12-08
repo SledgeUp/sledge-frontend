@@ -614,3 +614,64 @@ dialog.sheet.market-screen.market-photo {
 .odds-tip b { color: var(--ink); font-variant-numeric: tabular-nums; }
 .odds-empty { margin: 0; padding: 18px 0; border-block: 1px dashed var(--border); text-align: center; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* ---- Live stage: player fits the screen, even side column ---------------------------------- */
+/* The main player is the largest 16:9 box that fits below the app and pane headers; the side
+   column grows on big screens; both are centred, so nothing is cut off on wide or short screens. */
+.pane .stream-layout {
+  grid-template-columns: minmax(0, calc((100dvh - 236px) * 16 / 9)) clamp(340px, 26vw, 440px);
+  justify-content: center;
+  gap: 20px;
+}
+@media (max-width: 1120px) {
+  .pane .stream-layout { grid-template-columns: minmax(0, 1fr); }
+  .pane .stream-main { width: 100%; max-width: max(300px, calc((100dvh - 210px) * 16 / 9)); margin-inline: auto; }
+}
+.pane .stream-side { gap: 14px; align-content: start; }
+.stream-side > .callout, .stream-side .stream-bet, .stream-leaders { border: 1px solid var(--border); border-radius: 16px; background: var(--elev); }
+.stream-leaders { padding: 14px 16px; }
+.stream-leaders .sledge-subhead { margin: 0 0 8px; }
+
+/* Live scorecard (sent by the host as data, not video). */
+.live-score {
+  display: grid; gap: 12px; padding: 16px 18px; border: 1px solid var(--border); border-radius: 16px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--yes) 9%, var(--elev)) 0%, var(--elev) 55%);
+}
+.live-score p { margin: 0; }
+.live-score-top { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.live-score-top .small { margin-left: auto; }
+.live-score-title { font-weight: 750; font-size: 1.02rem; color: var(--ink); }
+.live-score-main { display: grid; gap: 4px; }
+.live-score-runs { display: flex; align-items: baseline; gap: 8px; }
+.live-score-runs b { font-size: clamp(2.6rem, 3.2vw, 3.4rem); line-height: 1; letter-spacing: -.04em; font-variant-numeric: tabular-nums; color: var(--ink); }
+.live-score-runs span { font-size: 1.15rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.live-score-status { color: var(--yes); font-weight: 650; }
+.live-score-bat { width: 100%; border-collapse: collapse; font-size: 1rem; }
+.live-score-bat td { padding: 7px 0; border-top: 1px solid var(--border); color: var(--ink); }
+.live-score-bat td:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+.live-score-over { display: grid; gap: 8px; padding-top: 10px; border-top: 1px solid var(--border); }
+.live-score-balls { display: flex; gap: 6px; flex-wrap: wrap; }
+.live-score .ball {
+  min-width: 30px; height: 30px; padding: 0 8px; border-radius: 15px; display: inline-grid; place-items: center;
+  font-size: .82rem; font-weight: 750; color: var(--ink); background: color-mix(in srgb, var(--ink) 10%, transparent);
+}
+.live-score .ball.dot { color: var(--muted); }
+.live-score .ball.four { background: var(--yes-soft); color: var(--yes); }
+.live-score .ball.six { background: var(--accent); color: var(--main); }
+.live-score .ball.w { background: var(--no-soft); color: var(--no); }
+.live-score .ball.extra { background: color-mix(in srgb, #8b7bff 24%, transparent); }
+.live-score-last { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 12px; font-size: .95rem; color: var(--ink); background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.live-score-last .ball { flex: none; }
+.live-score-source { font-size: .72rem; color: var(--muted); }
+
+/* Stream chat: header, even padding, matched input and button heights. */
+.stream-chat { grid-template-rows: auto minmax(0, 1fr) auto; height: 340px; overflow: hidden; border-radius: 16px; background: var(--elev); }
+.stream-chat-head { display: flex; justify-content: space-between; align-items: baseline; padding: 12px 16px; border-bottom: 1px solid var(--border); }
+.stream-chat-list { padding: 12px 16px; gap: 8px; }
+.stream-chat-list p { font-size: .94rem; line-height: 1.45; }
+.stream-chat-list p b { margin-right: 4px; }
+.stream-chat-form { padding: 10px 12px; gap: 8px; align-items: center; }
+.stream-chat-form input { height: 42px; padding: 0 14px; border-radius: 12px; }
+.stream-chat-form .button { height: 42px; padding: 0 18px; border-radius: 12px; }
+.stream-chat > p.small { margin: 0; padding: 12px 16px; border-top: 1px solid var(--border); }
+@media (max-width: 760px) { .stream-chat { height: 320px; } }
