@@ -82,13 +82,23 @@
   gap: 16px;
   margin-bottom: 21px;
 }
-.feature-carousel { min-width: 0; }
+.feature-carousel { min-width: 0; container-type: inline-size; }
 .feature-pick {
   position: relative; isolation: isolate; display: flex; align-items: center;
   block-size: 352px; overflow: hidden; border-radius: 8px;
   padding: clamp(20px, 3vw, 44px); color: #fff;
   background-color: #142f26; background-size: cover; background-position: center;
   touch-action: pan-y pinch-zoom;
+}
+.feature-pick:not([data-art="intro"]) { padding-block: 24px; }
+.feature-pick:not([data-art="intro"]) .feature-copy {
+  max-block-size: 100%;
+  grid-template-rows: auto minmax(0, auto) auto auto;
+  gap: 10px;
+}
+@container (min-width: 640px) {
+  .feature-pick:has(.feature-crest) .feature-copy { width: min(62%, 570px); }
+  .feature-pick .feature-crest { inset-inline: 62% 4%; }
 }
 .feature-pick[data-art="intro"] {
   background-image: linear-gradient(90deg, #081410f5 0%, #081410d4 40%, #08141026 100%), url("/match-night.jpg");
@@ -132,7 +142,12 @@
   font: italic 800 clamp(1.85rem, 3.8vw, 3.55rem)/1.06 var(--font-display), var(--font-sans), sans-serif;
   letter-spacing: -.045em; overflow-wrap: anywhere; text-wrap: pretty;
 }
-.product-shell .feature-copy h2.feature-title-long { font-size: clamp(1.55rem, 3.15vw, 2.65rem); }
+.product-shell .feature-pick:not([data-art="intro"]) h2 {
+  font-size: clamp(1.5rem, 4.5cqi, 2.5rem);
+}
+.product-shell .feature-pick h2.feature-title-long {
+  font-size: clamp(1.45rem, 3.85cqi, 2.15rem);
+}
 .feature-pick:not([data-art="intro"]) h2 {
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden;
   padding-inline-end: .1em;
@@ -270,6 +285,8 @@ button.feature-ticket:hover { background: var(--elev2); border-color: var(--acce
   .product-shell .members { bottom: calc(64px + env(safe-area-inset-bottom)); }
   .explore-stage { grid-template-columns: 1fr; gap: 6px; margin-bottom: 14px; }
   .feature-pick { block-size: 328px; padding: 18px; }
+  .feature-pick:not([data-art="intro"]) { padding-block: 18px; }
+  .feature-picks button { padding-inline: 12px; }
   .feature-pick[data-art="intro"] { background-position: center, 64% center; }
   .feature-crest { inset-inline: 43% 1%; opacity: .7; }
   .feature-pick:has(.feature-crest)::after { background: linear-gradient(90deg, #090b10e5, #090b1080); }
