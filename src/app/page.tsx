@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import type { ExploreFeed, MarketPoolSummary, PublicStats } from "@vertigo/consumer-contracts";
+import type { ExploreFeed, ExplorePool, PublicStats } from "@vertigo/consumer-contracts";
 import { API_URL } from "../lib/backend";
 import { LandingForward } from "../features/landing-forward";
 import { InterfaceIcon, SledgeMark } from "../features/interface-icon";
@@ -25,28 +25,56 @@ async function read<T>(path: string): Promise<T | null> {
   }
 }
 
-const usdc = (minor: string, digits = 0) => {
+const usdc = (minor: string | bigint, digits = 0) => {
   const v = Number(BigInt(minor)) / 1_000_000;
   return v.toLocaleString("en-US", { maximumFractionDigits: digits, minimumFractionDigits: digits });
 };
+const closesIn = (closeAt: string, now: number) => {
+  const mins = Math.max(0, Math.round((Date.parse(closeAt) - now) / 60_000));
+  if (mins < 60) return `${mins}m`;
+  if (mins < 48 * 60) return `${Math.round(mins / 60)}h`;
+  return `${Math.round(mins / 1440)}d`;
+};
 const PROGRAM = "6r2eQFQed2DD9PzfgQ3cf5SUkQC5JS4tsfgLw1xkaQR3";
+const short = (s: string) => `${s.slice(0, 4)}…${s.slice(-4)}`;
 
-function MarketPreview({ pool }: { pool: MarketPoolSummary & { groupName?: string } }) {
+/** A full-bleed hairline with a cross where it meets the frame. */
+function Rule() {
+  return <div className="lp-rule" aria-hidden="true"><i /><i /></div>;
+}
+
+/** Headline in two tones: the second part starts grey and inks in as it scrolls into view. */
+function Headline({ as: Tag = "h2", lead, rest, id }: { as?: "h1" | "h2"; lead: string; rest?: string; id?: string }) {
+  return <Tag id={id} className="lp-head">{lead}{rest && <> <span className="lp-dim">{rest}</span></>}</Tag>;
+}
+
+function PoolRow({ pool, now }: { pool: ExplorePool; now: number }) {
   const yes = BigInt(pool.yesTotal);
   const no = BigInt(pool.noTotal);
   const total = yes + no;
-  const pct = total > 0n ? Number((yes * 100n) / total) : 50;
+  const pct = total > 0n ? Number((yes * 100n) / total) : null;
   return (
-    <a className="lp-market" href={`/app#pool=${pool.address}`}>
-      <span className="lp-market-meta">{pool.groupName ?? "Public group"} / {pool.category}</span>
-      <b className="lp-market-q">{pool.question}</b>
-      {total > 0n ? <span className="lp-share"><span>Yes stake share</span><b>{pct}%</b><i aria-hidden="true"><i style={{width: pct + "%"}} /></i></span>
-        : <span className="lp-market-meta">Open for the first stake</span>}
-      <span className="lp-market-foot">{usdc(total.toString(), 2)} test USDC in the pool</span>
-    </a>
+    <tr>
+      <th scope="row">
+        <a href={`/app#pool=${pool.address}`}>{pool.question}</a>
+        <small>{pool.groupName} · {pool.category}</small>
+      </th>
+      <td className="lp-num">{pct === null ? <span className="lp-muted">no stakes</span> : `${pct}%`}</td>
+      <td className="lp-split-cell" aria-label={pct === null ? "No stakes yet" : `Yes ${pct}%, No ${100 - pct}%`}>
+        <span className={"lp-split" + (pct === null ? " empty" : "")}><i style={{ width: `${pct ?? 0}%` }} /></span>
+      </td>
+      <td className="lp-num">{usdc(total, 2)}</td>
+      <td className="lp-num lp-muted">{pool.yesPeople + pool.noPeople}</td>
+      <td className="lp-num lp-muted">{closesIn(pool.closeAt, now)}</td>
+    </tr>
   );
 }
 
+const steps = [
+  ["Ask a question", "Choose who can join, when entries close and what will decide the result.", "closes Sat 14:00 UTC"],
+  ["Back a side", "Yes and No stakes go into one pot. The return moves as people join. See the estimate before you sign.", "Yes 62% · est. 1.6x"],
+  ["Follow the result", "After the objection window, winners share the losing side in proportion to their stake, after any fee. Void or one-sided pools refund stakes.", "paid 15.00 test USDC"],
+];
 const features = [
   ["Your group", "Start a public group or invite friends into a private one. Talk in chat, organise rooms and make your own Yes/No pools."],
   ["A shared ticket", "Combine 2–10 questions. Play solo or split one ticket among up to five owners. Require every pick to be right or let the highest score win. Tied winners split the pot."],
@@ -62,148 +90,178 @@ const receipts = [
   "5dksbeNRceVwMHEeCpM5a7PTdno2bCiqH4JgRyLFwpKnjuz92mXxMv62TgoCaPcHdoYGjyxG9KpBTBztMJcptbrW",
   "3ndaAfkivuUg1jKWmDie7HTpDTt76bhbJrbCDu7vuNCwsWkJcrW1UEWDAHFpNX6q7WRfKrsxEbPv43DoD8v2qEWw",
 ];
+const sources = [
+  [`https://explorer.solana.com/address/${PROGRAM}?cluster=devnet`, "Sledge program on Solana Explorer", short(PROGRAM)],
+  ["https://github.com/SledgeUp/sledge-svm", "Solana program source", "sledge-svm"],
+  ["https://github.com/SledgeUp/sledge-backend", "API and settlement source", "sledge-backend"],
+  ["https://github.com/SledgeUp/sledge-frontend", "App source", "sledge-frontend"],
+];
 
 export default async function Landing() {
   const [stats, explore] = await Promise.all([read<PublicStats>("/stats"), read<ExploreFeed>("/explore")]);
-  const markets = (explore?.pools ?? [])
-    .filter((p) => p.status === "open")
+  // Revalidated every 60 s, so "closes in" is at most a minute stale.
+  const now = Date.now();
+  const open = (explore?.pools ?? []).filter((p) => p.status === "open" && Date.parse(p.closeAt) > now);
+  const markets = [...open]
     .sort((a, b) => Number(BigInt(b.yesTotal) + BigInt(b.noTotal) - (BigInt(a.yesTotal) + BigInt(a.noTotal))))
-    .slice(0, 3);
+    .slice(0, 6);
   const live = (explore?.live ?? []).filter((m) => m.status === "live").length;
   return (
     <div className="lp">
       <LandingForward />
       <header className="lp-nav">
-        <a className="lp-brand" href="/" aria-label="Sledge home">
-          <SledgeMark />
-          <span>sledge</span>
-        </a>
-        <nav className="lp-links" aria-label="Sections">
-          <a href="#how">How it works</a>
-          <a href="#features">Features</a>
-          <a href="#open">Open source</a>
-        </nav>
-        <div className="lp-nav-actions">
-          <ThemeToggle />
-          <a className="lp-button lp-primary" href="/app">
-            Open app
+        <div className="lp-frame lp-nav-inner">
+          <a className="lp-brand" href="/" aria-label="Sledge home">
+            <SledgeMark />
+            <span>sledge</span>
           </a>
+          <nav className="lp-links" aria-label="Sections">
+            <a href="#pools">Open pools</a>
+            <a href="#tickets">Shared tickets</a>
+            <a href="#how">How it works</a>
+            <a href="#features">Features</a>
+            <a href="#open">Open source</a>
+          </nav>
+          <div className="lp-nav-actions">
+            <ThemeToggle />
+            <a className="lp-button lp-primary" href="/app">Open app</a>
+          </div>
         </div>
       </header>
 
-      <main>
-        <section className="lp-hero">
-          <div className="lp-hero-copy">
-            <h1>Call it with<br/>your friends.</h1>
-            <p className="lp-lede">Create prediction pools for your group chat. Back a side on your own, or put several picks on one ticket and split the winnings with friends.</p>
-            <div className="lp-cta">
-              <a className="lp-button lp-primary lp-big" href="/app#/explore">Explore pools</a>
-              <a className="lp-button lp-ghost lp-big" href="#how">How it works</a>
-            </div>
-            <p className="lp-note">Play with test USDC on Solana devnet. Network fees are covered.</p>
+      <main className="lp-frame lp-rails">
+        <section className="lp-hero" aria-labelledby="hero-heading">
+          <a className="lp-badge" href="/stats">
+            <span className="lp-pulse" aria-hidden="true" />
+            <span><b>Live on Solana devnet</b>{stats && <small>{stats.pools.toLocaleString("en-US")} pools · {usdc(stats.volume)} test USDC staked</small>}</span>
+          </a>
+          <Headline as="h1" id="hero-heading" lead="Call it with" rest="your friends." />
+          <p className="lp-lede">Create prediction pools for your group chat. Back a side on your own, or put several picks on one ticket and split the winnings with friends.</p>
+          <div className="lp-cta">
+            <a className="lp-button lp-primary lp-big" href="/app#/explore">Explore pools</a>
+            <a className="lp-button lp-ghost lp-big" href="#how"><span className="lp-play" aria-hidden="true" />How it works</a>
           </div>
-          <div className="lp-photo" aria-hidden="true" />
+          <p className="lp-note">Play with test USDC. Network fees are covered.</p>
         </section>
-        <section className="lp-section lp-board" aria-labelledby="pools-heading">
-          <header><h2 id="pools-heading">Open pools</h2><a href="/app#/explore">See all pools</a></header>
-          {markets.length ? <div className="lp-markets">{markets.map(p => <MarketPreview key={p.id} pool={p} />)}</div> :
-            <p>{explore ? "There are no public pools open for entries right now." : "The live pool list is temporarily unavailable."} <a href="/app#/explore">Open Explore</a></p>}
-          {live > 0 && <a href="/app#/explore">{live} live match {live === 1 ? "room" : "rooms"}</a>}
+
+        <section className="lp-board" id="pools" aria-labelledby="pools-heading">
+          <header>
+            <div>
+              <h2 id="pools-heading">Open pools by stake</h2>
+              <p>{open.length} open{live > 0 && <> · {live} live match {live === 1 ? "room" : "rooms"}</>} · Yes chance, pot and close time · pick a question to back a side</p>
+            </div>
+            <a className="lp-button lp-ghost" href="/app#/explore">All pools</a>
+          </header>
+          {markets.length ? (
+            <div className="lp-table-wrap">
+              <table className="lp-table">
+                <thead>
+                  <tr><th scope="col">Question</th><th scope="col" className="lp-num">Yes chance</th><th scope="col">Stake split</th><th scope="col" className="lp-num">Pot (test USDC)</th><th scope="col" className="lp-num">Stakers</th><th scope="col" className="lp-num">Closes in</th></tr>
+                </thead>
+                <tbody>{markets.map((p) => <PoolRow key={p.id} pool={p} now={now} />)}</tbody>
+              </table>
+            </div>
+          ) : (
+            <p className="lp-empty">{explore ? "There are no public pools open for entries right now." : "The live pool list is temporarily unavailable."} <a href="/app#/explore">Open Explore</a></p>
+          )}
+          <p className="lp-fine">Yes chance is the Yes side’s share of the pot. Winners split the losing side in proportion to their stake.</p>
         </section>
+
         {stats && (
           <section className="lp-stats" aria-label="Live on Solana devnet">
-            <div>
-              <b>{stats.pools.toLocaleString("en-US")}</b>
-              <span>pools created</span>
-            </div>
-            <div>
-              <b>{stats.groups.toLocaleString("en-US")}</b>
-              <span>groups</span>
-            </div>
-            <div>
-              <b>{usdc(stats.volume)}</b>
-              <span>test USDC staked</span>
-            </div>
-            <div>
-              <b>{usdc(stats.paidOut)}</b>
-              <span>test USDC paid out</span>
-            </div>
-            <a href="/stats">Live stats →</a>
+            <div><b>{stats.pools.toLocaleString("en-US")}</b><span>pools created</span></div>
+            <div><b>{stats.groups.toLocaleString("en-US")}</b><span>groups</span></div>
+            <div><b>{usdc(stats.volume)}</b><span>test USDC staked</span></div>
+            <div><b>{usdc(stats.paidOut)}</b><span>test USDC paid out</span></div>
+            <a href="/stats">Live stats <InterfaceIcon name="chevron" /></a>
           </section>
         )}
 
-        <section className="lp-section" id="how">
-          <div className="lp-story">
-            <div>
-              <h2>One ticket.<br/>Two owners.</h2>
-              <p>Pick the results together. Each friend pays their share before entries close. If your ticket wins, each wallet gets its share automatically.</p>
-              <p className="lp-proof">See both payouts from a shared ticket on devnet. Each owner received 5 test USDC.</p>
-              {receipts.map((signature, index) => <a key={signature} href={`https://explorer.solana.com/tx/${signature}?cluster=devnet`} target="_blank" rel="noopener noreferrer">{index ? "Friend’s receipt" : "Host’s receipt"} ↗</a>)}
+        <Rule />
+        <section className="lp-section lp-split-story" id="tickets" aria-labelledby="tickets-heading">
+          <div>
+            <p className="lp-eyebrow">Shared tickets</p>
+            <Headline id="tickets-heading" lead="One ticket." rest="Two owners." />
+            <p className="lp-copy">Pick the results together. Each friend pays their share before entries close. If your ticket wins, each wallet gets its share automatically.</p>
+            <p className="lp-copy lp-small">See both payouts from a shared ticket on devnet. Each owner received 5 test USDC.</p>
+            <div className="lp-chips">
+              {receipts.map((signature, index) => (
+                <a key={signature} className="lp-chip" href={`https://explorer.solana.com/tx/${signature}?cluster=devnet`} target="_blank" rel="noopener noreferrer">
+                  {index ? "friend" : "host"} receipt {short(signature)} ↗
+                </a>
+              ))}
             </div>
-            <TicketExample />
           </div>
-          <h2>How pools work</h2>
+          <TicketExample />
+        </section>
+
+        <Rule />
+        <section className="lp-section" id="how" aria-labelledby="how-heading">
+          <div className="lp-center">
+            <p className="lp-eyebrow">How pools work</p>
+            <Headline id="how-heading" lead="Ask, back, settle." rest="Every step on Solana." />
+          </div>
           <ol className="lp-steps">
-            <li><h3>Ask a question</h3><p>Choose who can join, when entries close and what will decide the result.</p></li>
-            <li><h3>Back a side</h3><p>Yes and No stakes go into one pot. The return moves as people join. See the estimate before you sign.</p></li>
-            <li><h3>Follow the result</h3><p>After the objection window, winners share the losing side in proportion to their stake, after any fee. Void or one-sided pools refund stakes.</p></li>
+            {steps.map(([title, copy, chip], i) => (
+              <li key={title}>
+                <span className="lp-index">{String(i + 1).padStart(2, "0")}</span>
+                <div><h3>{title}</h3><p>{copy}</p></div>
+                <code className="lp-chip">{chip}</code>
+              </li>
+            ))}
           </ol>
         </section>
-        <section className="lp-section" id="features">
-          <h2>Inside Sledge</h2>
+
+        <Rule />
+        <section className="lp-section" id="features" aria-labelledby="features-heading">
+          <div className="lp-intro">
+            <Headline id="features-heading" lead="Inside" rest="Sledge." />
+            <p className="lp-copy">Groups, pools, shared tickets and match rooms in one place, with every stake and payout recorded on Solana devnet.</p>
+          </div>
           <div className="lp-features">{features.map(([title, copy]) => <article key={title}><h3>{title}</h3><p>{copy}</p></article>)}</div>
         </section>
 
-        <section className="lp-section lp-open" id="open">
+        <Rule />
+        <section className="lp-section lp-open" id="open" aria-labelledby="open-heading">
           <div>
-            <h2>Built in the open</h2>
-            <p>
-              Inspect stakes, result proposals and payouts on Solana. For supported football pools, the proposal also records a fingerprint of the evidence.
-            </p>
+            <Headline id="open-heading" lead="Built in" rest="the open." />
+            <p className="lp-copy">Inspect stakes, result proposals and payouts on Solana. For supported football pools, the proposal also records a fingerprint of the evidence.</p>
           </div>
           <ul>
-            <li>
-              <a href={`https://explorer.solana.com/address/${PROGRAM}?cluster=devnet`} target="_blank" rel="noopener noreferrer">
-                Sledge program on Solana Explorer ↗
-              </a>
-            </li>
-            <li>
-              <a href="https://github.com/SledgeUp/sledge-svm" target="_blank" rel="noopener noreferrer">
-                Solana program source ↗
-              </a>
-            </li>
-            <li>
-              <a href="https://github.com/SledgeUp/sledge-backend" target="_blank" rel="noopener noreferrer">
-                API and settlement source ↗
-              </a>
-            </li>
-            <li>
-              <a href="https://github.com/SledgeUp/sledge-frontend" target="_blank" rel="noopener noreferrer">
-                App source ↗
-              </a>
-            </li>
+            {sources.map(([href, label, tag]) => (
+              <li key={href}><a href={href} target="_blank" rel="noopener noreferrer"><span>{label}</span><code>{tag} ↗</code></a></li>
+            ))}
           </ul>
         </section>
 
-        <section className="lp-final">
-          <h2>What’s your group calling next?</h2>
-
-          <a className="lp-button lp-primary lp-big" href="/app">
-            Open app
-            <InterfaceIcon name="chevron" />
-          </a>
+        <Rule />
+        <section className="lp-final" aria-labelledby="final-heading">
+          <div>
+            <Headline id="final-heading" lead="What’s your group" rest="calling next?" />
+            <div className="lp-cta">
+              <a className="lp-button lp-primary lp-big" href="/app">Open app <InterfaceIcon name="chevron" /></a>
+              <a className="lp-button lp-ghost lp-big" href="/stats">See live stats</a>
+            </div>
+          </div>
+          <svg className="lp-art" viewBox="0 0 320 240" aria-hidden="true">
+            <path d="M16 220h288" />
+            <path d="M60 220V92M92 220V92M124 220V92M54 92h36M94 92h36" />
+            <circle cx="244" cy="180" r="38" />
+            <path d="M226 147c13 18 13 48 0 66M262 147c-13 18-13 48 0 66" />
+            <path className="lp-art-path" d="M30 40C120 30 200 70 232 138" />
+          </svg>
         </section>
       </main>
 
       <footer className="lp-footer">
-        <span>Sledge runs on Solana devnet with test USDC. No real money is involved.</span>
-        <nav aria-label="Footer">
-          <a href="/stats">Stats</a>
-          <a href="https://github.com/SledgeUp" target="_blank" rel="noopener noreferrer">
-            GitHub
-          </a>
-          <a href="/app">Open app</a>
-        </nav>
+        <div className="lp-frame lp-footer-inner">
+          <span>Sledge runs on Solana devnet with test USDC. No real money is involved.</span>
+          <nav aria-label="Footer">
+            <a href="/stats">Stats</a>
+            <a href="https://github.com/SledgeUp" target="_blank" rel="noopener noreferrer">GitHub</a>
+            <a href="/app">Open app</a>
+          </nav>
+        </div>
       </footer>
     </div>
   );

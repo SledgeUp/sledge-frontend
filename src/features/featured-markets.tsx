@@ -49,7 +49,6 @@ export function FeaturedMarkets({ pools, now, onCreateGroup, onOpen }: {
   const current = Math.max(0, slides.findIndex((pool) => (pool?.id ?? null) === marketId));
   const market = slides[current];
   const art = market ? artworkFor(market) : "intro";
-  const hasCrest = clubArtwork.some((entry) => entry.art === art);
   const title = market?.question ?? "What’s your call?";
   const move = (by: number) => setMarketId(slides[(current + by + slides.length) % slides.length]?.id ?? null);
   const nextId = slides[(current + 1) % slides.length]?.id ?? null;
@@ -94,7 +93,6 @@ export function FeaturedMarkets({ pools, now, onCreateGroup, onOpen }: {
           const dy = end.clientY - start.y;
           if (Math.abs(dx) > 54 && Math.abs(dx) > 1.5 * Math.abs(dy)) move(dx < 0 ? 1 : -1);
         }}>
-        {hasCrest && <div className="feature-crest" aria-hidden="true" />}
         <div className="feature-copy">
           {market && <div className="feature-context">
             <span className="feature-dot" />
