@@ -1,0 +1,107 @@
+/* Monochrome layer, loaded after the other sheets: Space Grotesk headlines, Inter text,
+   Plex Mono figures, hairline borders, flat surfaces. Green and red stay for Yes / No only. */
+
+/* ---- Type ---------------------------------------------------------------------------------- */
+.product-brand span { font: 500 1.45rem/1 var(--font-display), sans-serif; letter-spacing: -.04em; }
+.product-shell :is(.chan-title, .sheet-header h2, .group-cover h2, .directory-intro h2),
+.home .section-head h2, .feature-ticket > strong, .room-cover h2 { font-family: var(--font-display), var(--font-sans), sans-serif; font-weight: 500; }
+.home .section-head h2 { font-size: 1.75rem; letter-spacing: -.045em; }
+.product-shell .directory-intro h2 { font-weight: 500; letter-spacing: -.055em; }
+.eyebrow { font-family: var(--mono); font-weight: 500; letter-spacing: .06em; }
+:is(.pm-foot, .pm-chance b, .pm-yes span, .pm-no span, .pm-mini-chance, .odds-now, .odds-tip b, .stake-review b,
+  .market-total, .resolution-events time, .resolution-panel code, .ops-evidence, .ticket-track i, .feature-split b) {
+  font-family: var(--mono); font-variant-numeric: tabular-nums;
+}
+.product-shell .pm-title { font-weight: 600; letter-spacing: -.01em; }
+
+/* ---- Controls ------------------------------------------------------------------------------ */
+.button { font-weight: 500; }
+.button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.product-actions .button { border-radius: 4px; min-height: 40px; }
+.product-actions .product-create { background: var(--elev); border-color: var(--border-strong); color: var(--ink); }
+.product-actions .product-create:hover:not(:disabled) { border-color: var(--ink); background: var(--elev); }
+.theme-toggle { width: 40px; height: 40px; border-radius: 6px; border-color: var(--border-strong); background: transparent; }
+.theme-toggle:hover { background: var(--hover); color: var(--ink); }
+.chip, .explore-toolbar .chip, .market-search { border-radius: 4px; }
+.chip.selected { background: var(--ink); border-color: var(--ink); color: var(--main); }
+.product-tabs button { font-weight: 500; }
+.product-tabs button:hover, .product-tabs button[aria-current] { color: var(--ink); }
+.product-tabs button[aria-current]::after { height: 2px; border-radius: 0; }
+.product-count { border-radius: 4px; font-family: var(--mono); font-size: .7rem; }
+.feature-picks button, .feature-copy > button { border-radius: 4px; }
+.product-shell .pm-yes, .product-shell .pm-no { border-radius: 4px; font-weight: 600; }
+.select-trigger, .select-list { border-radius: 4px; }
+.select-option { border-radius: 3px; }
+.select-list { box-shadow: 0 12px 32px light-dark(#0000001f, #00000080); }
+:focus-visible { outline-color: var(--ink); }
+
+/* ---- Surfaces: flat, hairline, ink on hover -------------------------------------------------- */
+.product-header { background: color-mix(in srgb, var(--main) 92%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+.product-shell .pm-card { box-shadow: none; border-radius: 6px; }
+.product-shell .pm-card:hover { border-color: var(--ink); }
+.pm-chance { background: conic-gradient(var(--yes) calc(var(--pct) * 1%), var(--no-line) 0); }
+.product-shell .sheet { border-radius: 8px; box-shadow: 0 24px 64px light-dark(#00000024, #000000a0); }
+.toast { box-shadow: 0 10px 28px light-dark(#0000001f, #00000090); }
+.feature-ticket { background: var(--elev); border-radius: 6px; }
+button.feature-ticket:hover { background: var(--elev); border-color: var(--ink); }
+.ticket-track i { border-radius: 3px; border-color: var(--border-strong); }
+.ticket-end { border-top-style: solid; border-top-color: var(--border); }
+.feature-groups { border-radius: 6px; }
+.feature-groups:hover, .groups-directory .group-item:hover { border-color: var(--ink); }
+.group-stack i { background: var(--elev2); color: var(--ink); }
+.group-stack i + i { background: var(--hover); color: var(--ink); }
+.group-stack i:nth-child(3) { background: var(--border); color: var(--ink); }
+.directory-intro, .product-shell .group-cover { background: var(--elev); border: 1px solid var(--border); border-radius: 6px; }
+.groups-directory .group-item { border-radius: 6px; }
+.group-emblem { border-radius: 4px; }
+.market-order { border: 1px solid var(--border); border-top: 2px solid var(--ink); }
+.stream-side > .callout, .stream-side .stream-bet, .stream-leaders, .live-score, .stream-chat { border-radius: 6px; }
+.live-score { background: var(--elev); }
+.live-score .ball { border-radius: 4px; font-family: var(--mono); font-weight: 500; }
+.live-score .ball.extra { background: var(--hover); }
+.live-score-runs b { font-family: var(--font-display), sans-serif; font-weight: 500; }
+.stream-thumb { background: linear-gradient(135deg, #262626, #141414); }
+.odds-tip { border-radius: 4px; box-shadow: 0 6px 18px light-dark(#0000001a, #00000080); }
+
+/* ---- Featured market: a hairline card with a faint ruler instead of photos and crests -------- */
+.feature-pick, .feature-pick[data-art] { color: var(--ink); border: 1px solid var(--border); border-radius: 6px; background: var(--elev); }
+.feature-pick[data-art]::after { content: none; }
+.feature-pick[data-art]::before {
+  content: ""; position: absolute; inset: 0 0 0 40%; z-index: -1; pointer-events: none;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 39px, var(--border) 39px 40px),
+    repeating-linear-gradient(0deg, transparent 0 39px, var(--border) 39px 40px);
+  -webkit-mask-image: radial-gradient(ellipse 70% 80% at 78% 50%, #000 10%, transparent 75%);
+  mask-image: radial-gradient(ellipse 70% 80% at 78% 50%, #000 10%, transparent 75%);
+}
+.feature-context { color: var(--muted); font-weight: 500; }
+.feature-dot { background: var(--yes); box-shadow: 0 0 0 3px var(--yes-soft); }
+.product-shell .feature-copy h2 { font-style: normal; font-weight: 500; letter-spacing: -.05em; }
+.feature-copy > p { color: var(--muted); }
+.feature-pick button:focus-visible { outline-color: var(--ink); }
+.feature-yes { background: var(--yes-soft); color: var(--yes); }
+.feature-no { background: var(--no-soft); color: var(--no); }
+.feature-yes:hover { background: var(--yes); color: var(--yes-ink); }
+.feature-no:hover { background: var(--no); color: var(--no-ink); }
+.feature-copy > button.feature-yes { background: var(--accent); color: var(--accent-ink); }
+.feature-copy > button.feature-yes:hover { background: var(--accent-hover); }
+.feature-picks .feature-info { color: var(--ink); }
+.feature-split .sledge-bar { background: var(--no); }
+.feature-split .sledge-bar > span { background: var(--yes); }
+.feature-split .sledge-bar.unfunded { background: var(--border); }
+.feature-split > div:last-child { color: var(--muted); }
+.feature-split b { color: var(--ink); }
+
+/* ---- Event photos stay, but in greyscale under a neutral veil ------------------------------- */
+dialog.sheet.market-screen.market-photo {
+  --veil-top: light-dark(#fcfcfce0, #0a0a0a8f);
+  --veil-mid: light-dark(#fcfcfcf7, #0a0a0ad9);
+  background-blend-mode: normal, luminosity;
+}
+.stage-photo { border-radius: 8px; background-blend-mode: normal, luminosity; }
+.product-shell .room-cover:is(.photo-cricket, .photo-football, .photo-europe) {
+  background: linear-gradient(90deg, #0a0a0af2 5%, #0a0a0ac7 62%, #0a0a0a80), var(--event-photo) 70% 48% / cover no-repeat, #0a0a0a;
+  background-blend-mode: normal, luminosity;
+  color: #fafafa;
+}
+.product-shell .room-cover:is(.photo-cricket, .photo-football, .photo-europe) p { color: #d4d4d4; }

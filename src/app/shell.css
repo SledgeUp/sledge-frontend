@@ -57,7 +57,7 @@
 }
 .rail-item:hover,
 .rail-item.active {
-  border-radius: 16px;
+  border-radius: 8px;
 }
 .rail-item:hover::before {
   height: 20px;
@@ -79,7 +79,7 @@
 .rail-logo {
   width: 30px;
   height: 30px;
-  border-radius: 9px;
+  border-radius: 6px;
   background: var(--accent);
   color: var(--accent-ink);
   display: grid;
@@ -175,7 +175,7 @@
   z-index: 30;
   background: var(--elev);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 6px;
   padding: 6px;
   box-shadow: 0 12px 30px #24154520;
   display: grid;
@@ -187,7 +187,7 @@
   color: var(--ink-soft);
   text-align: left;
   padding: 8px 10px;
-  border-radius: 5px;
+  border-radius: 4px;
   font-size: 14px;
   font-weight: 500;
 }
@@ -241,7 +241,7 @@
   background: transparent;
   color: var(--muted);
   padding: 6px 8px;
-  border-radius: 6px;
+  border-radius: 4px;
   font-weight: 500;
   font-size: 15px;
   text-align: left;
@@ -346,7 +346,7 @@
   gap: 8px;
   background: rgba(255, 59, 59, 0.1);
   border: 1px solid rgba(255, 59, 59, 0.4);
-  border-radius: 8px;
+  border-radius: 6px;
   padding: 6px 8px;
   margin-bottom: 8px;
   font-size: 13px;
@@ -448,7 +448,7 @@
   align-items: center;
   gap: 16px;
   padding: 22px 24px;
-  border-radius: 16px;
+  border-radius: 8px;
   background: var(--elev);
   border: 1px solid var(--border);
   margin-bottom: 16px;
@@ -493,7 +493,7 @@
 }
 .stream-thumb {
   aspect-ratio: 16 / 9;
-  border-radius: 10px;
+  border-radius: 6px;
   background:
     radial-gradient(circle at 30% 30%, rgba(255, 59, 59, 0.25), transparent 60%),
     linear-gradient(135deg, #2a1d22, #16171a);
@@ -524,7 +524,7 @@
 .pm-card {
   background: var(--elev);
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: 8px;
   padding: 14px;
   display: flex;
   flex-direction: column;
@@ -657,7 +657,7 @@ button.pm-title:hover {
 .pm-yes,
 .pm-no {
   border: 0;
-  border-radius: 8px;
+  border-radius: 6px;
   padding: 10px;
   font-weight: 700;
   display: flex;
@@ -861,7 +861,7 @@ button.pm-title:hover {
   display: none;
   background: var(--elev);
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: 4px;
   padding: 2px;
 }
 .chat-actions .icon {
@@ -884,7 +884,7 @@ button.pm-title:hover {
 .embed-card {
   border-left: 4px solid var(--accent);
   background: var(--elev);
-  border-radius: 4px 10px 10px 4px;
+  border-radius: 4px 6px 6px 4px;
   padding: 12px 14px;
   display: grid;
   gap: 6px;
@@ -912,7 +912,7 @@ button.pm-title:hover {
   align-items: flex-end;
   gap: 8px;
   background: var(--elev2);
-  border-radius: 10px;
+  border-radius: 6px;
   padding: 8px 8px 8px 14px;
 }
 .chat-input textarea {
@@ -934,7 +934,7 @@ button.pm-title:hover {
   gap: 12px;
   background: var(--elev);
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: 6px;
   padding: 10px 14px;
 }
 .room-channel { display: flex; flex: 1; flex-direction: column; min-height: 0; }
@@ -945,7 +945,7 @@ button.pm-title:hover {
   border-bottom: 1px solid var(--border);
 }
 .room-tabs button {
-  padding: 0 14px; min-height: 42px; border: 0; border-radius: 7px;
+  padding: 0 14px; min-height: 42px; border: 0; border-radius: 4px;
   background: transparent; color: var(--muted); font-weight: 650;
 }
 .room-tabs button[aria-selected="true"] { background: var(--accent-soft); color: var(--accent); }
@@ -955,7 +955,7 @@ button.pm-title:hover {
 .room-pools-panel { overflow: auto; padding: 16px; }
 .room-pool-link {
   display: inline-flex; align-items: baseline; gap: 8px; margin-top: 5px; padding: 7px 9px;
-  max-width: 100%; border: 1px solid var(--border); border-radius: 7px;
+  max-width: 100%; border: 1px solid var(--border); border-radius: 4px;
   background: var(--elev); color: var(--ink); text-align: left; font-size: .85rem;
   overflow-wrap: anywhere;
 }
@@ -1016,7 +1016,7 @@ button.pm-title:hover {
   padding: 32px;
   background: var(--elev);
   border: 1px solid var(--border);
-  border-radius: 16px;
+  border-radius: 8px;
 }
 .stage-icon {
   font-size: 44px;
@@ -1047,7 +1047,7 @@ button.pm-title:hover {
   background: transparent;
   color: var(--muted);
   padding: 6px 8px;
-  border-radius: 6px;
+  border-radius: 4px;
   text-align: left;
 }
 .member-row:hover {
@@ -1070,14 +1070,14 @@ button.pm-title:hover {
   margin: 2px 8px 6px 44px;
   background: var(--elev);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 6px;
   padding: 4px;
   display: grid;
 }
 
 /* ------------------------------------------------------------------ sheets + misc */
 .dapp .sheet {
-  border-radius: 14px;
+  border-radius: 8px;
 }
 .dapp .sledge-section {
   border: 0;
@@ -1183,7 +1183,7 @@ button.pm-title:hover {
     width: 100%;
     max-width: 100%;
     margin: auto 0 0;
-    border-radius: 16px 16px 0 0;
+    border-radius: 8px 8px 0 0;
     max-height: 92dvh;
   }
   .pane {
