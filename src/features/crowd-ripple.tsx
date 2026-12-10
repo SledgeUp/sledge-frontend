@@ -7,7 +7,6 @@ const palettes = {
   light: ["rgba(57,66,65,.13)", "rgba(57,66,65,.25)", "rgba(32,106,91,.40)", "rgba(148,81,56,.34)"],
 } as const;
 
-const introDuration = 3.8;
 const rippleRadius = 210;
 
 export function CrowdRipple() {
@@ -37,9 +36,7 @@ export function CrowdRipple() {
       context.clearRect(0, 0, width, height);
       const dots = [new Path2D(), new Path2D(), new Path2D(), new Path2D()] as const;
       const step = width < 620 ? 14 : 17;
-      const drift = Math.min(elapsed, introDuration);
-      // Ease the opening wave to rest. A pointer can wake the field again.
-      const phase = drift - drift * drift / (2 * introDuration);
+      const phase = elapsed * 0.65;
       for (let row = 0, y = -16; y < height + 25; row++, y += step) {
         for (let x = -16; x < width + 25; x += step) {
           const ux = x / width;
@@ -81,8 +78,7 @@ export function CrowdRipple() {
       pointer.strength *= Math.exp(-delta * 3.6);
       if (pointer.strength < 0.012) pointer.strength = 0;
       paint();
-      if (elapsed < introDuration || pointer.strength) schedule();
-      else lastFrame = undefined;
+      schedule();
     }
 
     function updateMotion() {
@@ -95,7 +91,7 @@ export function CrowdRipple() {
       }
       if (visible && !document.hidden) {
         paint();
-        if (elapsed < introDuration || pointer.strength) schedule();
+        schedule();
       }
     }
 
