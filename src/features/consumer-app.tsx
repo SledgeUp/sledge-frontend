@@ -565,6 +565,10 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
     }
     setModal(null);
   };
+  const openGroupSheet = (sheet: "invite" | "edit-group" | "create-room") => {
+    if (drawer) closeDrawer();
+    setModal(sheet);
+  };
   const go = (next: Nav) => {
     setMarket(null);
     setModal(null);
@@ -2126,9 +2130,9 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
                   studioLive={!!studioLive && studio?.group.id === shownGroup.id}
                   practiceEnabled={practiceEnabled}
                   onChannel={(channel) => go({ view: "group", groupId: shownGroup.id, channel })}
-                  onInvite={() => setModal("invite")}
-                  onEdit={() => setModal("edit-group")}
-                  onCreateRoom={() => setModal("create-room")}
+                  onInvite={() => openGroupSheet("invite")}
+                  onEdit={() => openGroupSheet("edit-group")}
+                  onCreateRoom={() => openGroupSheet("create-room")}
                 />
               ) : (
                 <div className="side-scroll">

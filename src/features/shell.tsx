@@ -2,7 +2,7 @@
 // The Discord-style shell: a rail of groups on the far left, a channel list for the open group
 // (or the home list), the main column, and a members panel. Navigation lives in the URL hash
 // (#/g/<id>/<channel>) so a reload or a shared link lands in the same place.
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { request, type ChatHead, type Group, type GroupDetail, type Profile, type StreamSummary } from "@vertigo/consumer-contracts";
 import { onSolanaAccount, solanaCluster, solanaConfigured } from "../lib/solana-wallet";
 import { short } from "./sledge";
@@ -268,25 +268,10 @@ export function ChannelSidebar({
   onEdit: () => void;
   onCreateRoom: () => void;
 }) {
-  const [menu, setMenu] = useState(false);
-  const menuRef = useRef<HTMLDivElement>(null);
   const canManage = group.role === "owner" || group.role === "host";
   const member = !!group.role;
-  useEffect(() => {
-    if (!menu) return;
-    const close = (e: MouseEvent) => {
-      if (!menuRef.current?.contains(e.target as Node)) setMenu(false);
-    };
-    const esc = (e: globalThis.KeyboardEvent) => e.key === "Escape" && setMenu(false);
-    document.addEventListener("mousedown", close);
-    document.addEventListener("keydown", esc);
-    return () => {
-      document.removeEventListener("mousedown", close);
-      document.removeEventListener("keydown", esc);
-    };
-  }, [menu]);
   const key = channel ? channelKey(channel) : "";
-  const ch = (c: Channel, icon: string, label: string, extra?: React.ReactNode) => (
+  const ch = (c: Channel, icon: ReactNode, label: string, extra?: ReactNode) => (
     <button
       className={"channel" + (key === channelKey(c) ? " active" : "")}
       data-channel={channelKey(c)}
@@ -300,14 +285,10 @@ export function ChannelSidebar({
       {extra}
     </button>
   );
-  const pick = (fn: () => void) => () => {
-    setMenu(false);
-    fn();
-  };
   return (
     <div className="side-scroll">
-      <div className="group-menu group-identity" ref={menuRef}>
-        <button className="side-header group-header" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu((m) => !m)}>
+      <div className="group-identity">
+        <div className="side-header group-header">
           <span className="group-emblem" aria-hidden="true">{initials(group.name)}</span>
           <span className="group-identity-copy">
             <b>{group.name}</b>
@@ -316,32 +297,7 @@ export function ChannelSidebar({
               {group.members.length > 0 && ` · ${group.members.length} ${group.members.length === 1 ? "member" : "members"}`}
             </small>
           </span>
-          <span aria-hidden>{menu ? "×" : "▾"}</span>
-        </button>
-        {menu && (
-          <div className="menu" role="menu">
-            {canManage && (
-              <button role="menuitem" className="menu-item accent" onClick={pick(onInvite)}>
-                Invite people
-              </button>
-            )}
-            {member && (
-              <button role="menuitem" className="menu-item" onClick={pick(() => onChannel({ kind: "settings" }))}>
-                Group settings
-              </button>
-            )}
-            {canManage && (
-              <button role="menuitem" className="menu-item" onClick={pick(onEdit)}>
-                Edit group
-              </button>
-            )}
-            {canManage && (
-              <button role="menuitem" className="menu-item" onClick={pick(onCreateRoom)}>
-                Create room
-              </button>
-            )}
-          </div>
-        )}
+        </div>
       </div>
       <div className="channel-list">
         {ch(GENERAL, "#", "Group chat")}
@@ -352,17 +308,14 @@ export function ChannelSidebar({
             {ch({ kind: "parlays" }, "▤", "Parlays")}
           </>
         )}
-        {(group.rooms.length > 0 || canManage) && (
-          <p className="channel-cat">
-            Rooms
-            {canManage && (
-              <button className="cat-add" aria-label="Create room" title="Create room" onClick={onCreateRoom}>
-                ＋
-              </button>
-            )}
-          </p>
-        )}
+        {(group.rooms.length > 0 || canManage) && <p className="channel-cat">Rooms</p>}
         {group.rooms.map((r) => ch({ kind: "room", roomId: r.id }, "#", r.name))}
+        {canManage && (
+          <button type="button" className="channel" onClick={onCreateRoom}>
+            <span className="channel-icon"><InterfaceIcon name="plus" /></span>
+            <span className="channel-name">Create room</span>
+          </button>
+        )}
         {solanaConfigured && member && (
           <>
             <p className="channel-cat">Stage</p>
@@ -385,6 +338,24 @@ export function ChannelSidebar({
         )}
         {practiceEnabled && member && ch({ kind: "practice" }, "◇", "practice")}
         {!solanaConfigured && member && ch({ kind: "slips" }, "▤", "slips")}
+        {member && (
+          <section className="group-management" aria-label={canManage ? "Manage group" : "Group preferences"}>
+            <p className="channel-cat">{canManage ? "Manage group" : "Preferences"}</p>
+            {canManage && (
+              <button type="button" className="channel" onClick={onInvite}>
+                <span className="channel-icon"><InterfaceIcon name="invite" /></span>
+                <span className="channel-name">Invite people</span>
+              </button>
+            )}
+            {ch({ kind: "settings" }, <InterfaceIcon name="settings" />, "Group settings")}
+            {canManage && (
+              <button type="button" className="channel" onClick={onEdit}>
+                <span className="channel-icon"><InterfaceIcon name="edit" /></span>
+                <span className="channel-name">Edit group</span>
+              </button>
+            )}
+          </section>
+        )}
       </div>
     </div>
   );

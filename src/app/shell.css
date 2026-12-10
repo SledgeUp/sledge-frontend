@@ -153,34 +153,6 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.group-menu {
-  position: relative;
-}
-.group-header {
-  width: 100%;
-  border: 0;
-  background: transparent;
-  color: var(--ink);
-  text-align: left;
-}
-.group-header:hover,
-.group-header[aria-expanded="true"] {
-  background: var(--hover);
-}
-.menu {
-  position: absolute;
-  left: 8px;
-  right: 8px;
-  top: 52px;
-  z-index: 30;
-  background: var(--elev);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 6px;
-  box-shadow: 0 12px 30px #24154520;
-  display: grid;
-  gap: 2px;
-}
 .menu-item {
   border: 0;
   background: transparent;
@@ -219,17 +191,6 @@
 }
 .channel-list > .channel-cat:first-child {
   margin-top: 8px;
-}
-.cat-add {
-  border: 0;
-  background: transparent;
-  color: var(--faint);
-  font-size: 15px;
-  padding: 0 2px;
-  line-height: 1;
-}
-.cat-add:hover {
-  color: var(--ink);
 }
 .channel {
   display: flex;

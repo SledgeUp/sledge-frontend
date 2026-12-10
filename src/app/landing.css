@@ -151,8 +151,24 @@ a.lp-chip:hover { border-color: var(--ink); color: var(--ink); }
 .lp-final { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, .8fr); gap: 32px; align-items: center; padding: clamp(48px, 7vw, 88px) clamp(20px, 3vw, 32px); }
 .lp-final .lp-head { font-size: clamp(2.4rem, 5.4vw, 4.2rem); margin-bottom: 30px; }
 .lp-final .lp-cta { justify-content: flex-start; }
-.lp-art { width: 100%; max-width: 340px; justify-self: end; fill: none; stroke: var(--border-strong); stroke-width: 1.25; }
-.lp-art-path { stroke-dasharray: 3 6; stroke: var(--muted); }
+.lp-cricket { position: relative; width: min(100%, 365px); justify-self: end; }
+.lp-art { display: block; width: 100%; fill: none; stroke: var(--border-strong); stroke-width: 1.25; }
+.lp-art-path { stroke: var(--muted); stroke-dasharray: 2 6; stroke-linecap: round; opacity: .42; }
+.lp-cricket-ball, .lp-cricket-flight, .lp-cricket-dust { stroke: var(--ink); stroke-linecap: round; }
+.lp-cricket-flight, .lp-cricket-dust { opacity: 0; }
+.lp-cricket-ball circle { fill: var(--main); }
+.lp-cricket-stitch { stroke-dasharray: 1 2.5; opacity: .5; }
+.lp-cricket-shadow { fill: var(--ink); stroke: none; }
+.lp-cricket-trigger {
+  position: absolute; width: max(15%, 44px); aspect-ratio: 1; padding: 0;
+  transform: translate(-50%, -50%); border: 0; border-radius: 50%; background: transparent;
+}
+.lp-cricket-trigger[aria-disabled="true"] { cursor: default; }
+@media (hover: hover) {
+  .lp-cricket-trigger:hover:not([aria-disabled]) { box-shadow: 0 0 0 3px color-mix(in srgb, var(--ink) 20%, transparent); }
+}
+.lp-cricket-trigger:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
+@media (max-width: 700px) { .lp-cricket { justify-self: center; } }
 
 /* Footer */
 .lp-footer { border-top: 1px solid var(--border); }

@@ -297,7 +297,10 @@ button.feature-ticket:hover { background: var(--elev2); border-color: var(--acce
   height: auto; min-height: 67px; padding: 9px; border-radius: 8px;
   border: 1px solid var(--border); background: var(--elev2); justify-content: flex-start;
 }
-.group-identity .menu { top: 80px; }
+.group-management { margin-top: 14px; padding-top: 4px; border-top: 1px solid var(--border); }
+.group-management .channel-cat { margin-top: 6px; }
+.group-workspace .channel-icon svg { display: block; width: 17px; height: 17px; }
+@media (max-width: 760px) { .group-workspace .channel { min-height: 44px; } }
 .group-emblem {
   width: 35px; height: 35px; flex-shrink: 0; display: grid; place-items: center;
   background: var(--accent); color: var(--accent-ink); border-radius: 6px; font-size: .74rem; font-weight: 750;

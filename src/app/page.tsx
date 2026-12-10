@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import type { ExploreFeed, ExplorePool, PublicStats } from "@vertigo/consumer-contracts";
 import { API_URL } from "../lib/backend";
+import { CricketJump } from "../features/cricket-jump";
 import { CrowdRipple } from "../features/crowd-ripple";
 import { LandingForward } from "../features/landing-forward";
 import { InterfaceIcon, SledgeMark } from "../features/interface-icon";
@@ -245,13 +246,7 @@ export default async function Landing() {
               <a className="lp-button lp-ghost lp-big" href="/stats">See live stats</a>
             </div>
           </div>
-          <svg className="lp-art" viewBox="0 0 320 240" aria-hidden="true">
-            <path d="M16 220h288" />
-            <path d="M60 220V92M92 220V92M124 220V92M54 92h36M94 92h36" />
-            <circle cx="244" cy="180" r="38" />
-            <path d="M226 147c13 18 13 48 0 66M262 147c-13 18-13 48 0 66" />
-            <path className="lp-art-path" d="M30 40C120 30 200 70 232 138" />
-          </svg>
+          <CricketJump />
         </section>
       </main>
 
