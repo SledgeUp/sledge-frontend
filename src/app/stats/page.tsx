@@ -1,50 +1,94 @@
 import type { Metadata } from "next";
-import { publicStats } from "../../lib/backend";
+import { SledgeMark } from "../../features/interface-icon";
+import { ThemeToggle } from "../../features/theme-toggle";
+import { publicExplore, publicStats } from "../../lib/backend";
+import "./stats.css";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Sledge · Live stats",
-  description: "Wallets, groups, pools, parlays and payouts on Sledge, settled on Solana.",
+  description: "Open pools and cumulative activity on Sledge’s Solana test network.",
 };
 
-const usdc = (minor: string) => {
-  const v = BigInt(minor);
-  const whole = v / 1_000_000n;
-  return `${whole.toLocaleString("en-US")}.${((v % 1_000_000n) / 10_000n).toString().padStart(2, "0")}`;
-};
+const count = new Intl.NumberFormat("en-US");
+const updated = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit",
+  timeZone: "UTC", timeZoneName: "short",
+});
+
+function usdc(minor: string) {
+  const cents = (BigInt(minor) + 5_000n) / 10_000n;
+  return `${count.format(cents / 100n)}.${String(cents % 100n).padStart(2, "0")}`;
+}
 
 export default async function StatsPage() {
-  const s = await publicStats();
+  const [stats, explore] = await Promise.all([publicStats(), publicExplore()]);
+  const now = Date.now();
+  const openPublic = explore?.pools.filter(
+    (pool) => pool.status === "open" && Date.parse(pool.closeAt) > now,
+  ).length;
+  const network = stats?.cluster ?? "devnet";
+
   return (
-    <main className="pool-landing stats-page">
-      <div className="pool-landing-card">
-        <span className="eyebrow">Sledge · Solana {s?.cluster ?? ""}</span>
-        <h1>Live stats</h1>
-        {!s ? (
-          <p className="muted">Stats are unavailable right now.</p>
-        ) : (
+    <div className="stats-view">
+      <header className="stats-nav">
+        <div className="stats-frame stats-nav-inner">
+          <a className="stats-brand" href="/" aria-label="Sledge home"><SledgeMark />sledge</a>
+          <div className="stats-nav-actions">
+            <ThemeToggle />
+            <a className="stats-button" href="/app">Open app</a>
+          </div>
+        </div>
+      </header>
+      <main className="stats-frame">
+        <header className="stats-heading">
+          <div>
+            <h1>Live stats</h1>
+            <p>See what’s open today and how much activity Sledge has recorded over time.</p>
+          </div>
+          <div className="stats-network">
+            <span>Solana {network}</span>
+            {stats && <time dateTime={stats.asOf}>Updated {updated.format(new Date(stats.asOf))}</time>}
+          </div>
+        </header>
+
+        <dl className="stats-overview">
+          <div>
+            <dt>Confirmed pools</dt>
+            <dd className="stats-number">{stats ? count.format(stats.pools) : "—"}</dd>
+            <dd>All time, across public and private groups. Includes closed pools and match-room replays.</dd>
+          </div>
+          <div>
+            <dt>Open in Explore</dt>
+            <dd className="stats-number">{openPublic === undefined ? "—" : count.format(openPublic)}</dd>
+            <dd>{openPublic === undefined ? "The public feed is temporarily unavailable." : "Public pools accepting entries in the Explore feed."}</dd>
+            <dd><a href="/app#/explore">Browse public pools</a></dd>
+          </div>
+        </dl>
+
+        {stats ? (
           <>
-            <div className="stat-grid">
-              <div><strong>{s.wallets}</strong><span>Verified wallets</span></div>
-              <div><strong>{s.groups}</strong><span>Groups ({s.publicGroups} public)</span></div>
-              <div><strong>{s.pools}</strong><span>Pools ({s.livePools} live micro-pools)</span></div>
-              <div><strong>{s.parlays}</strong><span>Parlays</span></div>
-              <div><strong>{s.stakes + s.tickets}</strong><span>Stakes and tickets</span></div>
-              <div><strong>{usdc(s.volume)}</strong><span>Test USDC staked</span></div>
-              <div><strong>{usdc(s.paidOut)}</strong><span>Test USDC paid out by the program</span></div>
-              <div><strong>{s.liveMatches}</strong><span>Live match rooms</span></div>
-            </div>
-            <p className={"small " + (s.relayer.low ? "sheet-error" : "muted")}>
-              Fee relayer {s.relayer.address.slice(0, 4)}…{s.relayer.address.slice(-4)}: {s.relayer.sol} SOL
-              {s.relayer.low ? " · low, top it up" : ""}. Users never need SOL; the relayer pays network fees.
-            </p>
-            <p className="small muted">Updated {new Date(s.asOf).toUTCString()}. Devnet with test USDC only.</p>
+            <section className="stats-section" aria-labelledby="activity-heading">
+              <h2 id="activity-heading">Activity over time</h2>
+              <dl className="stats-ledger">
+                <div><dt>Test USDC staked</dt><dd>{usdc(stats.volume)}</dd></div>
+                <div><dt>Test USDC paid out on Solana</dt><dd>{usdc(stats.paidOut)}</dd></div>
+                <div><dt>Pool stakes</dt><dd>{count.format(stats.stakes)}</dd></div>
+                <div><dt>Parlay tickets</dt><dd>{count.format(stats.tickets)}</dd></div>
+                <div><dt>Parlays created</dt><dd>{count.format(stats.parlays)}</dd></div>
+                <div><dt>Match-room pools <small>Included in confirmed pools</small></dt><dd>{count.format(stats.livePools)}</dd></div>
+                <div><dt>Groups <small>{count.format(stats.publicGroups)} public</small></dt><dd>{count.format(stats.groups)}</dd></div>
+                <div><dt>Linked Solana wallets</dt><dd>{count.format(stats.wallets)}</dd></div>
+                <div><dt>Match rooms created</dt><dd>{count.format(stats.liveMatches)}</dd></div>
+              </dl>
+            </section>
+            <footer className="stats-footer">
+              <p>All amounts use test USDC. Sledge sponsors network fees through its <a href={`https://explorer.solana.com/address/${stats.relayer.address}?cluster=${encodeURIComponent(network)}`}>fee relayer</a>.</p>
+              <p className={stats.relayer.low ? "stats-low" : undefined}>Relayer balance · {count.format(stats.relayer.sol)} SOL{stats.relayer.low ? " · Low balance" : ""}</p>
+            </footer>
           </>
-        )}
-        <a className="button primary" href="/app">
-          Open Sledge
-        </a>
-      </div>
-    </main>
+        ) : <p className="stats-unavailable">Cumulative stats are temporarily unavailable. <a href="/stats">Retry</a></p>}
+      </main>
+    </div>
   );
 }

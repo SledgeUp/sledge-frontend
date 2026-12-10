@@ -2067,33 +2067,6 @@ button.onboard-step:hover { background: var(--hover); }
   display: grid;
   gap: 4px;
 }
-.stat-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 10px;
-  margin: 16px 0;
-}
-.stat-grid div {
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 12px;
-  display: grid;
-  gap: 4px;
-  background: var(--panel2);
-}
-.stat-grid strong {
-  font-size: 1.5rem;
-  color: var(--green);
-  font-variant-numeric: tabular-nums;
-}
-.stat-grid span {
-  font-size: 0.8rem;
-  color: var(--muted);
-}
-.stats-page .pool-landing-card {
-  max-width: 760px;
-}
-
 /* Live streams */
 .sheet.stream-sheet {
   width: min(1200px, 96vw);
