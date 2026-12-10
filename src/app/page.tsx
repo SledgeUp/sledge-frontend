@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import type { ExploreFeed, ExplorePool, PublicStats } from "@vertigo/consumer-contracts";
 import { API_URL } from "../lib/backend";
+import { CrowdRipple } from "../features/crowd-ripple";
 import { LandingForward } from "../features/landing-forward";
 import { InterfaceIcon, SledgeMark } from "../features/interface-icon";
 import { ThemeToggle } from "../features/theme-toggle";
@@ -131,6 +132,7 @@ export default async function Landing() {
 
       <main className="lp-frame lp-rails">
         <section className="lp-hero" aria-labelledby="hero-heading">
+          <CrowdRipple />
           <a className="lp-badge" href="/stats">
             <span className="lp-pulse" aria-hidden="true" />
             <span><b>Live on Solana devnet</b>{stats && <small>{stats.pools.toLocaleString("en-US")} pools · {usdc(stats.volume)} test USDC staked</small>}</span>
