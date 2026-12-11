@@ -18,7 +18,8 @@ export type Channel =
   | { kind: "settings" }
   | { kind: "practice" }
   | { kind: "slips" }
-  | { kind: "host" };
+  | { kind: "host" }
+  | { kind: "matchdays"; roomId?: string };
 export type Nav =
   | { view: "home" }
   | { view: "discover" }
@@ -74,7 +75,7 @@ export function navHash(n: Nav): string {
     case "home":
       return "";
     case "group":
-      return `#/g/${n.groupId}/${n.channel.kind === "room" ? "room/" + n.channel.roomId : n.channel.kind}`;
+      return `#/g/${n.groupId}/${n.channel.kind === "room" ? "room/" + n.channel.roomId : n.channel.kind==="matchdays"&&n.channel.roomId?"matchdays/"+n.channel.roomId:n.channel.kind}`;
     case "match":
       return `#/match/${n.matchId}`;
     case "stream":
@@ -89,7 +90,8 @@ export function parseNav(hash: string): Nav | null {
   if (a === "explore" && !b) return { view: "home" };
   if (a === "g" && b && UUID.test(b)) {
     if (c === "room" && d && UUID.test(d)) return { view: "group", groupId: b, channel: { kind: "room", roomId: d } };
-    const kinds = ["general", "pools", "parlays", "live", "settings", "practice", "slips", "host"] as const;
+    if(c==="matchdays"&&d&&UUID.test(d))return {view:"group",groupId:b,channel:{kind:"matchdays",roomId:d}};
+    const kinds = ["matchdays","general", "pools", "parlays", "live", "settings", "practice", "slips", "host"] as const;
     const kind = kinds.find((k) => k === c) ?? "general";
     return { view: "group", groupId: b, channel: { kind } as Channel };
   }
@@ -305,6 +307,7 @@ export function ChannelSidebar({
         {solanaConfigured && (
           <>
             <p className="channel-cat">Predictions</p>
+            {member && ch({kind:"matchdays"}, <InterfaceIcon name="picks"/>, "Matchdays")}
             {ch({ kind: "pools" }, "◎", "Pools")}
             {ch({ kind: "parlays" }, "▤", "Parlays")}
             {member && ch({ kind: "slips" }, "▧", "Shared slips")}

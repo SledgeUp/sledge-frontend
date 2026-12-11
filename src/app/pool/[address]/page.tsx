@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { money } from "../../../lib/actions";
+import "../../matchday.css";
 import { publicPool } from "../../../lib/backend";
 
 export const dynamic = "force-dynamic";
@@ -45,6 +46,7 @@ export default async function PoolPage({ params }: Props) {
               <span className="muted small">{pool.yesPeople + pool.noPeople} in · no house</span>
               <b className="no">NO {money(no, 0)}</b>
             </div>
+            {pool.status==="open"&&<div className="entry-sides"><a className="entry-side yes" href={`/app#pool=${address}&side=yes`}><b>Back Yes</b><small>Review before staking</small></a><a className="entry-side no" href={`/app#pool=${address}&side=no`}><b>Back No</b><small>Review before staking</small></a></div>}
             <div className="actions">
               <a className="button primary" href={`/app#pool=${address}`}>
                 Open in Sledge

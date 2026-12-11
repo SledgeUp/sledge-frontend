@@ -882,9 +882,13 @@ export function PoolSheet({
   onClose,
   joinGroupId,
   initialSide,
+  initialAmount,
+  onDraftChange,
 }: {
   id: string;
   initialSide?: "yes" | "no";
+  initialAmount?:string;
+  onDraftChange?:(side:"yes"|"no",amount:string)=>void;
   profile: Profile;
   wallet: ReturnType<typeof useSolanaWallet>;
   onConnect: () => void;
@@ -895,7 +899,7 @@ export function PoolSheet({
   const joined = useRef(false);
   const [pool, setPool] = useState<MarketPool | null>(null);
   const [side, setSide] = useState<"yes" | "no">(initialSide ?? "yes");
-  const [amount, setAmount] = useState("5");
+  const [amount, setAmount] = useState(initialAmount??"5");
   const [busy, setBusy] = useState(false);
   const recovery = useRecovery();
   const pendingOperation = recovery.hasPending(id);
@@ -1039,20 +1043,20 @@ export function PoolSheet({
         {canStake && (
           <div className="sledge-stake">
             <div className="sledge-sides">
-              <button className={"sledge-side yes" + (side === "yes" ? " active" : "")} aria-pressed={side === "yes"} disabled={busy} onClick={() => setSide("yes")}>
+              <button className={"sledge-side yes" + (side === "yes" ? " active" : "")} aria-pressed={side === "yes"} disabled={busy} onClick={() => {setSide("yes");onDraftChange?.("yes",amount);}}>
                 Back YES
               </button>
-              <button className={"sledge-side no" + (side === "no" ? " active" : "")} aria-pressed={side === "no"} disabled={busy} onClick={() => setSide("no")}>
+              <button className={"sledge-side no" + (side === "no" ? " active" : "")} aria-pressed={side === "no"} disabled={busy} onClick={() => {setSide("no");onDraftChange?.("no",amount);}}>
                 Back NO
               </button>
             </div>
             <label className="field">
               <span>Stake amount (test USDC)</span>
-              <input aria-label="Amount" value={amount} inputMode="decimal" disabled={busy} aria-invalid={!inRange} aria-describedby="pool-stake-limits" onChange={(e) => setAmount(e.target.value)} />
+              <input aria-label="Amount" value={amount} inputMode="decimal" disabled={busy} aria-invalid={!inRange} aria-describedby="pool-stake-limits" onChange={(e) => {setAmount(e.target.value);onDraftChange?.(side,e.target.value);}} />
             </label>
             <div className="sledge-amounts" role="group" aria-label="Quick stake amounts">
               {presets.map((a) => (
-                <button key={a} className={"chip" + (amount === a ? " selected" : "")} aria-pressed={amount === a} disabled={busy} onClick={() => setAmount(a)}>
+                <button key={a} className={"chip" + (amount === a ? " selected" : "")} aria-pressed={amount === a} disabled={busy} onClick={() => {setAmount(a);onDraftChange?.(side,a);}}>
                   {a}
                 </button>
               ))}

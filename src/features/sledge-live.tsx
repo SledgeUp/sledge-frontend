@@ -330,6 +330,8 @@ export function JoinAndStake({
   profile,
   onClose,
   initialSide,
+  initialAmount,
+  onDraftChange,
   join = true,
 }: {
   poolId: string;
@@ -337,6 +339,8 @@ export function JoinAndStake({
   profile: Profile;
   onClose: () => void;
   initialSide?: Side;
+  initialAmount?:string;
+  onDraftChange?:(side:Side,amount:string)=>void;
   /** Join the (public) group before staking. Off for people already in the group. */
   join?: boolean;
 }) {
@@ -355,6 +359,8 @@ export function JoinAndStake({
         key={poolId}
         id={poolId}
         initialSide={initialSide}
+        initialAmount={initialAmount}
+        onDraftChange={onDraftChange}
         profile={profile}
         wallet={wallet}
         joinGroupId={join ? groupId : undefined}

@@ -104,3 +104,13 @@ SMOKE_OPERATIONS=1 pnpm dlx tsx@4.20.6 scripts/smoke-shared-parlays.mjs
 ```
 
 The test verifies all transaction states, interrupted wallet recovery, reload recovery, both ticket shares, settlement receipts, host access/filtering, and operator retry and pause/resume. It uses no production account or chain transactions. Keep the same local fixture environment described above. Before backend PR #10 is deployed, operations-only routes may be unavailable; older transaction/receipt flows still work. No fixture data is served to production. Payout records begin at backend deployment; pre-upgrade settlements retain their existing receipts and explorer links. Blink stakes and stream quick-bet creation remain deliberately untracked.
+
+### Invitations and Matchday Hub
+
+In a group, open **Matchdays**. Hosts can schedule an event in a new or existing room, link an available score source, attach published group parlays, and create predictions in the room. **Invite friends** links to the matchday, and **Invite to this pool** opens a specific prediction after the friend joins. Invitations use the existing expiry and use limits.
+
+Friends can follow scores, chat, open pools and shared tickets, and revisit results. A confirmed prediction is private by default. The person who made it can share the side with the group. The matchday standings count accuracy on those shared calls once the results are final.
+
+Run the two-browser smoke test using the local auth and Solana fixture configuration above. Start the built app on port 3301, set `MATCHDAY_CHROMIUM_PATH` if needed, and run `node scripts/smoke-matchday.mjs`. For another port, set `MATCHDAY_UI_ORIGIN`. Results cover Chrome desktop and mobile layouts with simulated auth and wallet transactions.
+
+Deploy the backend feature branch and apply migration `social_0002_matchdays` before releasing scheduled matchdays. The backend rollout details are in `docs/MATCHDAYS_API.md` on that branch.

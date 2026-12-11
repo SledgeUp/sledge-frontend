@@ -32,6 +32,8 @@ import {
   type Profile,
   type WalletLink,
   type Draft,
+  type MarketPool,
+  type MarketParlay,
 } from "@vertigo/consumer-contracts";
 import { authConfigured, browserAuth, googleProviderEnabled } from "../lib/auth-browser";
 import {
@@ -50,6 +52,9 @@ import { HostDashboard, PersonalSettlements } from "./operations-dashboard";
 import { SledgeParlayReceipts, SledgeParlays } from "./sledge-parlays";
 import { ExploreLive, JoinAndStake, MatchRoom } from "./sledge-live";
 import { clearPredictionIntent, readPredictionIntent, savePredictionIntent, type PredictionIntent } from "../lib/prediction-intent";
+import { entryFromHash, readEntry, storeEntry, inviteLink, type SocialEntry, type InviteDestination } from "../lib/social-entry";
+import { SocialEntryScreen } from "./social-entry";
+import { MatchdayHub } from "./matchday-hub";
 import { StreamStudio, StreamViewer, useGroupStream } from "./sledge-stream";
 import { ChatChannel, MatchRoomChannel } from "./chat";
 import {
@@ -246,17 +251,16 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
     [newInvite, setNewInvite] = useState("");
   const [wallets, setWallets] = useState<WalletLink[]>([]),
     [inbox, setInbox] = useState<Inbox[]>([]);
-  const [invite, setInvite] = useState<string | null>(null),
-    [inviteName, setInviteName] = useState(""),
-    [inviteError, setInviteError] = useState("");
+  const [entry, setEntry] = useState<SocialEntry|null>(null);
+  const [entryError,setEntryError]=useState("");
+  const [inviteDestination,setInviteDestination]=useState<InviteDestination|undefined>();
+  const entryAuto=useRef(false);
+  const updateEntry=(next:SocialEntry|null)=>{ storeEntry(next);setEntry(next);setEntryError(""); };
+  const discardEntry=()=>{entryAuto.current=false;sessionStorage.removeItem("sledge-entry-continue");updateEntry(null);};
   const [market, setMarket] = useState<CatalogItem | null>(null);
   const [moderationReason,setModerationReason]=useState("");
   const [marketGroupId, setMarketGroupId] = useState(""),
     [marketSide, setMarketSide] = useState<"yes" | "no">("yes");
-  const [draftLink, setDraftLink] = useState<{
-    groupId: string;
-    draftId: string;
-  } | null>(null);
   const [practiceLink, setPracticeLink] = useState<{
     groupId: string;
     roundId: string;
@@ -357,26 +361,25 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
       sessionStorage.setItem("sledge-referral", referral);
       history.replaceState(null, "", location.pathname + location.search);
     }
-    const token = hash.get("invite");
-    if (token && /^[A-Za-z0-9_-]{43}$/.test(token)) {
-      sessionStorage.setItem("vertigo-invite", token);
-      history.replaceState(null, "", location.pathname + location.search);
+    const incoming=entryFromHash(location.hash);
+    const legacyInvite=sessionStorage.getItem("vertigo-invite");
+    const legacyPool=sessionStorage.getItem("sledge-pool-link");
+    const legacySlip=sessionStorage.getItem("sledge-slip-link");
+    const legacyDraft=sessionStorage.getItem("vertigo-parlay-link");
+    const legacy=legacyInvite?entryFromHash("#invite="+legacyInvite):legacyPool?entryFromHash("#pool="+legacyPool):legacySlip?entryFromHash("#slip="+legacySlip):legacyDraft?entryFromHash("#parlay="+legacyDraft):null;
+    const savedEntry=incoming??readEntry()??legacy;
+    if(savedEntry){
+      if(incoming)sessionStorage.removeItem("sledge-entry-continue");
+      storeEntry(savedEntry);setEntry(savedEntry);
+      routedOnLoad.current=true;
+      entryAuto.current=(savedEntry.kind!=="invite")||sessionStorage.getItem("sledge-entry-continue")==="1";
+      history.replaceState(null,"",location.pathname+location.search);
     }
-    setInvite(sessionStorage.getItem("vertigo-invite"));
-    const sharedPool = hash.get("pool");
-    if (sharedPool && /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(sharedPool)) {
-      sessionStorage.setItem("sledge-pool-link", sharedPool);
-      history.replaceState(null, "", location.pathname + location.search);
-    }
+    for(const key of ["vertigo-invite","sledge-pool-link","sledge-slip-link","vertigo-parlay-link"])sessionStorage.removeItem(key);
     const sharedStream = hash.get("stream");
     if (sharedStream && /^[0-9a-f-]{36}$/i.test(sharedStream)) {
       history.replaceState(null, "", location.pathname + location.search);
       setNav({ view: "stream", streamId: sharedStream });
-    }
-    const sharedSlip = hash.get("slip");
-    if (sharedSlip && /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(sharedSlip)) {
-      sessionStorage.setItem("sledge-slip-link", sharedSlip);
-      history.replaceState(null, "", location.pathname + location.search);
     }
     const sharedRound = hash.get("practice");
     if (sharedRound && /^[a-f0-9-]{36}\.[a-f0-9-]{36}$/i.test(sharedRound)) {
@@ -388,21 +391,12 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
       const [groupId, roundId] = savedRound.split(".");
       if (groupId && roundId) setPracticeLink({ groupId, roundId });
     }
-    const sharedDraft = hash.get("parlay");
-    if (sharedDraft && /^[a-f0-9-]{36}\.[a-f0-9-]{36}$/i.test(sharedDraft)) {
-      sessionStorage.setItem("vertigo-parlay-link", sharedDraft);
-      history.replaceState(null, "", location.pathname + location.search);
-    }
-    const savedDraft = sessionStorage.getItem("vertigo-parlay-link");
-    if (savedDraft) {
-      const [groupId, draftId] = savedDraft.split(".");
-      if (groupId && draftId) setDraftLink({ groupId, draftId });
-    }
     if (new URLSearchParams(location.search).has("authError")) {
       setNotice({
         kind: "error",
         text: "Sign-in was not completed. Please try again.",
       });
+      entryAuto.current=false;sessionStorage.removeItem("sledge-entry-continue");
       history.replaceState(null, "", location.pathname);
     }
     setNavReady(true);
@@ -459,23 +453,6 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
     return ()=>{alive=false;};
   }, [profile?.id]);
   useEffect(() => discoverWallets(setChoices), []);
-  useEffect(() => {
-    if (invite) {
-      let alive = true;
-      setInviteName("");
-      setInviteError("");
-      request<{ name: string }>("/invites/" + invite + "/preview")
-        .then((r) => {
-          if (alive) setInviteName(r.name);
-        })
-        .catch((e) => {
-          if (alive) setInviteError(errText(e));
-        });
-      return () => {
-        alive = false;
-      };
-    }
-  }, [invite]);
   const refreshGroup = useCallback(async (id: string, channel?: Channel) => {
     const epoch = ++groupEpoch.current;
     const detail = await request<GroupDetail>("/groups/" + id);
@@ -505,7 +482,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
   useEffect(()=>{
     if(checking||!profile||restoredWorkspace.current===profile.id)return;
     restoredWorkspace.current=profile.id;
-    if(routedOnLoad.current||invite||draftLink||practiceLink||readPredictionIntent()||sessionStorage.getItem("sledge-pool-link")||sessionStorage.getItem("sledge-slip-link"))return;
+    if(routedOnLoad.current||entry||practiceLink||readPredictionIntent()||sessionStorage.getItem("sledge-pool-link")||sessionStorage.getItem("sledge-slip-link"))return;
     const key="vertigo-workspace:"+profile.id;
     const saved=sessionStorage.getItem(key);
     if(!saved)return;
@@ -524,7 +501,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
         if(epoch===authEpoch.current&&groupEpoch.current===groupVersion+1&&restored?.groupId===detail.id)setDraft(restored);
       }catch{sessionStorage.removeItem(key);}
     })();
-  },[checking,profile?.id,invite,draftLink,practiceLink,refreshGroup]);
+  },[checking,profile?.id,entry,practiceLink,refreshGroup]);
   useEffect(()=>{
     if(profile&&group?.role&&nav.view==="group"&&nav.groupId===group.id)sessionStorage.setItem("vertigo-workspace:"+profile.id,JSON.stringify({groupId:group.id,draftId:draft?.groupId===group.id?draft.id:null}));
   },[profile?.id,group?.id,group?.role,draft?.id,nav]);
@@ -537,28 +514,6 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
       });
     }
   }, [checking, profile?.id, practiceLink, refreshGroup]);
-  useEffect(() => {
-    if (!checking && profile && draftLink) {
-      sessionStorage.removeItem("vertigo-parlay-link");
-      const epoch = authEpoch.current;
-      const link = draftLink;
-      void (async () => {
-        try {
-          const d = await request<Draft>("/drafts/" + link.draftId);
-          if (d.groupId !== link.groupId)
-            throw new Error("This slip does not belong to that group.");
-          if (epoch !== authEpoch.current) return;
-          await refreshGroup(link.groupId, { kind: "slips" });
-          if (epoch === authEpoch.current) setDraft(d);
-        } catch (e) {
-          if (epoch === authEpoch.current)
-            setNotice({ kind: "error", text: errText(e) });
-        } finally {
-          if (epoch === authEpoch.current) setDraftLink(null);
-        }
-      })();
-    }
-  }, [checking, profile?.id, draftLink, refreshGroup]);
   const run = async (action: () => Promise<unknown>, success?: string) => {
     if (running.current) return;
     running.current = true;
@@ -591,15 +546,18 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
   const closeWalletSheet = () => {
     if (modal === "login") {
       setLoginPrompt("");
-      clearPredictionIntent();
+      entryAuto.current=false;sessionStorage.removeItem("sledge-entry-continue");
     }
     setModal(null);
   };
   const openGroupSheet = (sheet: "invite" | "edit-group" | "create-room") => {
     if (drawer) closeDrawer();
+    if(sheet==="invite"){setInviteDestination(undefined);setNewInvite("");}
     setModal(sheet);
   };
   const go = (next: Nav) => {
+    if(entry)discardEntry();
+    clearPredictionIntent();setPredictionAfterLogin(null);
     setMarket(null);
     setModal(null);
     setDrawer(false);
@@ -665,28 +623,84 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
       profileId.current = null;
       setProfile(null);
       clearPrivate();
+      clearPredictionIntent();entryAuto.current=false;sessionStorage.removeItem("sledge-entry-continue");
       setNav({ view: "home" });
       setChecking(false);
       await refreshGroups();
     }, "Signed out.");
-  const acceptInvite = () =>
-    profile
-      ? run(async () => {
-          if (!invite) return;
-          const r = await post<{ id: string }>(
-            "/invites/" + invite + "/accept",
-          );
-          sessionStorage.removeItem("vertigo-invite");
-          setInvite(null);
-          setInviteName("");
-          await refreshGroups();
-          await refreshGroup(r.id);
-        }, "You've joined the group.")
-      : login();
+  const continueEntry=async (automatic=false)=>{
+    if(!entry||busy||checking||running.current)return;
+    if(!profile){
+      if(automatic)return;
+      entryAuto.current=true;sessionStorage.setItem("sledge-entry-continue","1");
+      login();setLoginPrompt(entry.kind==="invite"?"Sign in to join your friends.":"Sign in to open the shared prediction.");
+      return;
+    }
+    running.current=true;setBusy(true);setEntryError("");
+    const current=entry, epoch=authEpoch.current;
+    try{
+      let gid:string;let target:InviteDestination|undefined;
+      if(current.kind==="invite"){
+        const accepted=await post<{id:string}>("/invites/"+encodeURIComponent(current.token)+"/accept");
+        if(epoch!==authEpoch.current)return;
+        gid=accepted.id;target=current.destination;
+        const acceptedEntry={...current,joinedGroupId:gid};
+        storeEntry(acceptedEntry);setEntry(acceptedEntry);
+      }else if(current.kind==="draft"){gid=current.groupId;target={kind:"draft",id:current.id};}
+      else{
+        const route=current.kind==="pool"?"/markets/by-address/":"/markets/parlays/by-address/";
+        const resolved=await request<{id:string;groupId:string}>(route+current.address);
+        gid=resolved.groupId;target=current.kind==="pool"?{kind:"pool",id:resolved.id,side:current.side}:{kind:"parlay",id:resolved.id};
+      }
+      let detail=await request<GroupDetail>("/groups/"+gid);
+      if(!detail.role){
+        if(detail.visibility!=="public"||current.kind==="draft")throw new Error("Join this group with a valid invitation first.");
+        if(automatic)return; // Opening a link does not silently join a public group.
+        await post("/groups/"+gid+"/join");detail=await request<GroupDetail>("/groups/"+gid);
+      }
+      if(!detail.role||epoch!==authEpoch.current)throw new Error("Group access is required.");
+      let channel:Channel=solanaConfigured?{kind:"matchdays"}:GENERAL;
+      let pending:Extract<PredictionIntent,{kind:"pool"}>|null=null;
+      let selectedDraft:Draft|null=null;
+      if(target?.kind==="room"){
+        if(!detail.rooms.some(r=>r.id===target!.id))throw new Error("That room doesn't belong to this group.");
+        channel={kind:"matchdays",roomId:target.id};
+      }else if(target?.kind==="pool"){
+        const p=await request<MarketPool>("/pools/"+target.id);
+        if(p.groupId!==gid)throw new Error("That prediction doesn't belong to this group.");
+        channel=p.roomId?{kind:"matchdays",roomId:p.roomId}:{kind:"general"};
+        pending={kind:"pool",poolId:p.id,groupId:gid,side:target.side};
+      }else if(target?.kind==="parlay"){
+        const p=await request<MarketParlay>("/parlays/"+target.id);
+        if(p.groupId!==gid)throw new Error("That parlay doesn't belong to this group.");
+        sessionStorage.setItem("sledge-host-market",JSON.stringify({groupId:gid,kind:"parlay",id:p.id}));
+        channel={kind:"parlays"};
+      }else if(target?.kind==="draft"){
+        selectedDraft=await request<Draft>("/drafts/"+target.id);
+        if(selectedDraft.groupId!==gid)throw new Error("That shared slip doesn't belong to this group.");
+        channel={kind:"slips"};
+      }
+      if(epoch!==authEpoch.current)return;
+      await refreshGroup(gid,channel);
+      if(epoch!==authEpoch.current)return;
+      if(selectedDraft)setDraft(selectedDraft);
+      if(pending){savePredictionIntent(pending);setPredictionAfterLogin(pending);}
+      discardEntry();await refreshGroups();
+      if(current.kind==="invite")setNotice({kind:"success",text:"You're in. Make your first prediction."});
+    }catch(e){if(epoch===authEpoch.current)setEntryError(errText(e));}
+    finally{running.current=false;setBusy(false);}
+  };
+  useEffect(()=>{
+    if(!entry||!profile||checking||busy||modal||!entryAuto.current)return;
+    const userInitiated=sessionStorage.getItem("sledge-entry-continue")==="1";
+    entryAuto.current=false;sessionStorage.removeItem("sledge-entry-continue");
+    void continueEntry(!userInitiated&&entry.kind!=="invite");
+    // The ref is consumed once; an error remains on the entry screen for explicit retry.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[entry,profile?.id,checking,busy,modal]);
   const canManage = group?.role === "owner" || group?.role === "host";
   const selectGroup = (id: string) => {
     setPracticeLink(null);
-    setDraftLink(null);
     setDraft(null);
     setModerationReason("");
     setNewInvite("");
@@ -694,34 +708,6 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
     if (group?.id === id) void run(() => refreshGroup(id));
     go({ view: "group", groupId: id, channel: lastChannel.current[id] ?? GENERAL });
   };
-  // A shared pool link (/pool/<address> -> #pool=<address>) opens that pool for group members.
-  useEffect(() => {
-    const address = sessionStorage.getItem("sledge-pool-link");
-    if (!profile || !address || !solanaConfigured) return;
-    sessionStorage.removeItem("sledge-pool-link");
-    void request<{ id: string; groupId: string }>("/markets/by-address/" + address)
-      .then(async (r) => {
-        sessionStorage.setItem("sledge-open-pool", r.id);
-        await refreshGroup(r.groupId, { kind: "pools" });
-      })
-      .catch(() =>
-        setNotice({ kind: "error", text: "Join the group to see this pool, or stake from the Blink." }),
-      );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [profile?.id]);
-  // A shared parlay link (#slip=<address>) opens that parlay for group members.
-  useEffect(() => {
-    const address = sessionStorage.getItem("sledge-slip-link");
-    if (!profile || !address || !solanaConfigured) return;
-    sessionStorage.removeItem("sledge-slip-link");
-    void request<{ id: string; groupId: string }>("/markets/parlays/by-address/" + address)
-      .then(async (r) => {
-        sessionStorage.setItem("sledge-open-slip", r.id);
-        await refreshGroup(r.groupId, { kind: "parlays" });
-      })
-      .catch(() => setNotice({ kind: "error", text: "Join the group to see this parlay." }));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [profile?.id]);
   const refreshCurrent = async () => {
     if (group) {
       await refreshGroup(group.id);
@@ -840,19 +826,18 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
     await refreshGroups();
   }, [refreshGroup, refreshGroups]);
   useEffect(() => {
-    if (!profile || checking || !solanaConfigured) return;
+    if (!navReady || entry || !profile || checking || !solanaConfigured) return;
     const intent = readPredictionIntent();
     if (!intent) return;
-    clearPredictionIntent();
     if (intent.kind === "pool") {
       if (intent.matchId) setNav({ view: "match", matchId: intent.matchId });
       setPredictionAfterLogin(intent);
     } else {
-      void openPublicParlay(intent.groupId, intent.parlayId).catch((error) =>
+      void openPublicParlay(intent.groupId, intent.parlayId).then(clearPredictionIntent).catch((error) =>
         setNotice({ kind: "error", text: errText(error) }),
       );
     }
-  }, [profile, checking, openPublicParlay]);
+  }, [profile, checking, navReady, entry, openPublicParlay]);
   // Mirror navigation in the hash (no reloads: a reload would drop a local burner wallet).
   useEffect(() => {
     if (!navReady) return;
@@ -866,6 +851,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
       setModal(null);
       setDrawer(false);
       setPredictionAfterLogin(null);
+      const shared=entryFromHash(location.hash);storeEntry(shared);setEntry(shared);setEntryError("");entryAuto.current=!!shared&&shared.kind!=="invite";
       setNav(parseNav(location.hash) ?? { view: "home" });
     };
     window.addEventListener("popstate", onPop);
@@ -921,7 +907,13 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
       if (document.hidden) return;
       void request<GroupDetail>("/groups/" + id)
         .then((d) => setGroup((g) => (g?.id === id ? d : g)))
-        .catch(() => undefined);
+        .catch((e) => {
+          if(e instanceof ConsumerError&&["NOT_FOUND","FORBIDDEN","AUTH_REQUIRED"].includes(e.code)){
+            setGroup(g=>g?.id===id?null:g);setDraft(null);setDrafts([]);setInvites([]);
+            setNav(n=>n.view==="group"&&n.groupId===id?{view:"home"}:n);
+            setNotice({kind:"error",text:"You no longer have access to this group."});
+          }
+        });
     }, 20000);
     return () => window.clearInterval(t);
   }, [profile?.id, nav, group?.id, group?.role]);
@@ -972,6 +964,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
     practice: "practice",
     slips: solanaConfigured ? "Shared slips" : "slips",
     host: "Host dashboard",
+    matchdays: "Matchdays",
   };
   const head = (() => {
     if (inGroup) {
@@ -1233,7 +1226,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
         </div>
         {canManage && (
           <div className="actions">
-            <button className="button" onClick={() => setModal("invite")}>
+            <button className="button" onClick={() => openGroupSheet("invite")}>
               Invite people
             </button>
             <button className="button ghost" onClick={() => setModal("edit-group")}>
@@ -1638,6 +1631,14 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
         );
       case "live":
         return liveView(group);
+      case "matchdays":
+        return <div className="pad"><MatchdayHub key={group.id+":"+profile.id+":"+(channel.roomId??"all")} group={group} profile={profile} roomId={channel.roomId}
+          onRoom={roomId=>go({view:"group",groupId:group.id,channel:{kind:"matchdays",roomId}})}
+          onChat={roomId=>go({view:"group",groupId:group.id,channel:roomId?{kind:"room",roomId}:GENERAL})}
+          onParlay={id=>{sessionStorage.setItem("sledge-host-market",JSON.stringify({groupId:group.id,kind:"parlay",id}));toParlays();}}
+          onParlays={toParlays} onWatch={toLive} onSlips={()=>go({view:"group",groupId:group.id,channel:{kind:"slips"}})}
+          onInvite={target=>{setInviteDestination(target);setNewInvite("");setModal("invite");}}
+          onGroupRefresh={()=>void refreshGroup(group.id)} /></div>;
       case "host":
         return <div className="pad"><HostDashboard key={group.id} group={group} onOpen={item=>{
           sessionStorage.setItem("sledge-host-market",JSON.stringify({groupId:group.id,kind:item.kind,id:item.id}));
@@ -2178,32 +2179,8 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
             </div>
           </header>
           <div className={"chan-body" + (bleed ? " bleed" : "")}>
-            {invite && (
-              <section className="callout invite-banner">
-                <div>
-                  <b>{inviteName ? "You're invited to " + inviteName : "Group invitation"}</b>
-                  <p>{inviteError || (inviteName ? "Join the group to see its rooms and predictions." : "Checking the invitation…")}</p>
-                </div>
-                <div className="actions">
-                  <button className="button primary" disabled={busy || !inviteName} onClick={acceptInvite}>
-                    {profile ? "Accept invite" : "Sign in to join"}
-                  </button>
-                  <button
-                    className="button ghost"
-                    onClick={() => {
-                      sessionStorage.removeItem("vertigo-invite");
-                      setInvite(null);
-                      setInviteName("");
-                      setInviteError("");
-                    }}
-                  >
-                    Dismiss
-                  </button>
-                </div>
-              </section>
-            )}
             {profile && solanaConfigured && nav.view !== "activity" && <div className="ops-global-banner"><PaymentRecovery compact pendingOnly /></div>}
-            {content}
+            {entry ? <SocialEntryScreen entry={entry} signedIn={!!profile} checking={checking} busy={busy} error={entryError} onContinue={()=>void continueEntry()} onDismiss={()=>{discardEntry();go({view:"home"});}} onChange={updateEntry}/> : content}
             {studio && profile && (
               <div className="studio-host" hidden={!(inGroup && inGroup.groupId === studio.group.id && inGroup.channel.kind === "live")}>
                 <StreamStudio
@@ -2228,14 +2205,22 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
             <MembersPanel group={shownGroup} profileId={profile?.id ?? null} busy={busy} onRole={changeRole} onRemove={removeMember} onClose={() => setShowMembers(false)} />
           </>
         )}
-        {predictionAfterLogin && profile && !modal && !busy && (
+        {predictionAfterLogin && !entry && profile && !modal && !busy && (
           <JoinAndStake
             key={predictionAfterLogin.poolId}
             poolId={predictionAfterLogin.poolId}
             groupId={predictionAfterLogin.groupId}
             initialSide={predictionAfterLogin.side}
+            initialAmount={predictionAfterLogin.amount}
+            onDraftChange={(side,amount)=>{
+              const draft={...predictionAfterLogin,side,amount};savePredictionIntent(draft);setPredictionAfterLogin(draft);
+            }}
             profile={profile}
-            onClose={() => setPredictionAfterLogin(null)}
+            join={!(group?.id===predictionAfterLogin.groupId&&group.role)}
+            onClose={() => {
+              const gid=predictionAfterLogin.groupId;clearPredictionIntent();setPredictionAfterLogin(null);
+              if(group?.id!==gid&&!predictionAfterLogin.matchId)void request<GroupDetail>("/groups/"+gid).then(d=>{if(d.role)return refreshGroup(gid,solanaConfigured?{kind:"matchdays"}:GENERAL);}).catch(()=>{});
+            }}
           />
         )}
         {(modal === "login" || modal === "wallet") && (
@@ -2419,8 +2404,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
                               <div className="subsection">
                                 <h3>Invite friends</h3>
                                 <p className="muted">
-                                  Create a link with a limited number of uses
-                                  and an expiry.
+                                  {inviteDestination ? "Invite friends straight to this "+(inviteDestination.kind==="room"?"matchday":inviteDestination.kind==="pool"?"prediction":inviteDestination.kind==="parlay"?"parlay":"shared slip")+". Group access is checked first." : "Create a private invitation to your group. Choose when it expires and how many friends can use it."}
                                 </p>
                                 <form
                                   className="inline-form"
@@ -2435,7 +2419,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
                                         },
                                       );
                                       setNewInvite(
-                                        location.origin + "/app#invite=" + r.token,
+                                        inviteLink(location.origin,r.token,inviteDestination),
                                       );
                                       await refreshCurrent();
                                     }, "Invite created.");
