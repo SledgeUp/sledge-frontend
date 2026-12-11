@@ -70,7 +70,7 @@ const modeText = (mode: "perfect" | "closest") => (mode === "perfect" ? "Every l
 
 // ------------------------------------------------------------------ parlays in a group
 
-export function SledgeParlays({ group, profile }: { group: GroupDetail; profile: Profile }) {
+export function SledgeParlays({ group, profile, onSharedSlips }: { group: GroupDetail; profile: Profile; onSharedSlips?:()=>void }) {
   const [parlays, setParlays] = useState<MarketParlaySummary[]>([]);
   const [linked, setLinked] = useState<WalletLink[]>([]);
   const [open, setOpen] = useState<string | null>(null);
@@ -111,6 +111,7 @@ export function SledgeParlays({ group, profile }: { group: GroupDetail; profile:
           <p className="small muted">Play solo or split a ticket with friends. The host sets the winning rule.</p>
         </div>
         <div className="actions">
+          {onSharedSlips && group.role && <button className="button" onClick={onSharedSlips}>Shared slips</button>}
           <WalletChip wallet={wallet} busy={busy} onConnect={() => startConnect(wallet, () => setPicking(true))} />
           {canCreate && (
             <button className="button primary" disabled={busy} onClick={() => setCreating(true)}>

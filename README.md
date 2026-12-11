@@ -80,3 +80,11 @@ node scripts/smoke-account.mjs
 ```
 
 The smoke intercepts all browser API/Auth calls, covers desktop and mobile, and checks the migration-pending fallback. Do not deploy the fixture environment. The production backend's additive Account migration and actual Google provider configuration must be applied separately by the operator; see the backend repository's `docs/ACCOUNT_ROLLOUT.md`.
+
+### Collaborative parlay QA
+
+In a group, open **Shared slips**. Create a slip, choose a published parlay with room for co-owners, and add an existing group member. Both accounts can add picks and approve the same review with their verified Solana wallets. The creator funds first. Once the other shares are funded, the workspace shows the ticket and settlement results.
+
+The two-browser fixture test uses the Account QA environment above, plus `NEXT_PUBLIC_SOLANA_CLUSTER=localnet` and `NEXT_PUBLIC_SOLANA_RPC_URL=https://sledge-rpc-fixture.test`. Build the frontend and start it locally on port 3290, then run `node scripts/smoke-shared-parlays.mjs`. The test uses throwaway wallet keys and intercepts all wallet RPC calls. Set `SHARED_PARLAY_CHROMIUM_PATH` if needed.
+
+The hosted workspace becomes writable after the backend's additive `markets_0004_shared_parlay_workspace` migration is applied.

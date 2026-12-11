@@ -44,6 +44,7 @@ import { ParlayPanel, ParlayPredictions } from "./parlay";
 import { GroupCare, Onboarding } from "./care";
 import { AccountSettings } from "./account-settings";
 import { SledgePools, SledgeReceipts } from "./sledge";
+import { SharedParlays } from "./shared-parlays";
 import { SledgeParlayReceipts, SledgeParlays } from "./sledge-parlays";
 import { ExploreLive, JoinAndStake, MatchRoom } from "./sledge-live";
 import { clearPredictionIntent, readPredictionIntent, savePredictionIntent, type PredictionIntent } from "../lib/prediction-intent";
@@ -967,7 +968,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
     live: "watch-along",
     settings: "Group settings",
     practice: "practice",
-    slips: "slips",
+    slips: solanaConfigured ? "Shared slips" : "slips",
   };
   const head = (() => {
     if (inGroup) {
@@ -1624,7 +1625,12 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
       case "parlays":
         return (
           <div className="pad">
-            <SledgeParlays key={"parlays:" + profile.id + ":" + group.id} group={group} profile={profile} />
+            <SledgeParlays
+              key={"parlays:" + profile.id + ":" + group.id}
+              group={group}
+              profile={profile}
+              onSharedSlips={() => go({ view: "group", groupId: group.id, channel: { kind: "slips" } })}
+            />
           </div>
         );
       case "live":
@@ -1645,6 +1651,22 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
           </div>
         );
       case "slips":
+        if (solanaConfigured) {
+          return (
+            <div className="pad">
+              <SharedParlays
+                key={profile.id + ":" + group.id}
+                group={group}
+                profile={profile}
+                initialId={draft?.groupId === group.id ? draft.id : undefined}
+                onParlays={(id) => {
+                  if (id) sessionStorage.setItem("sledge-open-slip", id);
+                  toParlays();
+                }}
+              />
+            </div>
+          );
+        }
         return (
           <div className="pad">
                             {/* On-chain parlays replace the practice slips when Solana is configured. */}

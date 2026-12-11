@@ -306,6 +306,7 @@ export function ChannelSidebar({
             <p className="channel-cat">Predictions</p>
             {ch({ kind: "pools" }, "◎", "Pools")}
             {ch({ kind: "parlays" }, "▤", "Parlays")}
+            {member && ch({ kind: "slips" }, "▧", "Shared slips")}
           </>
         )}
         {(group.rooms.length > 0 || canManage) && <p className="channel-cat">Rooms</p>}
