@@ -349,6 +349,11 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
     }
     if (window.innerWidth < 1120) setShowMembers(false);
     const hash = new URLSearchParams(location.hash.slice(1));
+    const referral = hash.get("referral");
+    if (referral && /^[a-f0-9]{24}$/.test(referral)) {
+      sessionStorage.setItem("sledge-referral", referral);
+      history.replaceState(null, "", location.pathname + location.search);
+    }
     const token = hash.get("invite");
     if (token && /^[A-Za-z0-9_-]{43}$/.test(token)) {
       sessionStorage.setItem("vertigo-invite", token);
@@ -431,6 +436,25 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
   useEffect(() => {
     if (!checking) void refreshGroups();
   }, [checking, profile?.id, refreshGroups]);
+  useEffect(() => {
+    if (!profile?.id) return;
+    const code=sessionStorage.getItem("sledge-referral");
+    if (!code) return;
+    let alive=true;
+    void post("/account/referral",{code}).then(()=>{
+      if(!alive)return;
+      sessionStorage.removeItem("sledge-referral");
+      setNotice({kind:"success",text:"Referral credited. Welcome to Sledge!"});
+    }).catch(e=>{
+      if(!alive)return;
+      if(e instanceof ConsumerError && ["INVALID_INPUT","CONFLICT","EXPIRED"].includes(e.code)){
+        sessionStorage.removeItem("sledge-referral");
+        setNotice({kind:"error",text:e.message});
+      }
+      // Keep pending attribution through rollout or transient API interruptions.
+    });
+    return ()=>{alive=false;};
+  }, [profile?.id]);
   useEffect(() => discoverWallets(setChoices), []);
   useEffect(() => {
     if (invite) {
@@ -971,7 +995,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
       discover: { icon: "◇", title: "Discover groups", topic: "Public groups you can join, and the ones you're in" },
       predictions: { icon: "◇", title: "My predictions", topic: "Your entries, results and receipts" },
       activity: { icon: "🔔", title: "Activity", topic: "Updates from your groups and predictions" },
-      account: { icon: "⚙", title: "Account", topic: "Your identity and linked wallets" },
+      account: { icon: "⚙", title: "Account", topic: "Portfolio, profile and settings" },
       match: { icon: "🏏", title: "Live match" },
       stream: { icon: "🔴", title: "Live stream" },
     };

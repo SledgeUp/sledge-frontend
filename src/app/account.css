@@ -61,3 +61,83 @@
   .account-wallet-actions { flex-basis: 100%; }
   .account-wallet-info { flex: 1 1 calc(100% - 45px); }
 }
+/* Portfolio and account controls, built on the existing Sledge theme tokens. */
+.account-page { width:min(100%,1240px); }
+.account-nav-group { display:grid; gap:3px; }
+.account-nav-group > span { color:var(--muted); font-size:.68rem; font-weight:600; text-transform:uppercase; letter-spacing:.075em; padding:13px 10px 5px; }
+.account-nav-group > button { width:100%; }
+.account-avatar { overflow:hidden; }
+.account-avatar img { width:100%; height:100%; object-fit:cover; }
+.account-balance { display:grid; gap:10px; margin-bottom:14px; padding:clamp(20px,4vw,34px); border:1px solid var(--border); background:var(--elev2); border-radius:8px; }
+.account-balance > span { color:var(--muted); font-size:.85rem; }
+.account-balance > strong { font:500 clamp(2rem,5vw,3.5rem)/1.1 var(--cover-type); letter-spacing:-.05em; overflow-wrap:anywhere; }
+.account-balance > strong > small { font:400 .85rem/1.3 var(--mono); letter-spacing:0; color:var(--muted); white-space:nowrap; }
+.account-balance-actions,.account-inline { display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; }
+.account-stat-grid { display:grid; gap:10px; margin-block:0 16px; }
+.account-stat-grid.two { grid-template-columns:repeat(2,minmax(0,1fr)); }
+.account-stat-grid.three { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.account-stat { padding:16px; display:grid; gap:8px; min-width:0; background:var(--elev2); border:1px solid var(--border); border-radius:7px; align-content:start; }
+.account-stat > span,.account-stat > small { font-size:.78rem; color:var(--muted); }
+.account-stat > strong { font:500 clamp(1.25rem,2.7vw,2rem)/1.15 var(--cover-type); letter-spacing:-.035em; overflow-wrap:anywhere; }
+.account-divided { border-top:1px solid var(--border); padding-top:18px; margin-top:18px; }
+.account-divided h3 { font-size:1rem; font-weight:600; margin:0 0 10px; }
+.account-profile-image { display:flex; gap:18px; align-items:center; }
+.account-profile-image .account-avatar { width:76px; height:76px; font-size:1.5rem; }
+.account-profile-image > div:last-child { min-width:0; }
+.account-profile-image p { margin:5px 0; }
+.account-upload { position:relative; overflow:hidden; cursor:pointer; }
+.account-upload input { position:absolute; opacity:0; inset:0; width:100%; cursor:pointer; }
+.account-upload:focus-within { outline:2px solid var(--ink); outline-offset:3px; }
+.account-wallet-balance { font-size:.8rem; }
+.account-list-row { display:flex; align-items:center; justify-content:space-between; gap:14px; padding:15px 0; border-top:1px solid var(--border); text-decoration:none; color:var(--ink); min-width:0; font-size:.88rem; }
+.account-list-row > div { display:grid; gap:4px; min-width:0; flex:1; overflow-wrap:anywhere; }
+.account-list-row > span { min-width:0; overflow-wrap:anywhere; text-align:right; }
+.account-list-row small { color:var(--muted); font-size:.77rem; }
+.account-positive { color:var(--yes, var(--ink)); }
+.account-list-row[href]:hover strong { text-decoration:underline; }
+.account-pill { display:inline-flex; font-size:.72rem; border:1px solid var(--border); border-radius:999px; padding:5px 9px; color:var(--muted); white-space:nowrap; }
+.account-empty { display:grid; gap:6px; padding:23px 12px; border:1px dashed var(--border); border-radius:7px; text-align:center; color:var(--muted); font-size:.86rem; }
+.account-empty b { color:var(--ink); }
+.account-filter,.account-badges { display:flex; flex-wrap:wrap; gap:7px; margin:0 0 12px; }
+.account-filter [aria-pressed="true"] { background:var(--accent); color:var(--accent-ink); }
+.account-badges > span { border:1px solid var(--border); padding:9px 10px; border-radius:6px; color:var(--ink); font-size:.78rem; }
+.account-badges > span.locked { color:var(--muted); border-style:dashed; }
+.account-toggle-row { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:16px 0; border-top:1px solid var(--border); }
+.account-toggle-row > span { display:grid; gap:4px; }
+.account-toggle-row strong { font-size:.88rem; }
+.account-toggle-row small { font-size:.8rem; color:var(--muted); }
+.account-toggle-row input { appearance:auto; accent-color:var(--accent); width:21px; height:21px; flex:none; }
+.account-category { margin-block:16px; }
+.account-category > div:first-child { display:flex; justify-content:space-between; gap:10px; margin-bottom:7px; font-size:.86rem; }
+.account-category span { color:var(--muted); }
+.account-progress { height:7px; overflow:hidden; background:var(--border); border-radius:100px; margin-bottom:15px; }
+.account-progress > i { display:block; height:100%; background:var(--ink); transition:width .2s ease; }
+.account-copy { display:flex; align-items:center; gap:8px; }
+.account-copy input { min-width:0; flex:1; }
+.account-success { border:1px solid var(--border); }
+.account-content .small.muted { line-height:1.6; }
+.account-content .account-section .account-inline .button { white-space:normal; }
+@media(max-width:850px){
+  .account-menu { display:flex; gap:7px; flex-wrap:nowrap; overflow-x:auto; scrollbar-width:thin; padding:8px 0; }
+  .account-nav-group { display:flex; flex:none; gap:5px; }
+  .account-nav-group > span { display:none; }
+  .account-menu button { width:auto; flex:none; white-space:nowrap; padding:8px 10px; min-height:40px; }
+}
+@media(max-width:520px){
+  .account-stat-grid.three { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .account-stat { padding:12px; }
+  .account-balance-actions > button { flex:1; }
+  .account-list-row > span { max-width:48%; }
+  .account-section-header { margin-bottom:18px; }
+  .account-copy { flex-wrap:wrap; }
+  .account-copy input { flex-basis:100%; }
+  .account-profile-image .account-avatar { width:60px; height:60px; }
+}
+
+.account-mobile-menu { display:none; }
+@media(max-width:850px){
+  .account-menu { display:none; }
+  .account-mobile-menu { display:grid; gap:6px; padding-top:12px; }
+  .account-mobile-menu > span:first-child { color:var(--muted); font-size:.76rem; }
+  .account-mobile-menu select { width:100%; min-height:44px; font-size:.92rem; color:var(--ink); background:var(--elev2); color-scheme:light dark; }
+}

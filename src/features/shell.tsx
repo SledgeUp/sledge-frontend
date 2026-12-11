@@ -468,6 +468,7 @@ export function MembersPanel({
               {label} — {list.length}
             </p>
             {list.map((m) => {
+              const social = m as typeof m & { username?: string | null; avatar?: string | null };
               const canRole = group.role === "owner" && m.role !== "owner";
               const canRemove = canManage && m.role !== "owner" && (group.role === "owner" || m.role === "member");
               const actions = (canRole || canRemove) && m.userId !== profileId;
@@ -478,10 +479,11 @@ export function MembersPanel({
                     aria-expanded={actions ? open === m.userId : undefined}
                     onClick={() => actions && setOpen((o) => (o === m.userId ? null : m.userId))}
                   >
-                    <span className="avatar mini">{initials(m.displayName)}</span>
+                    <span className="avatar mini member-avatar">{social.avatar?.startsWith("data:image/jpeg;base64,") ? <img src={social.avatar} width={32} height={32} alt="" loading="lazy"/> : initials(m.displayName)}</span>
                     <span className="member-name">
                       {m.displayName}
                       {m.userId === profileId && <small className="muted"> (you)</small>}
+                      {social.username && <small className="member-handle muted">@{social.username}</small>}
                     </span>
                   </button>
                   {actions && open === m.userId && (

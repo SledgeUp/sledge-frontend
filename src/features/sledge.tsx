@@ -197,6 +197,14 @@ export function StatusChip({ status, outcome, closeAt, now }: { status: MarketPo
 export function useSolanaWallet(linked: WalletLink[], onLinked: () => Promise<void> | void) {
   const [signers, setSigners] = useState<SolanaSigner[]>([]);
   const [address, setAddress] = useState<string | null>(null);
+  const [preferredId, setPreferredId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!linked.length) { setPreferredId(null); return; }
+    let active=true;
+    void request<{preferredWallet:string|null}>("/account/details").then(d=>{if(active)setPreferredId(d.preferredWallet);}).catch(()=>{if(active)setPreferredId(null);});
+    return ()=>{active=false;};
+  }, [linked]);
+  const preferred=linked.find(w=>w.id===preferredId && w.namespace==="solana" && w.network===solanaCluster)?.address ?? null;
   useEffect(() => (solanaConfigured ? discoverSolanaWallets(setSigners) : undefined), []);
   useEffect(() => {
     const off = onSolanaAccount(setAddress);
@@ -212,7 +220,7 @@ export function useSolanaWallet(linked: WalletLink[], onLinked: () => Promise<vo
     await linkSolanaWallet();
     await onLinked();
   };
-  return { signers, address, isLinked, connect, link };
+  return { signers, address, isLinked, preferred, connect, link };
 }
 
 /** One wallet installed: connect it straight away (its own approval is the only prompt).
@@ -247,12 +255,12 @@ export function WalletChip({ wallet, onConnect, busy }: { wallet: ReturnType<typ
   if (!wallet.address)
     return (
       <button className="button" disabled={busy} onClick={onConnect}>
-        ◎ Connect wallet
+        ◎ {wallet.preferred ? "Connect · "+short(wallet.preferred) : "Connect wallet"}
       </button>
     );
   return (
     <span className="sledge-wallet">
-      <span className="wallet-address">◎ {short(wallet.address)}</span>
+      <span className="wallet-address" title={wallet.preferred===wallet.address?"Preferred wallet":wallet.preferred?"Preferred: "+wallet.preferred:undefined}>◎ {short(wallet.address)}{wallet.preferred===wallet.address?" · Preferred":""}</span>
       {!wallet.isLinked && (
         <button className="button primary" disabled={busy} onClick={() => void wallet.link()}>
           Verify wallet

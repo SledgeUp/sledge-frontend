@@ -61,3 +61,22 @@ Guest layout and keyboard smoke: start the local frontend, then run `node script
 | [Frontend](https://github.com/SledgeUp/sledge-frontend) | Groups, match rooms, pools, parlays and watch-alongs |
 | [Backend](https://github.com/SledgeUp/sledge-backend) | API, receipt verification, sponsored fees, resolution and settlement jobs |
 | [Solana program](https://github.com/SledgeUp/sledge-svm) | On-chain vaults, stakes, funding, scoring and payouts |
+
+### Account workspace QA
+
+The Account UI has an isolated Playwright smoke test in `scripts/smoke-account.mjs`.
+Build a local fixture-only frontend with the following environment (no real auth credentials are involved):
+
+```sh
+export NEXT_PUBLIC_API_URL=https://sledge-api.vercel.app
+export NEXT_PUBLIC_SUPABASE_URL=https://sledge-auth-fixture.test
+export NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_test_fixture
+export NEXT_PUBLIC_SLEDGE_PROGRAM_ID=6r2eQFQed2DD9PzfgQ3cf5SUkQC5JS4tsfgLw1xkaQR3
+export NEXT_PUBLIC_SLEDGE_MINT=CLtCRJ2tAqnGaVZ1hoFbVVrHKZ77nNkp4RvMypvnwm2F
+pnpm build
+pnpm exec next start --hostname 127.0.0.1 --port 3287
+# In another terminal (install Playwright Chromium or set ACCOUNT_CHROMIUM_PATH):
+node scripts/smoke-account.mjs
+```
+
+The smoke intercepts all browser API/Auth calls, covers desktop and mobile, and checks the migration-pending fallback. Do not deploy the fixture environment. The production backend's additive Account migration and actual Google provider configuration must be applied separately by the operator; see the backend repository's `docs/ACCOUNT_ROLLOUT.md`.
