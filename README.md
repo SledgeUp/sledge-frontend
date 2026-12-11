@@ -88,3 +88,19 @@ In a group, open **Shared slips**. Create a slip, choose a published parlay with
 The two-browser fixture test uses the Account QA environment above, plus `NEXT_PUBLIC_SOLANA_CLUSTER=localnet` and `NEXT_PUBLIC_SOLANA_RPC_URL=https://sledge-rpc-fixture.test`. Build the frontend and start it locally on port 3290, then run `node scripts/smoke-shared-parlays.mjs`. The test uses throwaway wallet keys and intercepts all wallet RPC calls. Set `SHARED_PARLAY_CHROMIUM_PATH` if needed.
 
 The hosted workspace becomes writable after the backend's additive `markets_0004_shared_parlay_workspace` migration is applied.
+
+### Transaction recovery and operations QA
+
+The frontend uses the agreed v1 [operations API contract](https://github.com/SledgeUp/sledge-backend/blob/ac18f9d80fd4175506096628ef7739374de56875/docs/OPERATIONS_API.md) from backend PR #10. The dependency is pinned so the UI and fixtures evolve together.
+
+- Activity restores waiting operations from the server and reconciles by operation ID. The same prepared transaction can reopen in its original wallet; only a server-confirmed failed or expired operation may be prepared again.
+- Shared Slips shows the funding lock, pending payments and each co-owner's settlement records. My Predictions shows the viewer's own payouts and refunds.
+- Group owners and hosts have a Host dashboard; backend-authorized operators have keeper health, settlement and entry-pause controls in Account.
+
+Run the existing local two-browser test again with the operations fixtures enabled (Node 24 with TypeScript stripping and extensionless module resolution via tsx):
+
+```sh
+SMOKE_OPERATIONS=1 pnpm dlx tsx@4.20.6 scripts/smoke-shared-parlays.mjs
+```
+
+The test verifies all transaction states, interrupted wallet recovery, reload recovery, both ticket shares, settlement receipts, host access/filtering, and operator retry and pause/resume. It uses no production account or chain transactions. Keep the same local fixture environment described above. Before backend PR #10 is deployed, operations-only routes may be unavailable; older transaction/receipt flows still work. No fixture data is served to production.

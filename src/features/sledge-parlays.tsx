@@ -1,4 +1,6 @@
 "use client";
+import { PaymentRecovery, useRecovery, operationNotice, type PreparedMeta } from "./transaction-recovery";
+import { PersonalSettlements } from "./operations-dashboard";
 import { Select, minuteOptions } from "./select";
 import { CaseComposer } from "./care";
 // Engineer A: on-chain parlays inside groups. The Sledge program holds every ticket's money and
@@ -95,6 +97,17 @@ export function SledgeParlays({ group, profile, onSharedSlips }: { group: GroupD
     const t = window.setInterval(() => void refresh(), 8000);
     return () => window.clearInterval(t);
   }, [refresh, refreshLinked]);
+  useEffect(()=>{
+    const raw=sessionStorage.getItem("sledge-host-market");
+    if(!raw)return;
+    try{
+      const target=JSON.parse(raw) as {groupId:string;kind:string;id:string};
+      if(target.groupId===group.id&&target.kind==="parlay"&&target.id){
+        sessionStorage.removeItem("sledge-host-market");
+        setOpen(target.id);
+      }
+    }catch{sessionStorage.removeItem("sledge-host-market");}
+  },[group.id]);
   useEffect(() => {
     const target = sessionStorage.getItem("sledge-open-slip");
     if (target && parlays.some((p) => p.id === target)) {
@@ -220,6 +233,15 @@ function CreateParlaySheet({
   const [objection, setObjection] = useState(30);
   const [maxTeam, setMaxTeam] = useState(3);
   const [busy, setBusy] = useState(false);
+  const recovery=useRecovery();
+  const [createdId,setCreatedId]=useState<string|null>(null);
+  const pendingCreate=recovery.hasPending(undefined,"parlay.create");
+  useEffect(()=>{
+    if(!createdId)return;
+    const result=recovery.entries.find(item=>item.resourceId===createdId&&item.action==="parlay.create");
+    if(result?.row?.status==="recorded"){setCreatedId(null);void onCreated(createdId);}
+    else if(result?.row?.nextAction==="prepare_again")setCreatedId(null);
+  },[createdId,recovery.entries,onCreated]);
   const [error, setError] = useState("");
   const setLeg = (i: number, patch: Partial<Leg>) => setLegs((old) => old.map((l, k) => (k === i ? { ...l, ...patch } : l)));
   const now = useNow(1000);
@@ -262,6 +284,7 @@ function CreateParlaySheet({
   const formReady = title.trim().length >= 3 && legs.every((leg) =>
     leg.question.trim().length >= 3 && new TextEncoder().encode(leg.question.trim()).length <= 160 && leg.criteria.trim().length >= 3);
   const submit = async () => {
+    if(busy||pendingCreate)return;
     setBusy(true);
     setError("");
     try {
@@ -270,7 +293,7 @@ function CreateParlaySheet({
       const closeAt = Date.now() + closeIn * 60_000;
       if (closeAt > latestClose) throw new Error("Tickets must close before every copied pool closes.");
       if (!wallet.isLinked) await wallet.link();
-      const prepared = await post<MarketParlayPrepared & { id: string }>(`/groups/${group.id}/parlays`, {
+      const prepared = await recovery.prepare<MarketParlayPrepared & PreparedMeta & { id: string }>(`/groups/${group.id}/parlays`, {
         title,
         legs: legs.map((l) => ({ question: l.question.trim(), criteria: l.criteria.trim() })),
         entryFee: parseMoney(price).toString(),
@@ -280,17 +303,20 @@ function CreateParlaySheet({
         maxTeam,
         wallet: solanaAccountRef(wallet.address),
       });
+      if(prepared.signature)setCreatedId(prepared.id);
+      if(await recovery.execute(prepared,prepared.id))return;
       const signature = await signAndSend(prepared.transaction);
       await post(`/parlays/${prepared.id}/receipts`, { signature, kind: "create", wallet: solanaAccountRef(wallet.address) });
       await onCreated(prepared.id);
     } catch (e) {
-      setError(errText(e));
+      setError(operationNotice(e));
     } finally {
       setBusy(false);
     }
   };
   return (
     <SledgeSheet className="market-screen" title="New parlay" onClose={onClose} error={error} busy={busy}>
+      <PaymentRecovery compact action="parlay.create"/>
       <div className="market-compose"><section className="market-column">
       <p className="muted small">Add 2–{PARLAY_MAX_LEGS} Yes/No questions and say how each is decided. Close entries before play begins.</p>
       <label className="field">
@@ -377,7 +403,7 @@ function CreateParlaySheet({
       </div>
       <p className="small muted">Created on Solana {solanaCluster} with test USDC. Fees are covered by Sledge.</p>
       {wallet.address ? (
-        <button className="button primary wide" disabled={busy || copying || !formReady || closeTooLate} onClick={() => void submit()}>
+        <button className="button primary wide" disabled={busy || pendingCreate || copying || !formReady || closeTooLate} onClick={() => void submit()}>
           {busy ? "Waiting for your wallet…" : wallet.isLinked ? "Create parlay" : "Verify wallet & create parlay"}
         </button>
       ) : (
@@ -410,6 +436,8 @@ function ParlaySheet({
   const [parlay, setParlay] = useState<MarketParlay | null>(null);
   const [verification, setVerification] = useState<{ key: string; valid: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
+  const recovery=useRecovery();
+  const pendingOperation=recovery.hasPending(id);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const now = useNow(1000);
@@ -437,6 +465,7 @@ function ParlaySheet({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [legKey]);
   const act = async (label: string, fn: (address: string) => Promise<void>) => {
+    if(busy||pendingOperation)return;
     setBusy(true);
     setError("");
     setNotice("");
@@ -447,13 +476,14 @@ function ParlaySheet({
       setNotice(label);
       await load();
     } catch (e) {
-      setError(errText(e));
+      setError(operationNotice(e));
     } finally {
       setBusy(false);
     }
   };
   const send = async (path: string, body: object, kind: string, address: string) => {
-    const prepared = await post<MarketParlayPrepared>(path, { ...body, wallet: solanaAccountRef(address) });
+    const prepared = await recovery.prepare<MarketParlayPrepared & PreparedMeta>(path, { ...body, wallet: solanaAccountRef(address) });
+    if(await recovery.execute(prepared,id))return prepared;
     const signature = await signAndSend(prepared.transaction);
     setParlay(
       await post<MarketParlay>(`/parlays/${id}/receipts`, {
@@ -550,7 +580,7 @@ function ParlaySheet({
                 <p>Tickets are closed. Record each leg as it finishes; everyone sees it live. When every leg is in, propose them on-chain.</p>
                 <button
                   className="button primary"
-                  disabled={busy || !parlay.canPropose}
+                  disabled={busy || pendingOperation || !parlay.canPropose}
                   onClick={() => void act("Results proposed. Friends can object until the window closes.", async (address) => void (await send(`/parlays/${id}/propose`, {}, "propose", address)))}
                 >
                   Propose results on-chain
@@ -565,7 +595,7 @@ function ParlaySheet({
           <div className="callout sledge-resolve">
             <p>Results proposed. {objectionLeft ? `Objections close in ${objectionLeft}.` : "Finalizing…"}</p>
             {parlay.canObject && (
-              <button className="button ghost" disabled={busy} onClick={() => void act("Objection sent. The Sledge arbiter will decide.", async (address) => void (await send(`/parlays/${id}/object`, {}, "object", address)))}>
+              <button className="button ghost" disabled={busy || pendingOperation} onClick={() => void act("Objection sent. The Sledge arbiter will decide.", async (address) => void (await send(`/parlays/${id}/object`, {}, "object", address)))}>
                 Object to these results
               </button>
             )}
@@ -594,11 +624,13 @@ function ParlaySheet({
 
         </section>
         <aside className="market-order" aria-label="Ticket desk">
+        <PaymentRecovery compact resourceId={id}/>
+        {parlay.status==="final" && <PersonalSettlements kind="parlay" resourceId={id}/>}
         {myTickets.length > 0 && <h4 className="sledge-subhead">Your tickets</h4>}
         {myTickets.length ? (
           <div className="parlay-tickets">
             {myTickets.map((t) => (
-              <TicketCard key={t.address} ticket={t} parlay={parlay} profile={profile} busy={busy || !verified} onFund={() => void act("Share paid. The ticket locks once every owner pays.", async (address) => void (await send(`/parlays/${id}/tickets/${t.address}/fund`, {}, "fund", address)))} />
+              <TicketCard key={t.address} ticket={t} parlay={parlay} profile={profile} busy={busy || pendingOperation || !verified} onFund={() => void act("Share paid. The ticket locks once every owner pays.", async (address) => void (await send(`/parlays/${id}/tickets/${t.address}/fund`, {}, "fund", address)))} />
             ))}
           </div>
         ) : (
@@ -611,7 +643,7 @@ function ParlaySheet({
         </div>}
         {parlay.canBuy && verified &&
           (wallet.address ? (
-            <TicketBuilder parlay={parlay} group={group} profile={profile} busy={busy} onBuy={(body, address) => act("Ticket bought. Good luck.", async () => {
+            <TicketBuilder parlay={parlay} group={group} profile={profile} busy={busy || pendingOperation} onBuy={(body, address) => act("Ticket bought. Good luck.", async () => {
               const prepared = await send(`/parlays/${id}/tickets`, body, "ticket", address);
               if (prepared.faucet) setNotice("Ticket bought. 50 free test USDC came with it.");
             })} address={wallet.address} />

@@ -45,6 +45,8 @@ import { GroupCare, Onboarding } from "./care";
 import { AccountSettings } from "./account-settings";
 import { SledgePools, SledgeReceipts } from "./sledge";
 import { SharedParlays } from "./shared-parlays";
+import { TransactionRecoveryProvider, PaymentRecovery } from "./transaction-recovery";
+import { HostDashboard, PersonalSettlements } from "./operations-dashboard";
 import { SledgeParlayReceipts, SledgeParlays } from "./sledge-parlays";
 import { ExploreLive, JoinAndStake, MatchRoom } from "./sledge-live";
 import { clearPredictionIntent, readPredictionIntent, savePredictionIntent, type PredictionIntent } from "../lib/prediction-intent";
@@ -969,6 +971,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
     settings: "Group settings",
     practice: "practice",
     slips: solanaConfigured ? "Shared slips" : "slips",
+    host: "Host dashboard",
   };
   const head = (() => {
     if (inGroup) {
@@ -1635,6 +1638,11 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
         );
       case "live":
         return liveView(group);
+      case "host":
+        return <div className="pad"><HostDashboard key={group.id} group={group} onOpen={item=>{
+          sessionStorage.setItem("sledge-host-market",JSON.stringify({groupId:group.id,kind:item.kind,id:item.id}));
+          go({view:"group",groupId:group.id,channel:{kind:item.kind==="pool"?"pools":"parlays"}});
+        }}/></div>;
       case "settings":
         return settingsView(group);
       case "practice":
@@ -1945,6 +1953,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
                     </p>
                   </div>
                 </div>
+                {profile && solanaConfigured && <PersonalSettlements key={"settlement:"+profile.id} />}
                 {profile && <SledgeReceipts key={"sledge-r:" + profile.id} />}
                 {profile && <SledgeParlayReceipts key={"sledge-p:" + profile.id} />}
                 {profile && practiceEnabled ? (
@@ -2016,6 +2025,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
                     </button>
                   )}
                 </div>
+                {profile && solanaConfigured && <PaymentRecovery />}
                 {profile && practiceEnabled && (
                   <PracticePreferences key={profile.id} profile={profile} />
                 )}
@@ -2080,6 +2090,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
   })();
 
   return (
+    <TransactionRecoveryProvider key={profile?.id ?? "guest"} accountId={solanaConfigured ? profile?.id ?? null : null}>
     <SheetStatus.Provider
       value={{
         error: notice?.kind === "error" ? notice.text : undefined,
@@ -2191,6 +2202,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
                 </div>
               </section>
             )}
+            {profile && solanaConfigured && nav.view !== "activity" && <div className="ops-global-banner"><PaymentRecovery compact pendingOnly /></div>}
             {content}
             {studio && profile && (
               <div className="studio-host" hidden={!(inGroup && inGroup.groupId === studio.group.id && inGroup.channel.kind === "live")}>
@@ -2656,5 +2668,6 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
         </div>
       </div>
     </SheetStatus.Provider>
+    </TransactionRecoveryProvider>
   );
 }

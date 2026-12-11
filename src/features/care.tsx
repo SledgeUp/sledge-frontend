@@ -1,5 +1,6 @@
 "use client";
 import { Select } from "./select";
+import { OperationsDashboard } from "./operations-dashboard";
 import type { AccountSection } from "./account-settings";
 import { useState, useEffect, useRef, type FormEvent } from "react";
 import {
@@ -991,6 +992,7 @@ export function CareAccount({ profile, section, onOperatorChange }: {
       </section>
       {prefs?.operator && section === "operator" && (
         <>
+          <OperationsDashboard />
           <DisputesPanel />
           <OperatorPanel />
         </>

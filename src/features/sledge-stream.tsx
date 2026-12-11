@@ -1,4 +1,5 @@
 "use client";
+import { useRecovery, operationNotice, PaymentRecovery, type PreparedMeta } from "./transaction-recovery";
 // Engineer A: group live streams. A group owner or host goes live from their camera or screen
 // (LiveKit WebRTC), fires quick bets that viewers back without leaving the stream, and resolves
 // them on stream. Viewers watch (signed out too), chat, react and back the current bet; win
@@ -442,6 +443,7 @@ export function StreamStudio({
   const [question, setQuestion] = useState(BET_TEMPLATES[0]!);
   const [duration, setDuration] = useState(120);
   const [busy, setBusy] = useState(false);
+  const recovery=useRecovery();
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const previewRef = useRef<HTMLVideoElement>(null);
@@ -511,7 +513,7 @@ export function StreamStudio({
       setNotice(label);
       await loadStream();
     } catch (e) {
-      setError(errText(e));
+      setError(operationNotice(e));
     } finally {
       setBusy(false);
     }
@@ -522,13 +524,15 @@ export function StreamStudio({
     });
   const fireBet = () =>
     act(`Bet fired: "${question}"`, async (address) => {
-      const prepared = await post<MarketPrepared & { id: string }>(`/streams/${live!.id}/bets`, { question, closeInSeconds: duration, wallet: solanaAccountRef(address) });
+      const prepared = await recovery.prepare<MarketPrepared & PreparedMeta & { id: string }>(`/streams/${live!.id}/bets`, { question, closeInSeconds: duration, wallet: solanaAccountRef(address) });
+      if(await recovery.execute(prepared,prepared.id))return;
       const signature = await signAndSend(prepared.transaction);
       await post(`/pools/${prepared.id}/receipts`, { signature, kind: "create", wallet: solanaAccountRef(address) });
     });
   const resolve = (bet: MarketPoolSummary, outcome: "yes" | "no" | "void") =>
     act(`Called ${outcome.toUpperCase()}. Viewers can object for a minute.`, async (address) => {
-      const prepared = await post<MarketPrepared>(`/pools/${bet.id}/propose`, { outcome, wallet: solanaAccountRef(address) });
+      const prepared = await recovery.prepare<MarketPrepared & PreparedMeta>(`/pools/${bet.id}/propose`, { outcome, wallet: solanaAccountRef(address) });
+      if(await recovery.execute(prepared,bet.id))return;
       const signature = await signAndSend(prepared.transaction);
       await post(`/pools/${bet.id}/receipts`, { signature, kind: "propose", wallet: solanaAccountRef(address) });
     });
@@ -618,6 +622,7 @@ export function StreamStudio({
         <aside className="stream-side">
           {live && (
             <div className="stream-bet-builder">
+              <PaymentRecovery compact action="pool.create"/>
               <h4 className="sledge-subhead">Fire a quick bet</h4>
               <div className="chips">
                 {BET_TEMPLATES.map((t) => (
@@ -634,17 +639,18 @@ export function StreamStudio({
                   </button>
                 ))}
               </div>
-              <button className="button primary wide" disabled={busy || question.trim().length < 5} onClick={() => void fireBet()}>
+              <button className="button primary wide" disabled={busy || recovery.hasPending(undefined,"pool.create") || question.trim().length < 5} onClick={() => void fireBet()}>
                 {busy ? "Waiting for your wallet…" : "Fire bet"}
               </button>
             </div>
           )}
           {stream?.bets.slice(0, 4).map((b) => (
             <BetCard key={b.id} bet={b} now={now}>
+              <PaymentRecovery compact resourceId={b.id}/>
               {b.status === "closed" && (
                 <div className="actions">
                   {(["yes", "no", "void"] as const).map((o) => (
-                    <button key={o} className={"button small " + (o === "void" ? "ghost" : "primary")} disabled={busy} onClick={() => void resolve(b, o)}>
+                    <button key={o} className={"button small " + (o === "void" ? "ghost" : "primary")} disabled={busy || recovery.hasPending(b.id)} onClick={() => void resolve(b, o)}>
                       {o === "void" ? "Void" : `Result: ${o.toUpperCase()}`}
                     </button>
                   ))}

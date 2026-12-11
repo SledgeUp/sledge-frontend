@@ -30,6 +30,9 @@ import {
   WalletPicker,
 } from "./sledge";
 import { Select } from "./select";
+import { PaymentRecovery, useRecovery, operationNotice, type PreparedMeta } from "./transaction-recovery";
+import { PersonalSettlements } from "./operations-dashboard";
+import { operationsRequest } from "../lib/operations-api";
 import "../app/shared-parlays.css";
 
 type DraftSummary = Pick<Draft, "id" | "name" | "revision">;
@@ -259,6 +262,7 @@ function Slip({
     }
   }, []);
   const wallet = useSolanaWallet(links, refreshWallets);
+  const recovery=useRecovery();
   const refresh = useCallback(async () => {
     const sequence = ++readSequence.current;
     try {
@@ -332,7 +336,7 @@ function Slip({
       await fn();
       if (success) setNotice(success);
     } catch (e) {
-      setError(errText(e));
+      setError(operationNotice(e));
     } finally {
       inAction.current = false;
       setBusy(false);
@@ -341,7 +345,7 @@ function Slip({
   };
   const change = (action: SharedParlayAction, success?: string) =>
     void run(
-      async () => setWorkspace(await post<SharedParlayWorkspace>(path, action)),
+      async () => setWorkspace(await operationsRequest<SharedParlayWorkspace>(path, action)),
       success,
     );
   const submitReceipt = async (receipt: Receipt) => {
@@ -363,14 +367,15 @@ function Slip({
       const parlayId = workspace.parlay.id;
       const prepared =
         kind === "ticket"
-          ? await post<MarketParlayPrepared>(path + "/ticket", {
+          ? await recovery.prepare<MarketParlayPrepared & PreparedMeta>(path + "/ticket", {
               reviewNumber: workspace.reviewNumber,
               wallet: solanaAccountRef(address),
             })
-          : await post<MarketParlayPrepared>(
+          : await recovery.prepare<MarketParlayPrepared & PreparedMeta>(
               `/parlays/${parlayId}/tickets/${workspace.ticket?.address}/fund`,
               { wallet: solanaAccountRef(address) },
             );
+      if(await recovery.execute(prepared,parlayId))return;
       const entry = prepared.entry;
       if (!entry) throw new Error("The ticket address could not be verified.");
       const makeReceipt = (signature: string): Receipt => ({
@@ -436,7 +441,8 @@ function Slip({
     activeWallets.find((l) => l.address === wallet.address)?.address ??
     activeWallets[0]?.address;
   const open = !!parlay?.canBuy && Date.parse(parlay.closeAt) > now;
-  const editable = open && !entryAddress && !!parlay?.legsVerified;
+  const pendingOperation=!!parlay && recovery.hasPending(parlay.id);
+  const editable = open && !entryAddress && !pendingOperation && !!parlay?.legsVerified;
   const availableFriends = group.members.filter(
     (m) => !members.includes(m.userId),
   );
@@ -882,6 +888,8 @@ function Slip({
                   {amount(parlay.entryFee)} test USDC per ticket. Each wallet
                   pays separately. Payouts follow the funded split.
                 </p>
+                {parlay && <PaymentRecovery compact resourceId={parlay.id}/>}
+                {entryAddress && !ticket?.locked && <p className="shared-notice">{ticket ? "Funding started; picks and shares are locked. Each remaining co-owner must pay before close." : pendingOperation ? "The ticket is reserved. Picks and shares are locked while the first payment is being checked." : "The ticket is reserved. Picks and shares are locked to the approved review."}</p>}
                 {ticketConflict && (
                   <p className="shared-error" role="alert">
                     The on-chain ticket differs from this slip. Funding through
@@ -1021,7 +1029,7 @@ function Slip({
                           busy ||
                           wallet.address !== myApproval ||
                           !wallet.isLinked ||
-                          !!pending
+                          !!pending || pendingOperation
                         }
                         onClick={() =>
                           fund(
@@ -1106,6 +1114,7 @@ function Slip({
                       : "Every share is funded. Follow the latest results here."}
                   </p>
                 )}
+                {ticket && parlay.status==="final" && <PersonalSettlements kind="parlay" resourceId={parlay.id} ticket={ticket.address} recipients={ticket.owners.map(owner=>owner.wallet)}/>}
                 {ticket && (
                   <a
                     className="button small"

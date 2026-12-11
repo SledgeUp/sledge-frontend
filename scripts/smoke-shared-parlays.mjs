@@ -1,7 +1,12 @@
 // Run against a local Next build configured with fixture Auth and localnet, as documented in README.
 import assert from "node:assert/strict";
+import {randomUUID} from "node:crypto";
 import { chromium } from "playwright-core";
 import { Keypair, SystemProgram, Transaction } from "@solana/web3.js";
+const opsEnabled = process.env.SMOKE_OPERATIONS === "1";
+const fixtures = opsEnabled
+  ? (await import("@vertigo/consumer-contracts")).operationsFixtures
+  : null;
 const origin = process.env.SHARED_PARLAY_UI_ORIGIN ?? "http://127.0.0.1:3290";
 assert(["127.0.0.1", "localhost"].includes(new URL(origin).hostname));
 const browser = await chromium.launch({
@@ -64,6 +69,42 @@ let created = false,
   finalized = false,
   failReceipt = true;
 const errors = [];
+const statuses = new Map();
+const extraStatuses = new Map();
+const preparedSignatures = new Map();
+const operationIds = new Map(actors.map(actor => [actor.id, randomUUID()]));
+let firstBroadcast = true;
+let originalBroadcast = null;
+let allowRecord = false,
+  paused = false,
+  retryCount = 0,
+  prepareCount = 0;
+const reference = () => ({
+  ...fixtures.ticketReference,
+  market: parlayAddress,
+  ticket: entryAddress,
+  network: "localnet",
+});
+const setStatus = (actor, status) => {
+  const row = {
+    ...fixtures.transactionFixtures[status],
+    operationId: operationIds.get(actor.id),
+    signature: preparedSignatures.get(actor.id),
+    transaction: status === "prepared" ? makeTx(actor) : null,
+    expiresAt: new Date(Date.now() + 90000).toISOString(),
+    resourceId: parlayId,
+    reference: reference(),
+    action: actor === host ? "parlay.ticket" : "parlay.fund",
+    wallet: actor.key.publicKey.toBase58(),
+    amount: actor === host ? "6000000" : "4000000",
+    checkAfter:
+      status === "confirmed"
+        ? new Date(Date.now() + 30000).toISOString()
+        : null,
+  };
+  statuses.set(actor.id, row);
+  return row;
+};
 const workspace = (actor) => {
   const parlay = chosen
     ? {
@@ -193,7 +234,7 @@ async function person(actor, width, theme) {
         json:
           status === 200
             ? { ok: true, data }
-            : { ok: false, error: { code: "UNAVAILABLE", message: data } },
+            : { ok: false, error: typeof data === "string" ? { code: "UNAVAILABLE", message: data } : data },
         headers,
       });
     if (method === "OPTIONS") return r.fulfill({ status: 200, headers });
@@ -230,7 +271,107 @@ async function person(actor, width, theme) {
       return reply({
         onboardingDismissed: true,
         notifications: true,
-        operator: false,
+        operator: opsEnabled && actor === host,
+      });
+    if (path === "/transactions") {
+      if (!opsEnabled) return reply("Not found", 404);
+      const row = statuses.get(actor.id);
+      const extra =
+        actor === host
+          ? [...extraStatuses.values()]
+              .map((s) => s.row)
+              .filter((row) => row.nextAction === "wait")
+          : [];
+      return reply([
+        ...(row && row.nextAction === "wait" ? [row] : []),
+        ...extra,
+      ]);
+    }
+    if (path.startsWith("/transactions/") && opsEnabled) {
+      const lookup = path.split("/")[2];
+      const extra = actor === host ? extraStatuses.get(lookup) : null;
+      if (extra) {
+        if (method === "POST")
+          extra.row = {
+            ...fixtures.transactionFixtures[extra.final],
+            operationId: lookup,
+            signature: extra.row.signature,
+            resourceId: parlayId,
+            reference: reference(),
+          };
+        return reply(extra.row);
+      }
+      const row = statuses.get(actor.id);
+      if (!row || lookup !== row.operationId) return reply("Not found", 404);
+      if (allowRecord && row.status === "confirmed")
+        return reply(setStatus(actor, "recorded"));
+      return reply(row);
+    }
+    if (opsEnabled && path === `/groups/${groupId}/host-queue`) {
+      if (actor !== host) return reply("Host only", 403);
+      return reply({
+        ...fixtures.hostQueueFixture,
+        items: fixtures.hostQueueFixture.items.map((item) => ({
+          ...item,
+          groupId,
+        })),
+      });
+    }
+    if (opsEnabled && path === "/ops/keeper")
+      return actor === host
+        ? reply(fixtures.keeperHealthFixtures.degraded)
+        : reply("Forbidden", 403);
+    if (opsEnabled && path === "/ops/queue")
+      return actor === host
+        ? reply(fixtures.opsQueueFixture)
+        : reply("Forbidden", 403);
+    if (
+      opsEnabled &&
+      path.includes("/ops/networks/") &&
+      path.endsWith("/controls")
+    ) {
+      if (actor !== host) return reply("Forbidden", 403);
+      if (method === "POST") {
+        assert.equal(payload.note, "QA pause");
+        paused = payload.entriesPaused;
+      }
+      return reply({
+        ...fixtures.networkControlsFixture,
+        entriesPaused: paused,
+      });
+    }
+    if (
+      opsEnabled &&
+      path.startsWith("/ops/settlements/") &&
+      path.endsWith("/retry")
+    ) {
+      assert.equal(actor, host);
+      assert.equal(payload.note, "QA retry");
+      retryCount++;
+      return reply(fixtures.settlementRecordFixtures[1]);
+    }
+    if (opsEnabled && (path === `/parlays/${parlayId}/payouts` || path === "/account/payouts"))
+      return reply(
+        finalized
+          ? actors.map((a, i) => ({
+              ...fixtures.payoutRecordFixtures.ticket[0],
+              resourceId: parlayId,
+              mine: actor === a,
+              memberIndex: i,
+              id: a.id,
+              reference: reference(),
+              recipient: a.key.publicKey.toBase58(),
+              expected: i ? "8000000" : "12000000",
+              paid: i ? "8000000" : "12000000",
+            })).filter(r => path !== "/account/payouts" || r.mine)
+          : [],
+      );
+    if (path === "/account/details" || path === "/account/portfolio")
+      return reply("Unavailable", 503);
+    if (path === "/care/operator")
+      return reply({
+        cases: [],
+        analytics: { enrolled: 0, consented: 0, enabled: false, counts: [] },
       });
     if (path === "/explore")
       return reply({
@@ -297,6 +438,27 @@ async function person(actor, width, theme) {
     if (path.endsWith("/shared-parlay/ticket") || path.endsWith("/fund")) {
       assert.equal(payload.wallet.address, actor.key.publicKey.toBase58());
       issued = true;
+      if (opsEnabled) {
+        prepareCount++;
+        preparedSignatures.set(
+          actor.id,
+          actor === host
+            ? fixtures.transactionFixtures.prepared.signature
+            : fixtures.transactionFixtures.failed.signature,
+        );
+        const row = setStatus(actor, "prepared");
+        if (actor === friend) return reply({...fixtures.errorFixtures.previousPending[1], details: {pending: row}}, 409);
+        return reply({
+          entry: entryAddress,
+          address: parlayAddress,
+          transaction: makeTx(actor),
+          faucet: false,
+          operationId: row.operationId,
+          signature: row.signature,
+          action: row.action,
+          expiresAt: row.expiresAt,
+        });
+      }
       return reply({
         entry: entryAddress,
         address: parlayAddress,
@@ -317,12 +479,24 @@ async function person(actor, width, theme) {
   await page.route("https://sledge-rpc-fixture.test/**", async (r) => {
     if (r.request().method() === "OPTIONS")
       return r.fulfill({ status: 200, headers });
-    const { id, method } = r.request().postDataJSON();
+    const { id, method, params } = r.request().postDataJSON();
     const success = { context: { slot: 30 }, value: null };
     let result = success;
     if (method === "sendTransaction") {
-      fundMask |= actor === host ? 1 : 2;
-      result = "1".repeat(63) + (actor === host ? "1" : "2");
+      if (opsEnabled && actor === host) {
+        if (firstBroadcast) {
+          firstBroadcast = false;
+          originalBroadcast = params[0];
+          return r.fulfill({json:{jsonrpc:"2.0", id, error:{code:-32002, message:"Fixture wallet broadcast interrupted"}},headers});
+        }
+        assert.equal(params[0], originalBroadcast, "Resuming must broadcast the exact same signed bytes");
+        result = setStatus(actor, "submitted").signature;
+      } else {
+        fundMask |= actor === host ? 1 : 2;
+        result = opsEnabled
+          ? setStatus(actor, "confirmed").signature
+          : "1".repeat(63) + (actor === host ? "1" : "2");
+      }
     }
     if (method === "getLatestBlockhash")
       result = {
@@ -430,23 +604,76 @@ try {
   await area(a)
     .getByRole("button", { name: /Pay my share · 6.00/ })
     .click();
-  await area(a)
-    .getByText("Your payment was confirmed. Retry saving the receipt below.", {
-      exact: true,
-    })
-    .waitFor({ timeout: 12000 })
-    .catch(async (e) => {
-      console.error(await area(a).innerText());
-      throw e;
-    });
-  await area(a).getByRole("button", { name: "Retry receipt" }).click();
-  await area(a).getByText("Receipt saved.", { exact: true }).waitFor();
+  if (opsEnabled) {
+    await area(a).getByRole("button", {name: "Reopen wallet", exact: true}).click();
+    assert.equal(prepareCount, 1);
+    await area(a)
+      .getByText(fixtures.transactionFixtures.submitted.message, {
+        exact: true,
+      })
+      .waitFor();
+    assert.equal(
+      await area(a)
+        .getByRole("button", { name: /Pay my share · 6.00/ })
+        .isDisabled(),
+      true,
+    );
+    fundMask = 1;
+    setStatus(host, "confirmed");
+    await area(a)
+      .getByRole("button", { name: "Check status", exact: true })
+      .click();
+    await area(a)
+      .getByText(fixtures.transactionFixtures.confirmed.message, {
+        exact: true,
+      })
+      .waitFor();
+    await area(a)
+      .getByText(/Funding started; picks and shares are locked/)
+      .waitFor();
+    assert.equal(prepareCount, 1);
+    // Force a fresh document navigation to the same private slip.
+    await a.goto(link.replace("/app#", "/app?qa=reloaded#"));
+    await area(a)
+      .getByText(fixtures.transactionFixtures.confirmed.message, {
+        exact: true,
+      })
+      .waitFor();
+    allowRecord = true;
+    await area(a)
+      .getByRole("button", { name: "Check status", exact: true })
+      .click();
+    await area(a)
+      .getByText(fixtures.transactionFixtures.recorded.message, { exact: true })
+      .waitFor();
+    assert.equal(prepareCount, 1);
+  } else {
+    await area(a)
+      .getByText(
+        "Your payment was confirmed. Retry saving the receipt below.",
+        {
+          exact: true,
+        },
+      )
+      .waitFor({ timeout: 12000 })
+      .catch(async (e) => {
+        console.error(await area(a).innerText());
+        throw e;
+      });
+    await area(a).getByRole("button", { name: "Retry receipt" }).click();
+    await area(a).getByText("Receipt saved.", { exact: true }).waitFor();
+  }
   await area(b)
     .getByRole("button", { name: "Connect wallet", exact: true })
     .click();
   await area(b)
     .getByRole("button", { name: /Pay my share · 4.00/ })
     .click();
+  if (opsEnabled) {
+    // A 409 includes the pending operation in details: resume without preparing it again.
+    await area(b).getByRole("button", {name: "Reopen wallet", exact: true}).click();
+    assert.equal(prepareCount, 2);
+  }
   await area(b).getByText("Every share is funded.", { exact: false }).waitFor();
   finalized = true;
   await area(b).getByText("Paid 8.00 test USDC", { exact: true }).waitFor();
@@ -464,6 +691,107 @@ try {
     await area(b).screenshot({
       path: process.env.SHARED_PARLAY_SCREENSHOTS + "/sledge-shared-mobile.png",
     });
+  }
+  if (opsEnabled) {
+    await area(a)
+      .getByRole("region", { name: "Settlement receipts" })
+      .getByText("View payment ↗")
+      .first()
+      .waitFor();
+    for (const [index, final] of ["failed", "expired", "mismatch"].entries()) {
+      const signature = "1".repeat(63) + String(index + 3);
+      const operationId = randomUUID();
+      extraStatuses.set(operationId, {
+        final,
+        row: {
+          ...fixtures.transactionFixtures.prepared,
+          operationId,
+          signature,
+          transaction: null,
+          resourceId: parlayId,
+          reference: reference(),
+          checkAfter: new Date(Date.now() + 60000).toISOString(),
+        },
+      });
+    }
+    await a.goto(origin + "/app?qa=activity#/activity");
+    const activity = a.getByRole("region", { name: "Transaction status" });
+    await activity.locator('[data-status="prepared"]').first().waitFor();
+    for (const final of ["failed", "expired", "mismatch"]) {
+      await activity
+        .locator('[data-status="prepared"]')
+        .first()
+        .getByRole("button", { name: "Check status" })
+        .click();
+    }
+    await activity
+      .locator('[data-status="failed"]')
+      .getByText("Start a new action when you're ready.")
+      .waitFor();
+    await activity
+      .locator('[data-status="expired"]')
+      .getByText("Start a new action when you're ready.")
+      .waitFor();
+    await activity
+      .locator('[data-status="mismatch"]')
+      .getByText(/Contact support in Account/)
+      .waitFor();
+    await a.goto(`${origin}/app#/g/${groupId}/host`);
+    const hostArea = a.getByRole("region", { name: "Host dashboard" });
+    await hostArea.getByText("Needs result", { exact: true }).first().waitFor();
+    await hostArea.getByRole("button", { name: /Awaiting payout/ }).click();
+    await hostArea.getByText("Kohli scores a fifty", { exact: true }).waitFor();
+    assert.equal(
+      await hostArea
+        .getByText("Will India score 300+ in the first ODI?", { exact: true })
+        .count(),
+      0,
+    );
+    await b.goto(`${origin}/app#/g/${groupId}/host`);
+    await b.getByText("Host access is required.", { exact: true }).waitFor();
+    await a.goto(origin + "/app#/account");
+    const account = a.locator(".account-page");
+    await account
+      .getByRole("button", { name: "Operator tools", exact: true })
+      .click();
+    const operator = a.getByRole("region", { name: "Operations dashboard" });
+    await operator.getByText("degraded", { exact: true }).waitFor();
+    await operator
+      .getByRole("button", { name: "Pause entries", exact: true })
+      .click();
+    await operator.getByLabel("Reason for pausing entries").fill("QA pause");
+    await operator.getByRole("button", { name: "Confirm pause" }).click();
+    await operator.getByRole("button", { name: "Resume entries" }).waitFor();
+    assert(paused);
+    await operator.getByText("2 settlement records", { exact: true }).click();
+    await operator.getByLabel("Retry note").fill("QA retry");
+    await operator.getByRole("button", { name: "Retry settlement" }).click();
+    await operator.getByText("Settlement retry requested.").waitFor();
+    assert.equal(retryCount, 1);
+    await operator.getByRole("button", { name: "Resume entries" }).click();
+    await operator.getByLabel("Reason for resuming entries").fill("QA pause");
+    await operator.getByRole("button", { name: "Confirm resume" }).click();
+    await operator.getByRole("button", { name: "Pause entries" }).waitFor();
+    assert(!paused);
+    assert.equal(prepareCount, 2);
+    await a.setViewportSize({ width: 320, height: 850 });
+    assert.equal(
+      await a.evaluate(() => document.documentElement.scrollWidth),
+      320,
+    );
+    await operator.getByText("degraded", { exact: true }).waitFor();
+    await a.goto(`${origin}/app?qa=mobile#/g/${groupId}/host`);
+    await a
+      .getByRole("region", { name: "Host dashboard" })
+      .getByText("Will India score 300+ in the first ODI?", { exact: true })
+      .waitFor();
+    assert.equal(
+      await a.evaluate(() => document.documentElement.scrollWidth),
+      320,
+    );
+    console.log(
+      "Operations fixture checks passed: interrupted wallet and PREVIOUS_PENDING recovery, transaction restored after refresh, host permissions and filtering, payout records, keeper status, retry and pause/resume.",
+    );
   }
   assert.deepEqual(errors, []);
   console.log(

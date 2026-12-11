@@ -236,13 +236,18 @@ export async function linkSolanaWallet() {
   });
 }
 
-/** The relayer already signed as fee payer; the wallet adds its signature and we submit. */
-export async function signAndSend(base64: string, onBroadcast?: (signature: string) => void): Promise<string> {
+/** Broadcast a wallet-signed transaction. The operations API tracks confirmation by its prepared signature. */
+export async function signAndBroadcast(base64: string): Promise<string> {
   const { signer } = need();
   const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
   const signed = await signer.signTransaction(bytes);
+  return new Connection(solanaRpc, "confirmed").sendRawTransaction(signed);
+}
+
+/** The relayer already signed as fee payer; the wallet adds its signature and we submit. */
+export async function signAndSend(base64: string, onBroadcast?: (signature: string) => void): Promise<string> {
+  const signature = await signAndBroadcast(base64);
   const connection = new Connection(solanaRpc, "confirmed");
-  const signature = await connection.sendRawTransaction(signed);
   onBroadcast?.(signature);
   const latest = await connection.getLatestBlockhash("confirmed");
   const result = await connection.confirmTransaction({ signature, ...latest }, "confirmed");

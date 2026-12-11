@@ -1,6 +1,8 @@
 "use client";
 // Engineer A: Solana-settled pools inside groups. Money only moves in transactions the user's
 // wallet signs; the Sledge relayer pays the network fees, so nobody needs SOL.
+import { PaymentRecovery, useRecovery, operationNotice, type PreparedMeta } from "./transaction-recovery";
+import { PersonalSettlements } from "./operations-dashboard";
 import { Select, minuteOptions } from "./select";
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { CaseComposer } from "./care";
@@ -301,6 +303,17 @@ export function SledgePools({ group, profile, roomId, compact }: { group: GroupD
     const t = window.setInterval(() => void refresh(), 8000);
     return () => window.clearInterval(t);
   }, [refresh, refreshLinked]);
+  useEffect(()=>{
+    const raw=sessionStorage.getItem("sledge-host-market");
+    if(!raw)return;
+    try{
+      const target=JSON.parse(raw) as {groupId:string;kind:string;id:string};
+      if(target.groupId===group.id&&target.kind==="pool"&&target.id){
+        sessionStorage.removeItem("sledge-host-market");
+        setOpen(target.id);
+      }
+    }catch{sessionStorage.removeItem("sledge-host-market");}
+  },[group.id]);
   useEffect(() => {
     const target = sessionStorage.getItem("sledge-open-pool");
     if (target && pools.some((p) => p.id === target)) {
@@ -520,6 +533,15 @@ export function CreatePoolSheet({
   const [maxStake, setMaxStake] = useState("100");
   const [roomId, setRoomId] = useState(initialRoomId ?? "");
   const [busy, setBusy] = useState(false);
+  const recovery = useRecovery();
+  const [createdId,setCreatedId] = useState<string|null>(null);
+  const pendingCreate = recovery.hasPending(undefined,"pool.create");
+  useEffect(()=>{
+    if(!createdId)return;
+    const result=recovery.entries.find(item=>item.resourceId===createdId&&item.action==="pool.create");
+    if(result?.row?.status==="recorded") {setCreatedId(null);void onCreated(createdId);}
+    else if(result?.row?.nextAction==="prepare_again")setCreatedId(null);
+  },[createdId,recovery.entries,onCreated]);
   const [error, setError] = useState("");
   // Auto-resolve from official data (football-data.org): Sledge proposes the result with evidence.
   const [auto, setAuto] = useState(false);
@@ -572,6 +594,7 @@ export function CreatePoolSheet({
   };
   const manualReady = question.trim().length >= 5 && new TextEncoder().encode(question.trim()).length <= 160 && criteria.trim().length >= 3 && source.trim().length >= 3;
   const submit = async () => {
+    if (pendingCreate || busy) return;
     setBusy(true);
     setError("");
     try {
@@ -583,7 +606,7 @@ export function CreatePoolSheet({
       if (maximum < 1_000_000n) throw new Error("Max stake must be at least 1 test USDC.");
       if (!wallet.isLinked) await wallet.link();
       const text = rule ? describeRule(rule) : null;
-      const prepared = await post<MarketPrepared & { id: string }>(`/groups/${group.id}/pools`, {
+      const prepared = await recovery.prepare<MarketPrepared & PreparedMeta & { id: string }>(`/groups/${group.id}/pools`, {
         question: text?.question ?? question,
         criteria: text?.criteria ?? criteria,
         source: rule ? "football-data.org" : source,
@@ -598,17 +621,20 @@ export function CreatePoolSheet({
         wallet: solanaAccountRef(wallet.address),
         ...(rule ? { resolution: { mode: "auto", rule } } : {}),
       });
+      if(prepared.signature)setCreatedId(prepared.id);
+      if(await recovery.execute(prepared,prepared.id))return;
       const signature = await signAndSend(prepared.transaction);
       await post(`/pools/${prepared.id}/receipts`, { signature, kind: "create", wallet: solanaAccountRef(wallet.address) });
       await onCreated(prepared.id);
     } catch (e) {
-      setError(errText(e));
+      setError(operationNotice(e));
     } finally {
       setBusy(false);
     }
   };
   return (
     <SledgeSheet className="market-screen" title="New pool" onClose={onClose} error={error} busy={busy}>
+      <PaymentRecovery compact action="pool.create"/>
       <div className="market-compose"><section className="market-column">
       <div className="practice-choice-grid" role="group" aria-label="How the pool resolves">
         <button className={"practice-choice" + (!auto ? " active" : "")} aria-pressed={!auto} disabled={busy} onClick={() => { setAuto(false); setError(""); }}>
@@ -746,7 +772,7 @@ export function CreatePoolSheet({
         Created on Solana {solanaCluster}. Stakes are test USDC (min 1). Fees are covered by Sledge.
       </p>
       {wallet.address ? (
-        <button className="button primary wide" disabled={busy || (auto ? !previewRule : !manualReady)} onClick={() => void submit()}>
+        <button className="button primary wide" disabled={busy || pendingCreate || (auto ? !previewRule : !manualReady)} onClick={() => void submit()}>
           {busy ? "Waiting for your wallet…" : wallet.isLinked ? "Create pool" : "Verify wallet & create pool"}
         </button>
       ) : (
@@ -871,6 +897,8 @@ export function PoolSheet({
   const [side, setSide] = useState<"yes" | "no">(initialSide ?? "yes");
   const [amount, setAmount] = useState("5");
   const [busy, setBusy] = useState(false);
+  const recovery = useRecovery();
+  const pendingOperation = recovery.hasPending(id);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [loadError, setLoadError] = useState("");
@@ -893,7 +921,7 @@ export function PoolSheet({
     return () => window.clearInterval(t);
   }, [load]);
   const act = async (label: string, fn: (address: string) => Promise<void>) => {
-    if (busy || unrecorded) return;
+    if (busy || unrecorded || pendingOperation) return;
     setBusy(true);
     setError("");
     setNotice("");
@@ -908,7 +936,7 @@ export function PoolSheet({
       setNotice(label);
       await load();
     } catch (e) {
-      setError(errText(e));
+      setError(operationNotice(e));
     } finally {
       setBusy(false);
     }
@@ -916,7 +944,8 @@ export function PoolSheet({
   const saveReceipt = ({ signature, kind, address, reason }: NonNullable<typeof unrecorded>) =>
     post(`/pools/${id}/receipts`, { signature, kind, wallet: solanaAccountRef(address), ...(reason ? { reason } : {}) });
   const send = async (path: string, body: unknown, kind: string, address: string, reason?: string) => {
-    const prepared = await post<MarketPrepared>(path, body);
+    const prepared = await recovery.prepare<MarketPrepared & PreparedMeta>(path, body);
+    if(await recovery.execute(prepared,id))return prepared;
     const signature = await signAndSend(prepared.transaction);
     const receipt = { signature, kind, address, reason };
     try {
@@ -983,6 +1012,7 @@ export function PoolSheet({
         <OddsChart history={pool.history} yesTotal={yes} noTotal={no} />
         {notice && <p className="sledge-notice" role="status">{notice}</p>}
         {loadError && <p className="callout" role="status">Pool data could not refresh. <button className="button small" onClick={() => void load()}>Retry</button></p>}
+        <PaymentRecovery compact resourceId={id} />
         {unrecorded && (
           <div className="callout actions">
             <p>Your transaction confirmed on Solana. Save the existing receipt to finish.</p>
@@ -1038,7 +1068,7 @@ export function PoolSheet({
             {wallet.address ? (
               <button
                 className="button primary wide"
-                disabled={busy || !inRange || !!unrecorded || !!loadError}
+                disabled={busy || pendingOperation || !inRange || !!unrecorded || !!loadError}
                 onClick={() =>
                   void act(`You backed ${side.toUpperCase()} with ${displayAmount(stake)} test USDC.`, async (address) => {
                     await send(`/pools/${id}/stake`, { side, amount: stake.toString(), wallet: solanaAccountRef(address) }, "stake", address);
@@ -1074,6 +1104,7 @@ export function PoolSheet({
 
         </aside>
         <section className="market-column" aria-label="Result and pool rules">
+        {pool.status === "final" && <PersonalSettlements kind="pool" resourceId={id} />}
         {pool.status === "closed" && (
           <div className="callout sledge-resolve">
             {pool.canPropose ? (
@@ -1084,7 +1115,7 @@ export function PoolSheet({
                     <button
                       key={o}
                       className={"button " + (o === "void" ? "ghost" : "primary")}
-                      disabled={busy || !!unrecorded}
+                      disabled={busy || pendingOperation || !!unrecorded}
                       onClick={() => void act(`Proposed ${o.toUpperCase()}.`, async (address) => void (await send(`/pools/${id}/propose`, { outcome: o, wallet: solanaAccountRef(address) }, "propose", address)))}
                     >
                       {o === "void" ? "Void (refund all)" : `Result: ${o.toUpperCase()}`}
@@ -1106,7 +1137,7 @@ export function PoolSheet({
               Proposed result: <b>{pool.proposed.toUpperCase()}</b>. {objectionLeft ? `Objections close in ${objectionLeft}.` : "Finalizing…"}
             </p>
             {pool.canObject && !objecting && (
-              <button className="button ghost" disabled={busy || !!unrecorded} onClick={() => setObjecting(true)}>
+              <button className="button ghost" disabled={busy || pendingOperation || !!unrecorded} onClick={() => setObjecting(true)}>
                 Object to this result
               </button>
             )}
@@ -1126,7 +1157,7 @@ export function PoolSheet({
                   </button>
                   <button
                     className="button primary"
-                    disabled={busy || !!unrecorded}
+                    disabled={busy || pendingOperation || !!unrecorded}
                     onClick={() =>
                       void act("Objection sent. The Sledge arbiter will decide.", async (address) => {
                         const reason = objectNote.trim() ? `${objectReason}: ${objectNote.trim()}` : objectReason;

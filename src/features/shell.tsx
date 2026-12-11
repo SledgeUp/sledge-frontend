@@ -17,7 +17,8 @@ export type Channel =
   | { kind: "live" }
   | { kind: "settings" }
   | { kind: "practice" }
-  | { kind: "slips" };
+  | { kind: "slips" }
+  | { kind: "host" };
 export type Nav =
   | { view: "home" }
   | { view: "discover" }
@@ -88,7 +89,7 @@ export function parseNav(hash: string): Nav | null {
   if (a === "explore" && !b) return { view: "home" };
   if (a === "g" && b && UUID.test(b)) {
     if (c === "room" && d && UUID.test(d)) return { view: "group", groupId: b, channel: { kind: "room", roomId: d } };
-    const kinds = ["general", "pools", "parlays", "live", "settings", "practice", "slips"] as const;
+    const kinds = ["general", "pools", "parlays", "live", "settings", "practice", "slips", "host"] as const;
     const kind = kinds.find((k) => k === c) ?? "general";
     return { view: "group", groupId: b, channel: { kind } as Channel };
   }
@@ -348,6 +349,7 @@ export function ChannelSidebar({
                 <span className="channel-name">Invite people</span>
               </button>
             )}
+            {canManage && solanaConfigured && ch({ kind: "host" }, <InterfaceIcon name="picks" />, "Host dashboard")}
             {ch({ kind: "settings" }, <InterfaceIcon name="settings" />, "Group settings")}
             {canManage && (
               <button type="button" className="channel" onClick={onEdit}>
