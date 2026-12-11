@@ -255,6 +255,8 @@ export default async function Landing() {
           <span>Sledge runs on Solana devnet with test USDC. No real money is involved.</span>
           <nav aria-label="Footer">
             <a href="/stats">Stats</a>
+            <a href="/privacy">Privacy</a>
+            <a href="/terms">Terms</a>
             <a href="https://github.com/SledgeUp" target="_blank" rel="noopener noreferrer">GitHub</a>
             <a href="/app">Open app</a>
           </nav>
