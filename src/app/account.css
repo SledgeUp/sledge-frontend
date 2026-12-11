@@ -1,0 +1,63 @@
+.account-page { width: min(100%, 1180px); margin-inline: auto; padding: clamp(20px, 4vw, 52px) clamp(16px, 4vw, 52px) 56px; }
+.account-intro { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; margin-bottom: 28px; }
+.account-intro h1 { font: 500 clamp(2.2rem, 4.5vw, 3.25rem)/1.05 var(--cover-type); letter-spacing: -.055em; margin: 0 0 10px; }
+.account-intro p { color: var(--muted); margin: 0; }
+.account-intro .button { flex-shrink: 0; }
+.account-layout { display: grid; grid-template-columns: minmax(185px, 218px) minmax(0, 1fr); align-items: start; gap: clamp(20px, 4vw, 44px); }
+.account-nav { position: sticky; top: 12px; min-width: 0; }
+.account-avatar-row { display: flex; align-items: center; gap: 13px; padding: 0 0 22px; border-bottom: 1px solid var(--border); }
+.account-avatar { display: grid; place-items: center; width: 45px; height: 45px; flex: none; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-weight: 650; font-size: 1rem; }
+.account-avatar-row > div + div { display: grid; min-width: 0; gap: 2px; }
+.account-avatar-row strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .94rem; font-weight: 650; }
+.account-avatar-row span { font-size: .77rem; color: var(--muted); }
+.account-menu { display: grid; gap: 4px; padding-top: 14px; }
+.account-menu button { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 8px 11px; background: transparent; border: 1px solid transparent; border-radius: 6px; color: var(--muted); text-align: start; font-weight: 500; font-size: .86rem; line-height: 1.35; }
+.account-menu button[aria-pressed="true"] { border-color: var(--border); background: var(--elev2); color: var(--ink); }
+@media (hover: hover) { .account-menu button:hover { background: var(--hover); color: var(--ink); } }
+.account-menu svg, .account-section-header button svg, .account-shortcuts svg { width: 17px; height: 17px; flex: none; }
+.account-content { display: grid; gap: 16px; min-width: 0; }
+.account-page [hidden] { display: none !important; }
+.account-section { background: var(--elev); border: 1px solid var(--border); border-radius: 8px; padding: clamp(19px, 3vw, 32px); min-width: 0; }
+.account-section h2 { font: 500 1.63rem/1.2 var(--cover-type); letter-spacing: -.035em; margin: 0 0 7px; }
+.account-section > p, .account-section-header p { margin: 0; }
+.account-section-header { display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; margin-bottom: 24px; }
+.account-section-header .button { flex-shrink: 0; min-height: 42px; display: inline-flex; align-items: center; gap: 5px; }
+.account-form { display: grid; gap: 14px; padding-block: 25px; max-width: 440px; }
+.account-form .button { justify-self: start; }
+.account-shortcuts { border-top: 1px solid var(--border); }
+.account-shortcuts button { display: flex; width: 100%; justify-content: space-between; align-items: center; gap: 20px; padding: 15px 0; text-align: left; background: transparent; border: 0; color: var(--ink); }
+.account-shortcuts button + button { border-top: 1px solid var(--border); }
+.account-shortcuts button > span { display: grid; gap: 2px; }
+.account-shortcuts b { font-weight: 550; font-size: .91rem; }
+.account-shortcuts small { color: var(--muted); font-size: .79rem; }
+.account-shortcuts svg { color: var(--muted); }
+.account-wallet-row { display: flex; align-items: center; gap: 12px; padding: 15px 0; border-top: 1px solid var(--border); }
+.account-wallet-symbol { display: grid; place-items: center; width: 35px; height: 35px; border-radius: 7px; border: 1px solid var(--border); font-size: 1.3rem; flex-shrink: 0; }
+.account-wallet-info { display: grid; gap: 4px; min-width: 0; flex: 1; }
+.account-wallet-network { font-size: .88rem; font-weight: 600; overflow-wrap: anywhere; }
+.account-wallet-network small { font-size: .73rem; color: var(--muted); font-weight: 400; margin-left: 6px; }
+.account-wallet-info code { font: 400 .75rem/1.6 var(--mono); color: var(--muted); overflow-wrap: anywhere; user-select: all; }
+.account-wallet-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: end; flex-shrink: 0; }
+.account-wallet-empty { display: grid; justify-items: center; gap: 8px; padding: 26px 10px; text-align: center; border-block: 1px solid var(--border); color: var(--muted); }
+.account-wallet-empty b { color: var(--ink); font-weight: 550; }
+.account-wallet-empty span { max-width: 39ch; font-size: .84rem; }
+.account-feedback { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; background: var(--elev2); border-radius: 6px; margin-block: 12px; padding: 10px; }
+.account-feedback span { flex: 1; min-width: 130px; font-size: .85rem; }
+.account-section .account-wallet-note { margin-top: 16px; font-size: .79rem; color: var(--muted); }
+.account-section .care-preferences { margin-block: 12px; }
+.account-section .care-divider { padding-block: 17px; }
+.account-section code { overflow-wrap: anywhere; }
+@media (max-width: 850px) {
+  .account-layout { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  .account-nav { position: static; }
+  .account-avatar-row { padding-bottom: 12px; }
+  .account-menu { grid-template-columns: repeat(2,minmax(0, 1fr)); padding-top: 9px; }
+}
+@media (max-width: 520px) {
+  .account-intro { margin-bottom: 20px; gap: 8px; }
+  .account-intro p { font-size: .87rem; }
+  .account-section-header { flex-direction: column; gap: 12px; }
+  .account-wallet-row { flex-wrap: wrap; gap: 9px; }
+  .account-wallet-actions { flex-basis: 100%; }
+  .account-wallet-info { flex: 1 1 calc(100% - 45px); }
+}

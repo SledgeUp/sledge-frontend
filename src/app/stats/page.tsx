@@ -28,6 +28,7 @@ export default async function StatsPage() {
     (pool) => pool.status === "open" && Date.parse(pool.closeAt) > now,
   ).length;
   const network = stats?.cluster ?? "devnet";
+  const scoped = stats?.scope === "standard-pools-and-parlays";
 
   return (
     <div className="stats-view">
@@ -54,9 +55,9 @@ export default async function StatsPage() {
 
         <dl className="stats-overview">
           <div>
-            <dt>Confirmed pools</dt>
-            <dd className="stats-number">{stats ? count.format(stats.pools) : "—"}</dd>
-            <dd>All time, across public and private groups. Includes closed pools and match-room replays.</dd>
+            <dt>Standard pools</dt>
+            <dd className="stats-number">{stats && scoped ? count.format(stats.pools) : "—"}</dd>
+            <dd>All confirmed ordinary pools, including seeded markets and tests. Short-format and replay pools are excluded.</dd>
           </div>
           <div>
             <dt>Open in Explore</dt>
@@ -66,7 +67,7 @@ export default async function StatsPage() {
           </div>
         </dl>
 
-        {stats ? (
+        {stats && scoped ? (
           <>
             <section className="stats-section" aria-labelledby="activity-heading">
               <h2 id="activity-heading">Activity over time</h2>
@@ -76,7 +77,7 @@ export default async function StatsPage() {
                 <div><dt>Pool stakes</dt><dd>{count.format(stats.stakes)}</dd></div>
                 <div><dt>Parlay tickets</dt><dd>{count.format(stats.tickets)}</dd></div>
                 <div><dt>Parlays created</dt><dd>{count.format(stats.parlays)}</dd></div>
-                <div><dt>Match-room pools <small>Included in confirmed pools</small></dt><dd>{count.format(stats.livePools)}</dd></div>
+                <div><dt>Short-format pools <small>Excluded from activity totals</small></dt><dd>{count.format(stats.livePools)}</dd></div>
                 <div><dt>Groups <small>{count.format(stats.publicGroups)} public</small></dt><dd>{count.format(stats.groups)}</dd></div>
                 <div><dt>Linked Solana wallets</dt><dd>{count.format(stats.wallets)}</dd></div>
                 <div><dt>Match rooms created</dt><dd>{count.format(stats.liveMatches)}</dd></div>
@@ -87,7 +88,7 @@ export default async function StatsPage() {
               <p className={stats.relayer.low ? "stats-low" : undefined}>Relayer balance · {count.format(stats.relayer.sol)} SOL{stats.relayer.low ? " · Low balance" : ""}</p>
             </footer>
           </>
-        ) : <p className="stats-unavailable">Cumulative stats are temporarily unavailable. <a href="/stats">Retry</a></p>}
+        ) : <p className="stats-unavailable">The scoped cumulative stats are temporarily unavailable. <a href="/stats">Retry</a></p>}
       </main>
     </div>
   );

@@ -27,11 +27,12 @@ export async function publicPool(address: string): Promise<PublicPool | null> {
 }
 
 /** Public traction numbers (no auth). Null if the backend is unreachable. */
-export async function publicStats(): Promise<PublicStats | null> {
+export type ScopedPublicStats = PublicStats & { scope?: "standard-pools-and-parlays" };
+export async function publicStats(): Promise<ScopedPublicStats | null> {
   try {
     const res = await fetch(`${API_URL}/api/v1/stats`, { cache: "no-store" });
     if (!res.ok) return null;
-    const body = (await res.json()) as { ok: boolean; data?: PublicStats };
+    const body = (await res.json()) as { ok: boolean; data?: ScopedPublicStats };
     return body.ok && body.data ? body.data : null;
   } catch {
     return null;

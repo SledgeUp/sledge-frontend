@@ -5,6 +5,7 @@ import "./globals.css";
 import "./shell.css";
 import "./product.css";
 import "./mono.css";
+import "./account.css";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-sans", display: "swap" });
 const display = Space_Grotesk({ subsets: ["latin"], variable: "--font-display", display: "swap" });

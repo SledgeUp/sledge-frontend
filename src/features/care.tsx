@@ -1,5 +1,6 @@
 "use client";
 import { Select } from "./select";
+import type { AccountSection } from "./account-settings";
 import { useState, useEffect, useRef, type FormEvent } from "react";
 import {
   request,
@@ -792,7 +793,9 @@ function OperatorPanel() {
     </section>
   );
 }
-export function CareAccount({ profile }: { profile: Profile }) {
+export function CareAccount({ profile, section, onOperatorChange }: {
+  profile: Profile; section: AccountSection; onOperatorChange: (operator: boolean) => void;
+}) {
   const task = useTask(),
     [prefs, setPrefs] = useState<CareSettings | null>(null),
     [cases, setCases] = useState<CareCase[]>([]),
@@ -805,6 +808,7 @@ export function CareAccount({ profile }: { profile: Profile }) {
     ]);
     setPrefs(p);
     setCases(c);
+    onOperatorChange(!!p.operator);
   };
   useEffect(() => {
     task.run(refresh);
@@ -828,11 +832,10 @@ export function CareAccount({ profile }: { profile: Profile }) {
     }, "Your consumer data export is ready.");
   return (
     <>
-      <section className="panel care-panel care-wide">
+      <section className="account-section care-panel" hidden={section !== "preferences"}>
         <div className="spread">
           <div>
-            <p className="eyebrow">Privacy and help</p>
-            <h2>Your data & preferences</h2>
+            <h2>Privacy & preferences</h2>
           </div>
           <button
             className="button small"
@@ -960,7 +963,7 @@ export function CareAccount({ profile }: { profile: Profile }) {
         </details>
         <Feedback {...task} />
       </section>
-      <section className="panel care-panel care-wide">
+      <section className="account-section care-panel" hidden={section !== "support"}>
         <h2>Support requests</h2>
         <p className="muted">
           Ask for help or follow your submitted reports. Responses are private
@@ -986,7 +989,7 @@ export function CareAccount({ profile }: { profile: Profile }) {
           <p className="small muted">No requests yet.</p>
         )}
       </section>
-      {prefs?.operator && (
+      {prefs?.operator && section === "operator" && (
         <>
           <DisputesPanel />
           <OperatorPanel />

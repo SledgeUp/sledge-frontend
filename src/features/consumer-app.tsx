@@ -3,7 +3,6 @@ import "../lib/api";
 import { Select } from "./select";
 // Sign-in options: Google only when the Supabase project has it enabled; Ethereum wallets only
 // outside the Solana build (they cannot stake in Solana pools).
-const googleSignIn = process.env.NEXT_PUBLIC_AUTH_GOOGLE === "1";
 const evmSignIn = process.env.NEXT_PUBLIC_EVM_WALLETS === "1";
 const walletBrowseLinks = () => {
   const here = encodeURIComponent(location.href), ref = encodeURIComponent(location.origin);
@@ -34,7 +33,7 @@ import {
   type WalletLink,
   type Draft,
 } from "@vertigo/consumer-contracts";
-import { authConfigured, browserAuth } from "../lib/auth-browser";
+import { authConfigured, browserAuth, googleProviderEnabled } from "../lib/auth-browser";
 import {
   PracticeExplore,
   PracticeGroup,
@@ -42,7 +41,8 @@ import {
   PracticePreferences,
 } from "./practice";
 import { ParlayPanel, ParlayPredictions } from "./parlay";
-import { CareAccount, GroupCare, Onboarding } from "./care";
+import { GroupCare, Onboarding } from "./care";
+import { AccountSettings } from "./account-settings";
 import { SledgePools, SledgeReceipts } from "./sledge";
 import { SledgeParlayReceipts, SledgeParlays } from "./sledge-parlays";
 import { ExploreLive, JoinAndStake, MatchRoom } from "./sledge-live";
@@ -195,6 +195,9 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
   const lastChannel = useRef<Record<string, Channel>>({});
   const routedOnLoad = useRef(false);
   const [drawer, setDrawer] = useState(false);
+  const [googleSignIn, setGoogleSignIn] = useState(false);
+  const [walletsLoading, setWalletsLoading] = useState(true);
+  const [walletsError, setWalletsError] = useState("");
   const drawerRef = useRef<HTMLDivElement>(null);
   const menuToggleRef = useRef<HTMLButtonElement>(null);
   const mainRef = useRef<HTMLElement>(null);
@@ -600,6 +603,8 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
     }
     const verified = await linkSolanaWallet();
     setWallets([...links.filter((link) => link.id !== verified.id), verified]);
+    setWalletsError("");
+    setWalletsLoading(false);
   };
   const solanaWalletAction = (signer: SolanaSigner) =>
     run(async () => {
@@ -854,9 +859,31 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
         if (groupLoad.current === id) groupLoad.current = null;
       });
   }, [checking, nav, group?.id, refreshGroup]);
+  const reloadAccountWallets = useCallback(async () => {
+    const epoch = authEpoch.current;
+    setWalletsLoading(true);
+    setWalletsError("");
+    try {
+      const links = await request<WalletLink[]>("/wallets");
+      if (epoch === authEpoch.current) setWallets(links);
+    } catch (error) {
+      if (epoch === authEpoch.current) setWalletsError(errText(error));
+    } finally {
+      if (epoch === authEpoch.current) setWalletsLoading(false);
+    }
+  }, []);
+  useEffect(() => {
+    const controller = new AbortController();
+    if (modal === "login") void googleProviderEnabled(controller.signal).then((enabled) => {
+      if (!controller.signal.aborted) setGoogleSignIn(enabled);
+    }).catch(() => {
+      if (!controller.signal.aborted) setGoogleSignIn(false);
+    });
+    return () => controller.abort();
+  }, [modal]);
   useEffect(() => {
     if (!profile) return;
-    if (nav.view === "account") void request<WalletLink[]>("/wallets").then(setWallets).catch(() => undefined);
+    if (nav.view === "account") void reloadAccountWallets();
     if (nav.view === "activity" || nav.view === "home") void request<Inbox[]>("/inbox").then(setInbox).catch(() => undefined);
   }, [nav.view, profile?.id]);
   // Keep the open group's members and rooms current (someone joins, a room is added).
@@ -1981,112 +2008,21 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
           </div>
         );
       case "account":
-        return (
-          <div className="pad">
-              <>
-                <div className="page-head">
-                  <div>
-                    <h2>Account settings</h2>
-                    <p>Your identity and linked wallets.</p>
-                  </div>
-                  {profile && (
-                    <button
-                      className="button ghost"
-                      disabled={busy}
-                      onClick={signOut}
-                    >
-                      Sign out
-                    </button>
-                  )}
-                </div>
-                {!profile ? (
-                  <div className="panel">
-                    <Empty title="Sign in to manage your account" />
-                    <button className="button primary" onClick={login}>
-                      Sign in
-                    </button>
-                  </div>
-                ) : (
-                  <div className="account-grid">
-                    <section className="panel">
-                      <h2>Profile</h2>
-                      <form
-                        onSubmit={(e) => {
-                          const f = formData(e);
-                          void run(
-                            async () =>
-                              setProfile(
-                                await patch<Profile>("/me", {
-                                  displayName: str(f, "name"),
-                                }),
-                              ),
-                            "Profile updated.",
-                          );
-                        }}
-                      >
-                        <Field label="Display name">
-                          <input
-                            name="name"
-                            defaultValue={profile.displayName}
-                            required
-                            minLength={2}
-                            maxLength={80}
-                          />
-                        </Field>
-                        <button className="button primary" disabled={busy}>
-                          Save profile
-                        </button>
-                      </form>
-                    </section>
-                    <section className="panel">
-                      <h2>Funding wallets</h2>
-                      <p className="muted">
-                        Link a wallet only when you're ready to use crypto. This
-                        proves ownership; it does not authorize spending.
-                      </p>
-                      {wallets.map((w) => (
-                        <div className="list-row" key={w.id}>
-                          <div className="wallet-address">
-                            <b>
-                              {w.address.slice(0, 8)}…{w.address.slice(-6)}
-                            </b>
-                            <p>
-                              {w.namespace === "solana" ? `Solana ${w.network}` : "Base Sepolia"} · ownership
-                              verified
-                            </p>
-                          </div>
-                          <button
-                            className="button small"
-                            disabled={busy}
-                            onClick={() =>
-                              void run(async () => {
-                                await post("/wallets/" + w.id + "/revoke");
-                                setWallets(
-                                  await request<WalletLink[]>("/wallets"),
-                                );
-                              }, "Wallet unlinked.")
-                            }
-                          >
-                            Unlink
-                          </button>
-                        </div>
-                      ))}
-                      <button
-                        className="button primary"
-                        disabled={busy}
-                        onClick={() => {
-                          setNotice(null);
-                          setModal("wallet");
-                        }}
-                      >
-                        Link a wallet
-                      </button>
-                    </section>
-                    <CareAccount key={profile.id} profile={profile}/>
-                  </div>
-                )}
-              </>
-          </div>
+        return profile ? (
+          <AccountSettings key={profile.id} profile={profile} wallets={wallets} busy={busy}
+            walletsLoading={walletsLoading} walletsError={walletsError}
+            onSave={(displayName) => void run(async () => setProfile(await patch<Profile>("/me", { displayName })), "Profile updated.")}
+            onLink={() => { setNotice(null); setModal("wallet"); }}
+            onUnlink={(id) => void run(async () => {
+              await post("/wallets/" + id + "/revoke");
+              await reloadAccountWallets();
+            }, "Wallet unlinked.")}
+            onRetry={() => void reloadAccountWallets()}
+            onSignOut={signOut}
+          />
+        ) : (
+          <div className="pad"><div className="panel"><Empty title="Sign in to manage your account" />
+            <button className="button primary" onClick={login}>Sign in</button></div></div>
         );
       case "match":
         return <MatchRoom key={nav.matchId} id={nav.matchId} variant="pane" profile={profile} onLogin={loginForPrediction} onClose={() => go({ view: "home" })} />;

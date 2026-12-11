@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import type { ExploreFeed, ExplorePool, PublicStats } from "@vertigo/consumer-contracts";
-import { API_URL } from "../lib/backend";
+import type { ExploreFeed, ExplorePool } from "@vertigo/consumer-contracts";
+import { API_URL, type ScopedPublicStats } from "../lib/backend";
 import { CricketJump } from "../features/cricket-jump";
 import { CrowdRipple } from "../features/crowd-ripple";
 import { LandingForward } from "../features/landing-forward";
@@ -100,7 +100,7 @@ const sources = [
 ];
 
 export default async function Landing() {
-  const [stats, explore] = await Promise.all([read<PublicStats>("/stats"), read<ExploreFeed>("/explore")]);
+  const [stats, explore] = await Promise.all([read<ScopedPublicStats>("/stats"), read<ExploreFeed>("/explore")]);
   // Revalidated every 60 s, so "closes in" is at most a minute stale.
   const now = Date.now();
   const open = (explore?.pools ?? []).filter((p) => p.status === "open" && Date.parse(p.closeAt) > now);
@@ -136,7 +136,7 @@ export default async function Landing() {
           <CrowdRipple />
           <a className="lp-badge" href="/stats">
             <span className="lp-pulse" aria-hidden="true" />
-            <span><b>Live on Solana devnet</b>{stats && <small>{stats.pools.toLocaleString("en-US")} pools · {usdc(stats.volume)} test USDC staked</small>}</span>
+            <span><b>Live on Solana devnet</b>{stats?.scope === "standard-pools-and-parlays" && <small>{stats.pools.toLocaleString("en-US")} standard pools · {usdc(stats.volume)} test USDC staked</small>}</span>
           </a>
           <Headline as="h1" id="hero-heading" lead="Call it with" rest="your friends." />
           <p className="lp-lede">Create prediction pools for your group chat. Back a side on your own, or put several picks on one ticket and split the winnings with friends.</p>
@@ -170,9 +170,9 @@ export default async function Landing() {
           <p className="lp-fine">Yes chance is the Yes side’s share of the pot. Winners split the losing side in proportion to their stake.</p>
         </section>
 
-        {stats && (
+        {stats?.scope === "standard-pools-and-parlays" && (
           <section className="lp-stats" aria-label="Live on Solana devnet">
-            <div><b>{stats.pools.toLocaleString("en-US")}</b><span>pools created</span></div>
+            <div><b>{stats.pools.toLocaleString("en-US")}</b><span>standard pools created</span></div>
             <div><b>{stats.groups.toLocaleString("en-US")}</b><span>groups</span></div>
             <div><b>{usdc(stats.volume)}</b><span>test USDC staked</span></div>
             <div><b>{usdc(stats.paidOut)}</b><span>test USDC paid out</span></div>
