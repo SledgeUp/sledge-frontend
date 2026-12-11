@@ -787,7 +787,7 @@ export function CreatePoolSheet({
 
 // ------------------------------------------------------------------ pool detail
 
-const objectionLabels: Record<(typeof objectionReasons)[number], string> = {
+export const objectionLabels: Record<(typeof objectionReasons)[number], string> = {
   "wrong-result": "The result is wrong",
   "wrong-source": "The source is wrong",
   "not-final": "The result isn't final yet",
@@ -1161,7 +1161,7 @@ export function PoolSheet({
                     onClick={() =>
                       void act("Objection sent. The Sledge arbiter will decide.", async (address) => {
                         const reason = objectNote.trim() ? `${objectReason}: ${objectNote.trim()}` : objectReason;
-                        await send(`/pools/${id}/object`, { wallet: solanaAccountRef(address) }, "object", address, reason);
+                        await send(`/pools/${id}/object`, { wallet: solanaAccountRef(address), reason }, "object", address, reason);
                         setObjecting(false);
                       })
                     }

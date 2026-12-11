@@ -74,6 +74,8 @@ const extraStatuses = new Map();
 const preparedSignatures = new Map();
 const operationIds = new Map(actors.map(actor => [actor.id, randomUUID()]));
 let firstBroadcast = true;
+let autoCheckCount = 0;
+let forcedCheckCount = 0;
 let originalBroadcast = null;
 let allowRecord = false,
   paused = false,
@@ -303,7 +305,9 @@ async function person(actor, width, theme) {
       }
       const row = statuses.get(actor.id);
       if (!row || lookup !== row.operationId) return reply("Not found", 404);
-      if (allowRecord && row.status === "confirmed")
+      if (method === "POST") forcedCheckCount++;
+      else if (method === "GET") autoCheckCount++;
+      if (allowRecord && row.status === "confirmed" && (method === "POST" || Date.parse(row.checkAfter) <= Date.now()))
         return reply(setStatus(actor, "recorded"));
       return reply(row);
     }
@@ -640,12 +644,12 @@ try {
       })
       .waitFor();
     allowRecord = true;
-    await area(a)
-      .getByRole("button", { name: "Check status", exact: true })
-      .click();
+    statuses.get(host.id).checkAfter = new Date(Date.now() - 1000).toISOString();
     await area(a)
       .getByText(fixtures.transactionFixtures.recorded.message, { exact: true })
-      .waitFor();
+      .waitFor({timeout: 22000});
+    assert(autoCheckCount > 0, "Automatic reconciliation must use the GET status route");
+    assert(forcedCheckCount > 0, "Wallet submission and manual status must sync immediately");
     assert.equal(prepareCount, 1);
   } else {
     await area(a)

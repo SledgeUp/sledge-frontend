@@ -9,6 +9,7 @@ import { CaseComposer } from "./care";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   PARLAY_MAX_LEGS,
+  objectionReasons,
   parlayLegsHash,
   request,
   type GroupDetail,
@@ -24,7 +25,7 @@ import {
 } from "@vertigo/consumer-contracts";
 import { signAndSend, solanaAccountRef, solanaCluster, solanaConfigured } from "../lib/solana-wallet";
 import { eventPhoto, photoClass } from "./event-photo";
-import { SledgeSheet, WalletChip, WalletPicker, startConnect, errText, money, parseMoney, post, until, useNow, useSolanaWallet } from "./sledge";
+import { SledgeSheet, WalletChip, WalletPicker, startConnect, errText, money, parseMoney, post, until, useNow, useSolanaWallet, objectionLabels } from "./sledge";
 
 type Wallet = ReturnType<typeof useSolanaWallet>;
 type Leg = { question: string; criteria: string; copiedFrom?: { id: string; closeAt: string } };
@@ -440,6 +441,9 @@ function ParlaySheet({
   const pendingOperation=recovery.hasPending(id);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [objecting, setObjecting] = useState(false);
+  const [objectReason, setObjectReason] = useState<(typeof objectionReasons)[number]>("wrong-result");
+  const [objectNote, setObjectNote] = useState("");
   const now = useNow(1000);
   const load = useCallback(async () => {
     try {
@@ -481,7 +485,7 @@ function ParlaySheet({
       setBusy(false);
     }
   };
-  const send = async (path: string, body: object, kind: string, address: string) => {
+  const send = async (path: string, body: object, kind: string, address: string, reason?: string) => {
     const prepared = await recovery.prepare<MarketParlayPrepared & PreparedMeta>(path, { ...body, wallet: solanaAccountRef(address) });
     if(await recovery.execute(prepared,id))return prepared;
     const signature = await signAndSend(prepared.transaction);
@@ -491,6 +495,7 @@ function ParlaySheet({
         kind,
         wallet: solanaAccountRef(address),
         ...(prepared.entry ? { entry: prepared.entry } : {}),
+        ...(reason ? {reason} : {}),
       }),
     );
     return prepared;
@@ -594,10 +599,22 @@ function ParlaySheet({
         {parlay.status === "proposed" && (
           <div className="callout sledge-resolve">
             <p>Results proposed. {objectionLeft ? `Objections close in ${objectionLeft}.` : "Finalizing…"}</p>
-            {parlay.canObject && (
-              <button className="button ghost" disabled={busy || pendingOperation} onClick={() => void act("Objection sent. The Sledge arbiter will decide.", async (address) => void (await send(`/parlays/${id}/object`, {}, "object", address)))}>
-                Object to these results
-              </button>
+            {parlay.canObject && !objecting && (
+              <button className="button ghost" disabled={busy || pendingOperation} onClick={() => setObjecting(true)}>Object to these results</button>
+            )}
+            {parlay.canObject && objecting && (
+              <div className="objection-form">
+                <label className="field"><span>Why are you objecting?</span><Select value={objectReason} onChange={setObjectReason} options={objectionReasons.map(r => ({value:r,label:objectionLabels[r]}))}/></label>
+                <label className="field"><span>Details (optional)</span><input value={objectNote} maxLength={200} onChange={e=>setObjectNote(e.target.value)} placeholder="Which leg or result is incorrect?"/></label>
+                <div className="actions">
+                  <button className="button ghost" disabled={busy} onClick={()=>setObjecting(false)}>Cancel</button>
+                  <button className="button primary" disabled={busy || pendingOperation} onClick={()=>void act("Objection sent. The Sledge arbiter will decide.",async address=>{
+                    const reason = objectNote.trim() ? `${objectReason}: ${objectNote.trim()}` : objectReason;
+                    await send(`/parlays/${id}/object`, {reason}, "object", address, reason);
+                    setObjecting(false);
+                  })}>Send objection</button>
+                </div>
+              </div>
             )}
           </div>
         )}

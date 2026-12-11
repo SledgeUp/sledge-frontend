@@ -524,8 +524,8 @@ export function StreamStudio({
     });
   const fireBet = () =>
     act(`Bet fired: "${question}"`, async (address) => {
-      const prepared = await recovery.prepare<MarketPrepared & PreparedMeta & { id: string }>(`/streams/${live!.id}/bets`, { question, closeInSeconds: duration, wallet: solanaAccountRef(address) });
-      if(await recovery.execute(prepared,prepared.id))return;
+      const prepared = await recovery.prepare<Pick<MarketPrepared, "transaction" | "address" | "faucet"> & { id: string }>(`/streams/${live!.id}/bets`, { question, closeInSeconds: duration, wallet: solanaAccountRef(address) });
+      // Stream quick-bet creation is deliberately untracked; save the checked legacy receipt.
       const signature = await signAndSend(prepared.transaction);
       await post(`/pools/${prepared.id}/receipts`, { signature, kind: "create", wallet: solanaAccountRef(address) });
     });

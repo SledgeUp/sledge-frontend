@@ -11,6 +11,7 @@ import {
 } from "react";
 import {
   chainTxNextAction,
+  ConsumerError,
   type ChainTransaction,
   type ChainAction,
   type PreparedTransactionMeta,
@@ -94,13 +95,15 @@ export class PendingOperation extends Error {
 }
 export function operationNotice(error: unknown) {
   if (error instanceof PendingOperation) return "";
-  if (error instanceof OperationsError) {
+  if (error instanceof OperationsError || error instanceof ConsumerError) {
     switch (error.reason) {
       case "REVIEW_CHANGED": return "The slip has changed. Review the latest picks and shares before approving again.";
       case "APPROVAL_MISSING": return "Everyone must approve the current slip before funding can start.";
       case "WALLET_MISMATCH": return "Connect the verified wallet you used to approve this slip.";
       case "ALREADY_FUNDED": return "Your share is already funded. Check your ticket and payment status.";
       case "MARKET_CLOSED": return "Entries are closed. You can still follow results and settlement.";
+      case "TX_NOT_CONFIRMED": return "This transaction is not confirmed yet. Check its existing receipt; do not submit a new payment.";
+      case "TX_EFFECT_MISMATCH": return "This transaction does not match the receipt. Contact support with its transaction link before making another payment.";
       case "ENTRIES_PAUSED": return "New entries and co-owner payments are paused. Pending payments and settlement continue. Funded shares are refunded if a ticket cannot fill before close.";
     }
   }
@@ -176,14 +179,14 @@ export function TransactionRecoveryProvider({
   );
 
   const sync = useCallback(
-    async (operationId: string) => {
+    async (operationId: string, immediate = true) => {
       if (checking.current.has(operationId))
         return data.current.get(operationId)?.row;
       checking.current.add(operationId);
       try {
         const row = await operationsRequest<ChainTransaction>(
-          `/transactions/${encodeURIComponent(operationId)}/sync`,
-          {},
+          `/transactions/${encodeURIComponent(operationId)}${immediate ? "/sync" : ""}`,
+          immediate ? {} : undefined,
         );
         if (!isTransaction(row) || row.operationId !== operationId)
           throw new Error("Transaction status is unavailable.");
@@ -240,7 +243,7 @@ export function TransactionRecoveryProvider({
     );
     for (const item of due) {
       if (!alive.current) break;
-      await sync(item.operationId);
+      await sync(item.operationId, false);
     }
   }, [accountId, remember, sync]);
 
