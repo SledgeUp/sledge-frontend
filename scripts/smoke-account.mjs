@@ -53,14 +53,16 @@ const makeDetails = () => ({
   sessions: [
     {
       id: "s1",
-      device: "Browser fixture",
+      device:
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/130.0.0.0 Safari/537.36",
       lastSeen: "2026-12-11T13:30:00Z",
       revokedAt: null,
       current: true,
     },
     {
       id: "s2",
-      device: "Second browser fixture",
+      device:
+        "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1",
       lastSeen: "2026-12-11T13:00:00Z",
       revokedAt: null,
       current: false,
@@ -136,17 +138,14 @@ async function scenario(width, theme, fallback = false) {
     colorScheme: theme,
   });
   p.on("pageerror", (e) => errors.push(e.message));
-  await p
-    .context()
-    .addCookies([
-      {
-        name: "vertigo-consumer-auth",
-        value:
-          "base64-" +
-          Buffer.from(JSON.stringify(session)).toString("base64url"),
-        url: origin,
-      },
-    ]);
+  await p.context().addCookies([
+    {
+      name: "vertigo-consumer-auth",
+      value:
+        "base64-" + Buffer.from(JSON.stringify(session)).toString("base64url"),
+      url: origin,
+    },
+  ]);
   await p.route("https://sledge-auth-fixture.test/auth/**", (r) => {
     const path = new URL(r.request().url()).pathname;
     return r.fulfill({
@@ -281,13 +280,11 @@ async function scenario(width, theme, fallback = false) {
     ctx.fillRect(0, 0, 32, 32);
     return c.toDataURL("image/png").split(",")[1];
   });
-  await v
-    .locator("input[type=file]")
-    .setInputFiles({
-      name: "avatar.png",
-      mimeType: "image/png",
-      buffer: Buffer.from(png, "base64"),
-    });
+  await v.locator("input[type=file]").setInputFiles({
+    name: "avatar.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(png, "base64"),
+  });
   await v.getByText("Profile photo updated.").waitFor();
   assert(await v.locator(".account-profile-image img").isVisible());
   await v.getByText("Weekend duo", { exact: true }).waitFor();
@@ -300,10 +297,23 @@ async function scenario(width, theme, fallback = false) {
   assert.equal(await v.getByText("Winnings", { exact: true }).count(), 0);
   await v.getByText("Stake", { exact: true }).waitFor();
   await select("Sign-in & security");
-  await v.getByText("Second browser fixture", { exact: false }).waitFor();
+  const sessions = v.getByRole("list", { name: "Recent sessions" });
+  const currentSession = sessions.getByRole("listitem").first();
+  await currentSession.getByText("Chrome on Mac", { exact: true }).waitFor();
+  await currentSession.getByText("Current session", { exact: false }).waitFor();
+  await sessions.getByText("Safari on iPhone", { exact: true }).waitFor();
+  assert.equal(
+    await sessions.getByText("Mozilla", { exact: false }).count(),
+    0,
+  );
+  assert.equal(
+    await p.evaluate(() => document.documentElement.scrollWidth),
+    width,
+  );
   await v.getByRole("button", { name: "Sign out other sessions" }).click();
   await v.getByRole("button", { name: "Confirm", exact: true }).click();
-  await v.getByText("Revoked", { exact: true }).waitFor();
+  await sessions.getByText("Signed out", { exact: true }).waitFor();
+  await currentSession.getByText("Current session", { exact: false }).waitFor();
   await select("Notifications");
   await v.getByText("Result: Weekend pool · YES").waitFor();
   await v

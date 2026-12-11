@@ -193,3 +193,22 @@
   .account-signin-add { grid-template-columns: 34px minmax(0, 1fr); }
   .account-signin-add .button { grid-column: 2; justify-self: start; }
 }
+
+.account-session-row[data-current="true"] {
+  background: var(--elev2);
+  border-color: var(--border-strong);
+}
+.account-session-current {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--yes);
+  font-size: .77rem;
+  font-weight: 650;
+}
+.account-session-actions { margin-top: 16px; }
+@media (max-width: 520px) {
+  .account-session-row { grid-template-columns: 34px minmax(0, 1fr); }
+  .account-session-row > .account-session-current,
+  .account-session-row > .account-pill { grid-column: 2; justify-self: start; }
+}

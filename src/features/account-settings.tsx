@@ -1,5 +1,6 @@
 "use client";
 
+import { sessionClient } from "../lib/session-client";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import {
   request,
@@ -1180,78 +1181,99 @@ export function AccountSettings({
               </Section>
               <Section
                 title="Sessions"
-                description="Recent sessions observed by Sledge over the last 30 days."
+                description="Sessions seen on Sledge in the last 30 days."
               >
                 {waitDetails}
                 {details && (
                   <>
-                    {details.sessions.map((s) => (
-                      <div className="account-list-row" key={s.id}>
-                        <div>
-                          <strong>
-                            {s.current
-                              ? "This session"
-                              : s.revokedAt
-                                ? "Signed out"
-                                : "Other session"}
-                          </strong>
-                          <small title={s.device}>
-                            {s.device.length > 65
-                              ? s.device.slice(0, 65) + "…"
-                              : s.device}{" "}
-                            · {dateTime(s.lastSeen)}
-                          </small>
-                        </div>
-                        <span className="account-pill">
-                          {s.current
-                            ? "Current"
-                            : s.revokedAt
-                              ? "Revoked"
-                              : "Observed"}
-                        </span>
-                      </div>
-                    ))}
-                    {confirmSessions ? (
-                      <div className="account-feedback">
-                        <span>
-                          Sign out all other sessions? This device stays signed
-                          in.
-                        </span>
-                        <button
-                          className="button small"
-                          onClick={() => setConfirmSessions(false)}
-                        >
-                          Cancel
-                        </button>
-                        <button
-                          className="button small danger"
-                          disabled={saving}
-                          onClick={() =>
-                            void run(async () => {
-                              await request("/account/sessions/revoke-others", {
-                                method: "POST",
-                              });
-                              const { error } =
-                                await browserAuth().auth.signOut({
-                                  scope: "others",
-                                });
-                              await refreshDetails();
-                              setConfirmSessions(false);
-                              if (error) throw error;
-                            }, "Other sessions signed out.")
-                          }
-                        >
-                          Confirm
-                        </button>
-                      </div>
-                    ) : (
-                      <button
-                        className="button"
-                        onClick={() => setConfirmSessions(true)}
+                    {details.sessions.length ? (
+                      <ul
+                        className="account-signin-list"
+                        aria-label="Recent sessions"
                       >
-                        Sign out other sessions
-                      </button>
+                        {[...details.sessions]
+                          .sort((a, b) => Number(b.current) - Number(a.current))
+                          .map((session) => (
+                            <li
+                              className="account-signin-row account-session-row"
+                              data-current={session.current}
+                              key={session.id}
+                            >
+                              <span
+                                className="account-signin-icon"
+                                aria-hidden="true"
+                              >
+                                <InterfaceIcon name="clock" />
+                              </span>
+                              <div className="account-signin-copy">
+                                <strong>{sessionClient(session.device)}</strong>
+                                <small>
+                                  Last seen{" "}
+                                  <time dateTime={session.lastSeen}>
+                                    {dateTime(session.lastSeen)}
+                                  </time>
+                                </small>
+                              </div>
+                              {session.current ? (
+                                <span className="account-session-current">
+                                  <span aria-hidden="true">✓</span> Current
+                                  session
+                                </span>
+                              ) : session.revokedAt ? (
+                                <span className="account-pill">Signed out</span>
+                              ) : null}
+                            </li>
+                          ))}
+                      </ul>
+                    ) : (
+                      <Empty>No recent sessions are available.</Empty>
                     )}
+                    <div className="account-session-actions">
+                      {confirmSessions ? (
+                        <div className="account-feedback">
+                          <span>
+                            Sign out all other sessions? This device stays
+                            signed in.
+                          </span>
+                          <button
+                            className="button small"
+                            onClick={() => setConfirmSessions(false)}
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            className="button small danger"
+                            disabled={saving}
+                            onClick={() =>
+                              void run(async () => {
+                                await request(
+                                  "/account/sessions/revoke-others",
+                                  {
+                                    method: "POST",
+                                  },
+                                );
+                                const { error } =
+                                  await browserAuth().auth.signOut({
+                                    scope: "others",
+                                  });
+                                await refreshDetails();
+                                setConfirmSessions(false);
+                                if (error) throw error;
+                              }, "Other sessions signed out.")
+                            }
+                          >
+                            Confirm
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          className="button"
+                          onClick={() => setConfirmSessions(true)}
+                        >
+                          Sign out other sessions
+                        </button>
+                      )}
+                    </div>
                   </>
                 )}
               </Section>
