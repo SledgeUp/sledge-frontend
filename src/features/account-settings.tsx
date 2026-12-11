@@ -1060,7 +1060,7 @@ export function AccountSettings({
             <>
               <Section
                 title="Sign-in methods"
-                description="Verified login identities from your authentication account."
+                description="Manage how you access your Sledge account."
               >
                 {identityError && (
                   <Feedback
@@ -1069,59 +1069,114 @@ export function AccountSettings({
                   />
                 )}
                 {!identities && !identityError && (
-                  <p className="muted">Loading sign-in methods…</p>
+                  <p className="muted" role="status">
+                    Loading sign-in methods…
+                  </p>
                 )}
-                {identities?.map((i) => (
-                  <div className="account-list-row" key={i.id}>
-                    <div>
-                      <strong>
-                        {i.provider === "google"
-                          ? "Google"
-                          : i.provider === "web3"
-                            ? "Wallet"
-                            : i.provider}
-                      </strong>
-                      <small>
-                        {typeof i.identity_data?.email === "string"
-                          ? i.identity_data.email
-                          : "Verified sign-in"}
-                      </small>
-                    </div>
-                    <span className="account-pill">Linked</span>
-                  </div>
-                ))}
+                {identities?.length === 0 && (
+                  <Empty>No linked sign-in methods were found.</Empty>
+                )}
+                {!!identities?.length && (
+                  <ul
+                    className="account-signin-list"
+                    aria-label="Linked sign-in methods"
+                  >
+                    {identities.map((identity) => {
+                      const isGoogle = identity.provider === "google";
+                      const isWallet = identity.provider === "web3";
+                      const email = identity.identity_data?.email;
+                      return (
+                        <li className="account-signin-row" key={identity.id}>
+                          <span
+                            className="account-signin-icon"
+                            aria-hidden="true"
+                          >
+                            {isGoogle ? (
+                              "G"
+                            ) : isWallet ? (
+                              "◇"
+                            ) : (
+                              <InterfaceIcon name="account" />
+                            )}
+                          </span>
+                          <div className="account-signin-copy">
+                            <strong>
+                              {isGoogle
+                                ? "Google"
+                                : isWallet
+                                  ? "Wallet"
+                                  : identity.provider}
+                            </strong>
+                            <small>
+                              {typeof email === "string" && email
+                                ? email
+                                : isWallet
+                                  ? "Sign in by signing a wallet message"
+                                  : "Verified sign-in"}
+                            </small>
+                          </div>
+                          <span className="account-signin-linked">
+                            <span aria-hidden="true">✓</span> Linked
+                          </span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
                 {google &&
                   identities &&
-                  !identities.some((i) => i.provider === "google") && (
-                    <button
-                      className="button primary"
-                      disabled={saving}
-                      onClick={() =>
-                        void run(async () => {
-                          const result = await browserAuth().auth.linkIdentity({
-                            provider: "google",
-                            options: {
-                              redirectTo: location.origin + "/auth/callback",
-                            },
-                          });
-                          if (result.error) throw result.error;
-                        }, "")
-                      }
-                    >
-                      Link Google
-                    </button>
+                  !identities.some(
+                    (identity) => identity.provider === "google",
+                  ) && (
+                    <div className="account-signin-row account-signin-add">
+                      <span className="account-signin-icon" aria-hidden="true">
+                        G
+                      </span>
+                      <div className="account-signin-copy">
+                        <strong>Add Google</strong>
+                        <small>
+                          Use your Google account to sign in to this same Sledge
+                          account.
+                        </small>
+                      </div>
+                      <button
+                        type="button"
+                        className="button primary"
+                        disabled={saving}
+                        onClick={() =>
+                          void run(async () => {
+                            const result =
+                              await browserAuth().auth.linkIdentity({
+                                provider: "google",
+                                options: {
+                                  redirectTo:
+                                    location.origin + "/auth/callback",
+                                },
+                              });
+                            if (result.error) throw result.error;
+                          }, "")
+                        }
+                      >
+                        Link Google
+                      </button>
+                    </div>
                   )}
-                <p className="small muted">
-                  Funding wallets are managed separately. Use your original
-                  login method to recover access, and never share a wallet
-                  recovery phrase.
-                </p>
-                <button
-                  className="button small"
-                  onClick={() => select("support")}
-                >
-                  Contact support
-                </button>
+                <div className="account-signin-help">
+                  <div className="account-signin-copy">
+                    <strong>Need help signing in?</strong>
+                    <small>
+                      Try a linked method to recover access. Manage funding
+                      wallets under Wallets.
+                    </small>
+                  </div>
+                  <button
+                    type="button"
+                    className="button small ghost"
+                    onClick={() => select("support")}
+                  >
+                    Contact support
+                  </button>
+                </div>
               </Section>
               <Section
                 title="Sessions"
