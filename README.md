@@ -91,7 +91,7 @@ The hosted workspace becomes writable after the backend's additive `markets_0004
 
 ### Transaction recovery and operations QA
 
-The frontend uses the agreed v1 [operations API contract](https://github.com/SledgeUp/sledge-backend/blob/57d6902b8055f91e4ad26018bdd4f30ed494b42f/docs/OPERATIONS_API.md) from backend PR #10. The dependency is pinned so the UI and fixtures evolve together.
+The frontend uses the agreed v1 [operations API contract](https://github.com/SledgeUp/sledge-backend/blob/7c1435401e3a5fb46db0f217a3080c5694f66f4f/docs/OPERATIONS_API.md) from backend PR #10. The dependency is pinned so the UI and fixtures evolve together.
 
 - Activity restores waiting operations from the server and reconciles by operation ID. The same prepared transaction can reopen in its original wallet; only a server-confirmed failed or expired operation may be prepared again.
 - Shared Slips shows the funding lock, pending payments and each co-owner's settlement records. My Predictions shows the viewer's own payouts and refunds.
@@ -103,7 +103,7 @@ Run the existing local two-browser test again with the operations fixtures enabl
 SMOKE_OPERATIONS=1 pnpm dlx tsx@4.20.6 scripts/smoke-shared-parlays.mjs
 ```
 
-The test verifies all transaction states, interrupted wallet recovery, reload recovery, both ticket shares, settlement receipts, host access/filtering, and operator retry and pause/resume. It uses no production account or chain transactions. Keep the same local fixture environment described above. Before backend PR #10 is deployed, operations-only routes may be unavailable; older transaction/receipt flows still work. No fixture data is served to production. Payout records begin at backend deployment; pre-upgrade settlements retain their existing receipts and explorer links. Blink stakes and stream quick-bet creation remain deliberately untracked.
+The test verifies all transaction states, interrupted wallet recovery, reload recovery, both ticket shares, settlement receipts, host access/filtering, and operator retry and pause/resume. It uses no production account or chain transactions. Keep the same local fixture environment described above. Operations v1 is live on the hosted Solana devnet deployment. Older transaction and receipt flows remain available on environments without the Operations API. No fixture data is served to production. The keeper also reconciles eligible historical claims. Activity shows them already read, with their original claim time. Blink stakes and stream quick-bet creation remain deliberately untracked.
 
 ### Invitations and Matchday Hub
 
