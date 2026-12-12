@@ -128,3 +128,9 @@ In a group’s **Pools** tab, open a finished pool and select **Run it back**. H
 In **Parlays**, open a published parlay and select **Reuse parlay format**. The new draft keeps the winning rule, entry price, number of legs and owner limit. Give it a new name, add fresh legs and choose a close time. Friends can use the published parlay in Shared Slips as usual.
 
 Use the local auth and Solana fixture configuration above. Start the build on port 3312 and run `node scripts/smoke-run-it-back.mjs`. Set `RUN_IT_BACK_UI_ORIGIN` for another port or `RUN_IT_BACK_CHROMIUM_PATH` for an installed Chromium browser. The check covers publishing on desktop and mobile with a throwaway wallet and simulated confirmation, plus access for a regular group member. Include hosted confirmation in the combined QA run.
+
+### Group season standings
+
+Open **Season standings** from the group sidebar, Matchdays, or a matchday’s results. The board ranks opt-in picks with final Yes/No outcomes by accuracy, then by number of scored picks. A season is a calendar year in UTC based on the matchday’s start time. Hiding a pick in its matchday removes it from the board when it next refreshes.
+
+Use the local fixture environment above. Start the build on port 3314 and run `node scripts/smoke-season-standings.mjs`. Set `STANDINGS_UI_ORIGIN` or `STANDINGS_CHROMIUM_PATH` to override the defaults. Deploy the backend standings endpoint before releasing this view. Hosted validation remains in the combined QA run.

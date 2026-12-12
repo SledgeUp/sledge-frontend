@@ -683,3 +683,31 @@ button.md-day-row:hover {
     transition: none !important;
   }
 }
+
+.season-toolbar { display: flex; align-items: center; gap: 8px; }
+.season-toolbar .select { min-width: 96px; }
+.season-standings > .feed-feedback { margin-top: 16px; }
+.season-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  background: var(--elev);
+  border: 1px solid var(--border);
+  font-variant-numeric: tabular-nums;
+}
+.season-table :is(td, th) { text-align: left; padding: 12px; border-bottom: 1px solid var(--border); }
+.season-table thead th { font-size: 0.78rem; color: var(--muted); }
+.season-table thead th:first-child { width: 63px; }
+.season-table thead th:nth-child(n+3) { width: 105px; }
+.season-table :is(td, th):nth-child(n+3) { text-align: right; }
+.season-table tr[data-viewer] { background: var(--hover); }
+.season-member { display: flex; align-items: center; gap: 8px; overflow-wrap: anywhere; }
+.season-member small { display: inline-block; color: var(--muted); font-size: 0.75rem; margin-inline-start: 4px; }
+.season-rules { margin: 14px 0 0; max-width: 68ch; }
+.season-standings .md-empty .button { margin-top: 12px; }
+@media (max-width: 600px) {
+  .season-table :is(td, th) { padding-inline: 7px; }
+  .season-table thead th:first-child { width: 44px; }
+  .season-table thead th:nth-child(n+3) { width: 65px; }
+  .season-member .md-avatar { display: none; }
+}

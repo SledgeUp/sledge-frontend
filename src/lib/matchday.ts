@@ -65,3 +65,12 @@ export function rankCalls(
       a.displayName.localeCompare(b.displayName),
   );
 }
+
+// Mirrors the group-only Matchday standings response.
+export type GroupSeasonStandings = {
+  season: number;
+  seasons: number[];
+  matchdays: number;
+  pools: number;
+  rows: (MatchdayRank & { rank: number })[];
+};

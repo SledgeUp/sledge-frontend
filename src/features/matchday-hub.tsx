@@ -382,6 +382,7 @@ export function MatchdayHub({
   onWatch,
   onParlay,
   onParlays,
+  onStandings,
   onSlips,
   onInvite,
   onGroupRefresh,
@@ -394,6 +395,7 @@ export function MatchdayHub({
   onWatch: () => void;
   onParlay: (id: string) => void;
   onParlays: () => void;
+  onStandings: () => void;
   onSlips: () => void;
   onInvite: (target?: InviteDestination) => void;
   onGroupRefresh: () => void;
@@ -810,6 +812,7 @@ export function MatchdayHub({
                   : "New matchday"}
             </button>
           )}
+          {!roomId && <button className="button ghost" onClick={onStandings}>Season standings</button>}
           <button className="button ghost" onClick={() => void load()}>
             Refresh
           </button>
@@ -1127,6 +1130,7 @@ export function MatchdayHub({
                       Voids don't count; no balances or stakes are shared.
                     </p>
                   </div>
+                  <button className="button ghost small" onClick={onStandings}>Season standings</button>
                 </div>
                 {ranked.length ? (
                   <div className="md-ranks">
