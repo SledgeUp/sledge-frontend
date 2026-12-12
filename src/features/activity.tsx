@@ -161,6 +161,8 @@ function targetHref(target: ActivityTarget): string | null {
   switch (target.kind) {
     case "group":
       return "/app#/g/" + target.groupId + "/matchdays";
+    case "matchday":
+      return "/app#/g/" + target.groupId + "/matchdays/" + target.roomId;
     case "slip":
       return "/app#parlay=" + target.groupId + "." + target.draftId;
     case "pool":
@@ -195,6 +197,7 @@ const labels: Record<ActivityKind, string> = {
   result: "Result",
   payout: "Payout",
   update: "Update",
+  reminder: "Reminder",
 };
 const icons = {
   invite: "invite",
@@ -203,6 +206,7 @@ const icons = {
   result: "explore",
   payout: "account",
   update: "activity",
+  reminder: "clock",
 } as const;
 function actionLabel(item: ActivityItem) {
   if (item.kind === "approval" && item.needsAction) return "Review slip";
@@ -212,11 +216,14 @@ function actionLabel(item: ActivityItem) {
       return "Open slip";
     case "group":
       return "Open group";
+    case "matchday":
+      return "Open matchday";
     case "receipt":
       return "View transaction";
     case "predictions":
       return "My predictions";
     case "pool":
+      return item.kind === "reminder" ? "Open pool" : "View result";
     case "parlay":
     case "market":
       return "View result";
@@ -229,6 +236,7 @@ const filters = [
   ["actions", "Needs action"],
   ["unread", "Unread"],
   ["invite", "Invites"],
+  ["reminder", "Reminders"],
   ["result", "Results"],
   ["payout", "Payouts"],
 ] as const;

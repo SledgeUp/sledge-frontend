@@ -121,8 +121,8 @@ const sections = [
 const notificationOptions = [
   [
     "matchReminders",
-    "Closing reminders",
-    "Pools you backed that close within 24 hours.",
+    "Matchday and closing reminders",
+    "Upcoming matchdays and pools you follow or backed.",
   ],
   [
     "coownerInvites",

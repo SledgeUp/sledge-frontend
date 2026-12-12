@@ -39,6 +39,7 @@ import { InterfaceIcon } from "./interface-icon";
 import { initials } from "./shell";
 import { Select } from "./select";
 import { MatchdayTemplates } from "./matchday-templates";
+import { MatchdayParticipationPanel, ReminderSelect, useMatchdayParticipation } from "./matchday-participation";
 import "../app/matchday.css";
 
 type Calls = {
@@ -553,6 +554,7 @@ export function MatchdayHub({
     void refreshWallets().catch(() => {});
   }, [refreshWallets]);
   const day = days?.find((d) => d.roomId === roomId);
+  const participation = useMatchdayParticipation(group.id, day?.roomId, day?.version);
   const room = group.rooms.find((r) => r.id === roomId);
   const loadCalls = useCallback(async () => {
     if (!day) return;
@@ -664,6 +666,11 @@ export function MatchdayHub({
               onOpen={() => openPool(pool.id)}
               onBack={(side) => openPool(pool.id, side)}
             />
+            {day && participation.data && open(pool, now) && (
+              <ReminderSelect label={"Deadline reminder for "+pool.question} title="Entries reminder"
+                value={participation.data.poolReminders.find(item=>item.poolId===pool.id)?.leadMinutes??null}
+                disabled={participation.busy} onChange={leadMinutes=>void participation.update({leadMinutes},pool.id)}/>
+            )}
             {(day || host) && (
               <div className="md-call-panel">
                 {day && shared.length > 0 && (
@@ -1035,6 +1042,7 @@ export function MatchdayHub({
               )}
             </div>
           </div>
+          {day && <MatchdayParticipationPanel day={day} groupId={group.id} viewer={profile.id} now={now} state={participation}/>}
           <div className="md-summary">
             <div>
               <span>Open pools</span>

@@ -711,3 +711,28 @@ button.md-day-row:hover {
   .season-table thead th:nth-child(n+3) { width: 65px; }
   .season-member .md-avatar { display: none; }
 }
+
+.md-participation {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) minmax(0,1fr);
+  background: var(--elev);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  margin-top: 18px;
+}
+.md-rsvp,.md-reminder { min-width: 0; display: grid; align-content: start; justify-items: start; gap: 12px; padding: 16px; }
+.md-reminder { border-inline-start: 1px solid var(--border); }
+.md-participation h3,.md-participation p { margin: 0; }
+.md-participation > .feed-feedback { grid-column: 1 / -1; margin: 0 14px 14px; }
+.md-participation .button { min-height: 44px; }
+.md-attendees { width: 100%; font-size: .875rem; overflow-wrap: anywhere; }
+.md-attendees summary { cursor: pointer; width: fit-content; }
+.md-attendees > div { margin-top: 10px; }
+.md-attendees ul { padding-inline-start: 18px; margin-block: 3px; }
+.md-reminder-control { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; width: 100%; min-width: 0; font-size: .85rem; }
+.md-reminder-control .select { flex: 1 1 114px; min-width: 0; }
+.md-market-stack > .md-reminder-control { margin-top: 8px; }
+@media(max-width:600px) {
+  .md-participation { grid-template-columns: minmax(0,1fr); }
+  .md-reminder { border-inline-start: 0; border-top: 1px solid var(--border); }
+}

@@ -140,3 +140,9 @@ Use the local fixture environment above. Start the build on port 3314 and run `n
 The Groups directory now uses server-side search, category filtering, paging and public group previews. My groups uses an authenticated membership filter. Prediction details and receipts can export PNG share cards, with the viewer choosing whether to include their pick. My Predictions includes private pool and parlay accuracy statistics. Hosts can save a Matchday template and schedule up to eight upcoming occurrences.
 
 Use the local fixture configuration above, start the build on port 3316, and run `node scripts/smoke-community-growth.mjs`. Override the origin with `COMMUNITY_UI_ORIGIN` and the browser binary with `COMMUNITY_CHROMIUM_PATH`. Set `COMMUNITY_SHOTS` to capture screenshots. Release the backend and additive `social_0005_matchday_templates` migration before releasing this frontend. Hosted QA remains deferred.
+
+### Matchday participation QA
+
+Members can RSVP, see attendance, download a calendar event and opt into in-app reminders for a matchday or pool deadline. Calendar exports reflect the latest saved schedule when downloaded. Activity links directly to the matchday or the pool.
+
+Use the local fixture configuration above, start the build on port 3319, and run `node scripts/smoke-matchday-participation.mjs`. Set `RSVP_UI_ORIGIN` or `RSVP_CHROMIUM_PATH` to override defaults. The backend rollout requires migration `social_0006_matchday_participation`. Hosted QA remains deferred.
