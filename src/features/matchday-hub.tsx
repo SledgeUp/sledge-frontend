@@ -38,6 +38,7 @@ import { eventPhoto, photoClass } from "./event-photo";
 import { InterfaceIcon } from "./interface-icon";
 import { initials } from "./shell";
 import { Select } from "./select";
+import { MatchdayTemplates } from "./matchday-templates";
 import "../app/matchday.css";
 
 type Calls = {
@@ -409,6 +410,7 @@ export function MatchdayHub({
     [error, setError] = useState(""),
     [callError, setCallError] = useState(""),
     [callBusy, setCallBusy] = useState(false);
+  const [templates, setTemplates] = useState(false);
   const [editor, setEditor] = useState<"create" | "edit" | null>(null),
     [tab, setTab] = useState<"predictions" | "chat" | "results">("predictions");
   const [selected, setSelected] = useState<{
@@ -812,6 +814,7 @@ export function MatchdayHub({
                   : "New matchday"}
             </button>
           )}
+          {host&&!missing&&(!roomId||day)&&<button className="button ghost" onClick={()=>setTemplates(true)}>{day?"Save as template":"Templates"}</button>}
           {!roomId && <button className="button ghost" onClick={onStandings}>Season standings</button>}
           <button className="button ghost" onClick={() => void load()}>
             Refresh
@@ -1189,6 +1192,8 @@ export function MatchdayHub({
           )}
         </>
       )}
+      {templates&&host&&<MatchdayTemplates groupId={group.id} days={days??[]} source={day}
+        onClose={()=>setTemplates(false)} onScheduled={async()=>{await load();onGroupRefresh();}}/>}
       {editor && (
         <MatchdayEditor
           group={group}

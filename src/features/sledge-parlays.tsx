@@ -25,6 +25,7 @@ import {
 } from "@vertigo/consumer-contracts";
 import { signAndSend, solanaAccountRef, solanaCluster, solanaConfigured } from "../lib/solana-wallet";
 import { eventPhoto, photoClass } from "./event-photo";
+import { ShareCard } from "./share-card";
 import { SledgeSheet, WalletChip, WalletPicker, startConnect, errText, money, amountInput, parseMoney, post, until, useNow, useSolanaWallet, objectionLabels } from "./sledge";
 
 type Wallet = ReturnType<typeof useSolanaWallet>;
@@ -705,6 +706,7 @@ function ParlaySheet({
         </details>
 
         <CaseComposer target={{type:"round",id:parlay.id,groupId:parlay.groupId,label:parlay.title}} title="Report a concern about this parlay"/>
+        <ShareCard card={{title:parlay.title,label:parlay.legs.length+"-leg parlay",note:parlay.status==="final"?(parlay.settlement==="noWinner"?"No perfect ticket · refunds due":parlay.settlement==="cancelled"?"Cancelled · refunds due":"Results finalized"):"Build a ticket with friends",finalized:parlay.status==="final",href:"/app#slip="+parlay.address}}/>
         <div className="sledge-share">
           <button
             className="button"
@@ -900,6 +902,15 @@ function TicketCard({ ticket, parlay, profile, busy, onFund }: { ticket: MarketT
           </span>
         ))}
       </p>
+      {ticket.mine && ticket.locked && (
+        <ShareCard card={{
+          title: parlay.title, label: parlay.legs.length+"-leg ticket",
+          note: parlay.status==="final" && ticket.score!==null
+            ? ticket.score+"/"+parlay.legs.filter(leg=>leg.result!=="void").length+" correct"
+            : "My ticket on Sledge",
+          href:"/app#slip="+parlay.address, picks:ticket.picks, finalized:parlay.status==="final",
+        }}/>
+      )}
       {ticket.estimate && parlay.status !== "final" && <p className="small">If it wins from here: about {money(ticket.estimate)}</p>}
       {ticket.canFund && myShare && (
         <button className="button primary" disabled={busy} onClick={onFund}>
@@ -948,6 +959,7 @@ export function SledgeParlayReceipts() {
             <a className="button ghost" href={r.explorerUrl} target="_blank" rel="noreferrer">
               View ticket transaction
             </a>
+            <ShareCard card={{title:r.title,label:"Parlay ticket",note:r.status==="final"?"Results finalized":"My ticket on Sledge",finalized:r.status==="final",href:"/app#slip="+r.address}}/>
             <CaseComposer kind="support" target={{ type: "receipt", id: r.id, groupId: null, label: r.title }}
               title="Get help with this receipt" />
           </div>

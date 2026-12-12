@@ -57,6 +57,8 @@ import { SocialEntryScreen } from "./social-entry";
 import { ActivityInbox, AddressedInvites, useActivity } from "./activity";
 import { MatchdayHub } from "./matchday-hub";
 import { SeasonStandings } from "./season-standings";
+import { CommunityDirectoryView, GroupPreview, CopyGroupLink } from "./community";
+import { PersonalPredictionStats } from "./prediction-stats";
 import { StreamStudio, StreamViewer, useGroupStream } from "./sledge-stream";
 import { ChatChannel, MatchRoomChannel } from "./chat";
 import {
@@ -346,7 +348,9 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
   useEffect(() => {
     void refreshCatalog();
     void refreshIdentity();
-    const routed = parseNav(location.hash);
+    const groupReturn = sessionStorage.getItem("sledge-group-return");
+    sessionStorage.removeItem("sledge-group-return");
+    const routed = parseNav(location.hash) ?? (groupReturn ? parseNav(groupReturn) : null);
     if (routed) {
       routedOnLoad.current = true;
       setNav(routed);
@@ -933,7 +937,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
     profile
       ? void run(async () => {
           await post("/groups/" + g.id + "/join");
-          await refreshCurrent();
+          await refreshGroup(g.id, solanaConfigured ? {kind:"matchdays"} : GENERAL);
           await refreshGroups();
         }, "Group joined.")
       : login();
@@ -973,7 +977,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
       const room = c.kind === "room" ? shownGroup?.rooms.find((r) => r.id === c.roomId) : undefined;
       return {
         icon: c.kind === "live" ? "▷" : c.kind === "settings" ? "⚙" : c.kind === "pools" ? "◎" : c.kind === "parlays" ? "▤" : "#",
-        title: room?.name ?? channelNames[c.kind],
+        title: shownGroup && !shownGroup.role ? "Group preview" : room?.name ?? channelNames[c.kind],
         topic:
           c.kind === "general"
             ? shownGroup?.description
@@ -999,7 +1003,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
     };
     return titles[nav.view as Exclude<Nav["view"], "group">];
   })();
-  const membersAllowed = !!shownGroup && !!inGroup && !["live", "settings"].includes(inGroup.channel.kind);
+  const membersAllowed = !!shownGroup?.role && !!inGroup && !["live", "settings"].includes(inGroup.channel.kind);
   const bleed =
     nav.view === "match" ||
     nav.view === "stream" ||
@@ -1182,37 +1186,8 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
 
   const discoverView = (
     <div className="pad groups-directory">
-      {groupsError && (
-        <div className="callout">
-          <p>{groupsError}</p>
-          <button className="button" onClick={() => void refreshGroups()}>
-            Retry
-          </button>
-        </div>
-      )}
-      <div className="directory-intro">
-        <h2>Find your people.</h2>
-        <p>Make predictions with your friends, or see what public groups are picking.</p>
-      </div>
-      <section className="group-list">
-        {groups.length ? (
-          groups.map((g) => (
-            <button className={"group-item " + (group?.id === g.id ? "current" : "")} key={g.id} data-role={g.role ?? ""} disabled={busy} onClick={() => selectGroup(g.id)}>
-              <span className="avatar">{initials(g.name)}</span>
-              <span>
-                <b>{g.name}</b>
-                <small>
-                  {g.visibility === "private" ? "Invite-only" : "Public"}{g.role ? " · Your group" : ""}
-                </small>
-                {g.description && <p>{g.description}</p>}
-              </span>
-              <InterfaceIcon name="chevron" />
-            </button>
-          ))
-        ) : (
-          <Empty title="No groups yet">Create one, or join with an invitation.</Empty>
-        )}
-      </section>
+      <CommunityDirectoryView key={profile?.id ?? "guest"} signedIn={!!profile} groups={groups}
+        onOpen={selectGroup} onCreate={()=>profile?setModal("create-group"):login()} onLogin={login}/>
     </div>
   );
 
@@ -1224,6 +1199,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
           <span className="badge">{group.visibility === "private" ? "Invite-only" : "Open group"}</span>
           <h2>{group.name}</h2>
           <p>{group.description || "A space for your predictions."}</p>
+          {group.visibility==="public"&&<CopyGroupLink id={group.id}/>}
         </div>
         {canManage && (
           <div className="actions">
@@ -1550,28 +1526,10 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
   };
 
   const groupView = (group: GroupDetail, channel: Channel) => {
-    if (!profile)
-      return (
-        <div className="pad">
-          <div className="callout">
-            <p>Sign in to see {group.name}&apos;s chat, pools and streams.</p>
-            <button className="button primary" onClick={login}>
-              Sign in
-            </button>
-          </div>
-        </div>
-      );
-    if (!group.role && channel.kind !== "general")
-      return (
-        <div className="pad">
-          <div className="callout">
-            <p>Join this public group to back its pools, watch its streams and chat.</p>
-            <button className="button primary" disabled={busy} onClick={() => joinGroup(group)}>
-              Join group
-            </button>
-          </div>
-        </div>
-      );
+    if (!profile || !group.role)
+      return <div className="pad"><GroupPreview key={group.id+":"+(profile?.id??"guest")} group={group}
+        signedIn={!!profile} busy={busy} onJoin={()=>joinGroup(group)}
+        onOpen={()=>go({view:"group",groupId:group.id,channel:{kind:"matchdays"}})}/></div>;
     const toParlays = () => go({ view: "group", groupId: group.id, channel: { kind: "parlays" } });
     const toMatchdays = () => go({ view: "group", groupId: group.id, channel: { kind: "matchdays" } });
     const toStandings = () => go({ view: "group", groupId: group.id, channel: { kind: "standings" } });
@@ -1960,6 +1918,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
                     </p>
                   </div>
                 </div>
+                {profile && solanaConfigured && <PersonalPredictionStats key={"stats:"+profile.id}/>}
                 {profile && solanaConfigured && <PersonalSettlements key={"settlement:"+profile.id} />}
                 {profile && <SledgeReceipts key={"sledge-r:" + profile.id} />}
                 {profile && <SledgeParlayReceipts key={"sledge-p:" + profile.id} />}
@@ -2052,7 +2011,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
         busy,
       }}
     >
-      <div className={"dapp product-shell" + (inGroup ? " group-workspace" : " open-workspace") + (nav.view === "home" ? " explore-workspace" : "") + (drawer ? " drawer-open" : "") + (membersAllowed && showMembers ? " with-members" : "")}>
+      <div className={"dapp product-shell" + (inGroup && (!shownGroup || shownGroup.role) ? " group-workspace" : " open-workspace") + (nav.view === "home" ? " explore-workspace" : "") + (drawer ? " drawer-open" : "") + (membersAllowed && showMembers ? " with-members" : "")}>
         <a className="skip-link" href="#main-content">Skip to main content</a>
         <ProductNav nav={nav} profile={profile} checking={checking} unread={unreadInbox} go={go} onLogin={login}
           onCreate={() => profile ? setModal("create-group") : login()} />
@@ -2200,6 +2159,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
                 disabled={!authConfigured || busy}
                 onClick={() =>
                   void run(async () => {
+                    if(nav.view==="group")sessionStorage.setItem("sledge-group-return",navHash(nav));
                     const { error } = await browserAuth().auth.signInWithOAuth({
                       provider: "google",
                       options: {

@@ -134,3 +134,9 @@ Use the local auth and Solana fixture configuration above. Start the build on po
 Open **Season standings** from the group sidebar, Matchdays, or a matchday’s results. The board ranks opt-in picks with final Yes/No outcomes by accuracy, then by number of scored picks. A season is a calendar year in UTC based on the matchday’s start time. Hiding a pick in its matchday removes it from the board when it next refreshes.
 
 Use the local fixture environment above. Start the build on port 3314 and run `node scripts/smoke-season-standings.mjs`. Set `STANDINGS_UI_ORIGIN` or `STANDINGS_CHROMIUM_PATH` to override the defaults. Deploy the backend standings endpoint before releasing this view. Hosted validation remains in the combined QA run.
+
+### Community discovery and growth
+
+The Groups directory now uses server-side search, category filtering, paging and public group previews. My groups uses an authenticated membership filter. Prediction details and receipts can export PNG share cards, with the viewer choosing whether to include their pick. My Predictions includes private pool and parlay accuracy statistics. Hosts can save a Matchday template and schedule up to eight upcoming occurrences.
+
+Use the local fixture configuration above, start the build on port 3316, and run `node scripts/smoke-community-growth.mjs`. Override the origin with `COMMUNITY_UI_ORIGIN` and the browser binary with `COMMUNITY_CHROMIUM_PATH`. Set `COMMUNITY_SHOTS` to capture screenshots. Release the backend and additive `social_0005_matchday_templates` migration before releasing this frontend. Hosted QA remains deferred.

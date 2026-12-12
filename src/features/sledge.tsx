@@ -35,6 +35,7 @@ import {
 import { winningPoolReturn } from "../lib/pool-return";
 import { InterfaceIcon } from "./interface-icon";
 import { OddsChart } from "./odds-chart";
+import { ShareCard } from "./share-card";
 import { eventPhoto, photoClass } from "./event-photo";
 
 export const post = <T,>(path: string, data: unknown = {}) => request<T>(path, { method: "POST", body: JSON.stringify(data) });
@@ -1274,6 +1275,9 @@ export function PoolSheet({
         </details>
         <CaseComposer target={{type:"round",id:pool.id,groupId:pool.groupId,label:pool.question}} title="Report a concern about this pool"/>
 
+        <ShareCard card={{title:pool.question,label:pool.category,note:"Pick a side with friends",href:"/app#pool="+pool.address,
+          pick:myYes>0n&&myNo===0n?"yes":myNo>0n&&myYes===0n?"no":undefined,
+          result:pool.status==="final"&&pool.outcome!=="pending"?pool.outcome:undefined}}/>
         <div className="sledge-share">
           <button
             className="button"
@@ -1341,6 +1345,8 @@ export function SledgeReceipts() {
             <a className="button ghost" href={r.explorerUrl} target="_blank" rel="noreferrer">
               View stake transaction
             </a>
+            <ShareCard card={{title:r.question,label:"Pool prediction",note:"My prediction on Sledge",href:"/app#pool="+r.address,pick:r.side,
+              result:r.status==="final"&&r.outcome!=="pending"?r.outcome:undefined}}/>
             <CaseComposer kind="support" target={{ type: "receipt", id: r.id, groupId: null, label: r.question }}
               title="Get help with this receipt" />
           </div>
