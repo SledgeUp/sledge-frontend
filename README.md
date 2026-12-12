@@ -114,3 +114,9 @@ Friends can follow scores, chat, open pools and shared tickets, and revisit resu
 Run the two-browser smoke test using the local auth and Solana fixture configuration above. Start the built app on port 3301, set `MATCHDAY_CHROMIUM_PATH` if needed, and run `node scripts/smoke-matchday.mjs`. For another port, set `MATCHDAY_UI_ORIGIN`. Results cover Chrome desktop and mobile layouts with simulated auth and wallet transactions.
 
 Deploy the backend feature branch and apply migration `social_0002_matchdays` before releasing scheduled matchdays. The backend rollout details are in `docs/MATCHDAYS_API.md` on that branch.
+
+### Actionable Activity QA
+
+Use the local auth and Solana fixture configuration above. Start the production build on port 3304 and run `node scripts/smoke-activity.mjs`. You can override the port with `ACTIVITY_UI_ORIGIN` and select a Chromium binary with `ACTIVITY_CHROMIUM_PATH`.
+
+The test covers in-app invites by username, acceptance and navigation, review and funding links, finalized results, payout transaction links, unread state, and recovery from a refresh error on desktop and mobile. The backend rollout requires `social_0003_actionable_activity`. Payout updates appear once the operations settlement ledger is running. The signed hosted rehearsal is part of combined release QA.

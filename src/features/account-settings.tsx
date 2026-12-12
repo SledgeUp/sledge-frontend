@@ -130,7 +130,7 @@ const notificationOptions = [
     "Shared tickets waiting for your contribution.",
   ],
   ["results", "Results", "Final results for your recent predictions."],
-  ["payouts", "Payout updates", "Resolved entries with funds still payable."],
+  ["payouts", "Payout updates", "Payout and refund updates for your predictions."],
   [
     "activityReminders",
     "Activity reminders",

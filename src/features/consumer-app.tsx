@@ -54,6 +54,7 @@ import { ExploreLive, JoinAndStake, MatchRoom } from "./sledge-live";
 import { clearPredictionIntent, readPredictionIntent, savePredictionIntent, type PredictionIntent } from "../lib/prediction-intent";
 import { entryFromHash, readEntry, storeEntry, inviteLink, type SocialEntry, type InviteDestination } from "../lib/social-entry";
 import { SocialEntryScreen } from "./social-entry";
+import { ActivityInbox, AddressedInvites, useActivity } from "./activity";
 import { MatchdayHub } from "./matchday-hub";
 import { StreamStudio, StreamViewer, useGroupStream } from "./sledge-stream";
 import { ChatChannel, MatchRoomChannel } from "./chat";
@@ -101,12 +102,6 @@ type Invite = {
   maxUses: number;
   uses: number;
   revoked: boolean;
-};
-type Inbox = {
-  id: string;
-  message: string;
-  createdAt: string;
-  readAt: string | null;
 };
 const post = <T,>(path: string, data: unknown = {}) =>
   request<T>(path, { method: "POST", body: JSON.stringify(data) });
@@ -249,8 +244,9 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
     [draft, setDraft] = useState<Draft | null>(null);
   const [invites, setInvites] = useState<Invite[]>([]),
     [newInvite, setNewInvite] = useState("");
-  const [wallets, setWallets] = useState<WalletLink[]>([]),
-    [inbox, setInbox] = useState<Inbox[]>([]);
+  const [wallets, setWallets] = useState<WalletLink[]>([]);
+  const activity = useActivity(profile?.id ?? null, nav.view === "activity");
+  const [reviewFocus, setReviewFocus] = useState<string | null>(null);
   const [entry, setEntry] = useState<SocialEntry|null>(null);
   const [entryError,setEntryError]=useState("");
   const [inviteDestination,setInviteDestination]=useState<InviteDestination|undefined>();
@@ -294,11 +290,11 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
     groupEpoch.current++;
     setGroup(null);
     setDraft(null);
+    setReviewFocus(null);
     setDrafts([]);
     setInvites([]);
     setNewInvite("");
     setWallets([]);
-    setInbox([]);
     setGroups([]);
     setPredictionAfterLogin(null);
     restoredWorkspace.current=null;
@@ -556,6 +552,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
     setModal(sheet);
   };
   const go = (next: Nav) => {
+    setReviewFocus(null);
     if(entry)discardEntry();
     clearPredictionIntent();setPredictionAfterLogin(null);
     setMarket(null);
@@ -683,7 +680,10 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
       if(epoch!==authEpoch.current)return;
       await refreshGroup(gid,channel);
       if(epoch!==authEpoch.current)return;
-      if(selectedDraft)setDraft(selectedDraft);
+      if(selectedDraft){
+        setDraft(selectedDraft);
+        setReviewFocus(current.kind==="draft"&&current.focusReview?selectedDraft.id:null);
+      }
       if(pending){savePredictionIntent(pending);setPredictionAfterLogin(pending);}
       discardEntry();await refreshGroups();
       if(current.kind==="invite")setNotice({kind:"success",text:"You're in. Make your first prediction."});
@@ -897,7 +897,6 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
   useEffect(() => {
     if (!profile) return;
     if (nav.view === "account") void reloadAccountWallets();
-    if (nav.view === "activity" || nav.view === "home") void request<Inbox[]>("/inbox").then(setInbox).catch(() => undefined);
   }, [nav.view, profile?.id]);
   // Keep the open group's members and rooms current (someone joins, a room is added).
   useEffect(() => {
@@ -928,7 +927,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
   const heads = useChatHeads(!!profile, shownGroup?.role ? shownGroup.id : null);
   const groupStream = useGroupStream(shownGroup?.role && profile && solanaConfigured ? shownGroup.id : null);
   const myGroups = groups.filter((g) => g.role);
-  const unreadInbox = inbox.filter((i) => !i.readAt).length;
+  const unreadInbox = activity.unread;
   const joinGroup = (g: GroupDetail) =>
     profile
       ? void run(async () => {
@@ -1668,6 +1667,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
                 group={group}
                 profile={profile}
                 initialId={draft?.groupId === group.id ? draft.id : undefined}
+                focusReviewId={reviewFocus ?? undefined}
                 onParlays={(id) => {
                   if (id) sessionStorage.setItem("sledge-open-slip", id);
                   toParlays();
@@ -2004,66 +2004,14 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
           </div>
         );
       case "activity":
-        return (
-          <div className="pad">
-              <>
-                <div className="page-head">
-                  <div>
-                    <h2>Recent updates</h2>
-                    <p>Updates from your groups and predictions.</p>
-                  </div>
-                  {profile && (
-                    <button
-                      className="button"
-                      disabled={busy}
-                      onClick={() =>
-                        void run(async () =>
-                          setInbox(await request<Inbox[]>("/inbox")),
-                        )
-                      }
-                    >
-                      Refresh
-                    </button>
-                  )}
-                </div>
-                {profile && solanaConfigured && <PaymentRecovery />}
-                {profile && practiceEnabled && (
-                  <PracticePreferences key={profile.id} profile={profile} />
-                )}
-                <section className="panel">
-                  {!profile ? (
-                    <Empty title="Sign in to see your activity" />
-                  ) : !inbox.length ? (
-                    <Empty title="You're all caught up">
-                      New authorized updates will appear here.
-                    </Empty>
-                  ) : (
-                    inbox.map((i) => (
-                      <div className="list-row" key={i.id}>
-                        <div>
-                          <b>{i.message}</b>
-                          <p>{new Date(i.createdAt).toLocaleString()}</p>
-                        </div>
-                        {!i.readAt && (
-                          <button
-                            className="button small"
-                            onClick={() =>
-                              void run(async () => {
-                                await post("/inbox/" + i.id + "/read");
-                                setInbox(await request<Inbox[]>("/inbox"));
-                              })
-                            }
-                          >
-                            Mark read
-                          </button>
-                        )}
-                      </div>
-                    ))
-                  )}
-                </section>
-              </>
-          </div>
-        );
+        return <div className="pad">
+          {profile ? <ActivityInbox key={profile.id} activity={activity} onJoin={gid=>{
+            go({view:"group",groupId:gid,channel:solanaConfigured?{kind:"matchdays"}:GENERAL});
+            void refreshGroups();
+          }}/> : <Empty title="Sign in to see your activity"/>}
+          {profile&&solanaConfigured&&<div className="activity-recovery"><PaymentRecovery/></div>}
+          {profile&&practiceEnabled&&<PracticePreferences key={profile.id} profile={profile}/>}
+        </div>;
       case "account":
         return profile ? (
           <AccountSettings key={profile.id} profile={profile} wallets={wallets} busy={busy}
@@ -2513,6 +2461,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
                                     )}
                                   </div>
                                 ))}
+                                <AddressedInvites key={group.id} groupId={group.id}/>
                               </div>
                             )}
           </Sheet>

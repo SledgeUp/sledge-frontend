@@ -13,7 +13,7 @@ export type SocialEntry =
       joinedGroupId?: string;
     }
   | { kind: "pool" | "parlay"; address: string; side?: "yes" | "no" }
-  | { kind: "draft"; groupId: string; id: string };
+  | { kind: "draft"; groupId: string; id: string; focusReview?: boolean };
 const key = "sledge-social-entry-v1";
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 const tokenPattern = /^[A-Za-z0-9_-]{43}$/;
@@ -48,7 +48,12 @@ export function entryFromHash(hash: string): SocialEntry | null {
   if (draft) {
     const [groupId, id, extra] = draft.split(".");
     if (!extra && groupId && id && uuid.test(groupId) && uuid.test(id))
-      return { kind: "draft", groupId, id };
+      return {
+        kind: "draft",
+        groupId,
+        id,
+        focusReview: q.get("focus") === "review",
+      };
   }
   return null;
 }
@@ -95,7 +100,12 @@ export function readEntry(): SocialEntry | null {
       typeof r.id === "string" &&
       uuid.test(r.id)
     )
-      return { kind: "draft", groupId: r.groupId, id: r.id };
+      return {
+        kind: "draft",
+        groupId: r.groupId,
+        id: r.id,
+        focusReview: r.focusReview === true,
+      };
   } catch {
     /* no valid stored entry */
   }

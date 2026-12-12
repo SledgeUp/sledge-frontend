@@ -78,11 +78,13 @@ export function SharedParlays({
   group,
   profile,
   initialId,
+  focusReviewId,
   onParlays,
 }: {
   group: GroupDetail;
   profile: Profile;
   initialId?: string;
+  focusReviewId?: string;
   onParlays: (parlayId?: string) => void;
 }) {
   const [list, setList] = useState<DraftSummary[] | null>(null);
@@ -112,6 +114,7 @@ export function SharedParlays({
         <Slip
           key={selected}
           id={selected}
+          focusReview={selected===focusReviewId}
           group={group}
           profile={profile}
           onParlays={onParlays}
@@ -221,12 +224,14 @@ export function SharedParlays({
 
 function Slip({
   id,
+  focusReview,
   group,
   profile,
   onParlays,
   onBack,
 }: {
   id: string;
+  focusReview: boolean;
   group: GroupDetail;
   profile: Profile;
   onParlays: (id?: string) => void;
@@ -236,6 +241,14 @@ function Slip({
   const [workspace, setWorkspace] = useState<SharedParlayWorkspace | null>(
     null,
   );
+  const reviewHeading = useRef<HTMLHeadingElement>(null);
+  const didFocusReview = useRef(false);
+  useEffect(()=>{
+    if(!focusReview||didFocusReview.current||!workspace?.parlay||!reviewHeading.current)return;
+    didFocusReview.current=true;
+    reviewHeading.current.focus({preventScroll:true});
+    reviewHeading.current.scrollIntoView({block:"start"});
+  },[focusReview,workspace?.parlay]);
   const [contests, setContests] = useState<MarketParlaySummary[] | null>(null);
   const [contestError, setContestError] = useState("");
   const [links, setLinks] = useState<WalletLink[]>([]);
@@ -881,7 +894,7 @@ function Slip({
                   )}
               </section>
               <section className="shared-panel">
-                <h3>
+                <h3 ref={reviewHeading} tabIndex={-1} className="shared-review-heading">
                   {entryAddress ? "Funding and settlement" : "Review and split"}
                 </h3>
                 <p className="muted">
