@@ -2,7 +2,7 @@
 
 The Next.js web app for Sledge, a social prediction market on **Solana devnet with test USDC**. Use Sign in with Solana to join public or private groups, switch between Chat and Pools in match rooms, back Yes or No, split parlay tickets with friends, and join watch-alongs with scorecards and reactions.
 
-[Try Sledge](https://sledgeup.vercel.app/app) · [Technical walkthrough](https://gist.github.com/ManiBAJPAI22/37969499448b5dad114098309824e5bb) · [Program on Solana Explorer](https://explorer.solana.com/address/6r2eQFQed2DD9PzfgQ3cf5SUkQC5JS4tsfgLw1xkaQR3?cluster=devnet)
+[Try Sledge](https://sledgeup.vercel.app/app) · [User Guide](https://sledgeup.mintlify.site/guide/first-prediction) · [Technical Docs](https://sledgeup.mintlify.site/technical/architecture) · [Technical walkthrough](https://gist.github.com/ManiBAJPAI22/37969499448b5dad114098309824e5bb) · [Program on Solana Explorer](https://explorer.solana.com/address/6r2eQFQed2DD9PzfgQ3cf5SUkQC5JS4tsfgLw1xkaQR3?cluster=devnet)
 
 ![Public markets and a featured parlay in Sledge Explore](https://raw.githubusercontent.com/SledgeUp/sledge-frontend/e07f1f7b6e1a99a37f69d83c54d8cdb64f796c95/explore.jpg)
 

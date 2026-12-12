@@ -8,6 +8,7 @@ import { onSolanaAccount, solanaCluster, solanaConfigured } from "../lib/solana-
 import { short } from "./sledge";
 import { InterfaceIcon, SledgeMark } from "./interface-icon";
 import { ThemeToggle } from "./theme-toggle";
+import { DOCS_URL } from "../lib/docs-url";
 
 export type Channel =
   | { kind: "general" }
@@ -63,6 +64,7 @@ export function ProductNav({ nav, profile, checking, unread, go, onLogin, onCrea
         })}
       </nav>
       <div className="product-actions">
+        <a className="product-docs" href={DOCS_URL} target="_blank" rel="noopener noreferrer">Docs</a>
         <button className="button product-create" aria-label="New group" onClick={onCreate}><InterfaceIcon name="plus" /><span>New group</span></button>
         <ThemeToggle />
         {profile ? <button className="product-profile" onClick={() => go({ view: "account" })} aria-label="Account" title={profile.displayName}>{initials(profile.displayName)}</button>

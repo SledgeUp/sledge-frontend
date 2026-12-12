@@ -7,6 +7,7 @@ import { LandingForward } from "../features/landing-forward";
 import { InterfaceIcon, SledgeMark } from "../features/interface-icon";
 import { ThemeToggle } from "../features/theme-toggle";
 import { TicketExample } from "../features/ticket-example";
+import { DOCS_URL } from "../lib/docs-url";
 import "./landing.css";
 
 export const revalidate = 60;
@@ -125,6 +126,7 @@ export default async function Landing() {
             <a href="#open">Open source</a>
           </nav>
           <div className="lp-nav-actions">
+            <a className="lp-docs" href={DOCS_URL} target="_blank" rel="noopener noreferrer">Docs</a>
             <ThemeToggle />
             <a className="lp-button lp-primary" href="/app">Open app</a>
           </div>
@@ -255,6 +257,7 @@ export default async function Landing() {
           <span>Sledge runs on Solana devnet with test USDC. No real money is involved.</span>
           <nav aria-label="Footer">
             <a href="/stats">Stats</a>
+            <a href={DOCS_URL} target="_blank" rel="noopener noreferrer">Docs</a>
             <a href="/privacy">Privacy</a>
             <a href="/terms">Terms</a>
             <a href="https://github.com/SledgeUp" target="_blank" rel="noopener noreferrer">GitHub</a>
