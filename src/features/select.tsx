@@ -3,7 +3,7 @@
 // options match the palette in both themes and are never clipped by a scrolling sheet.
 // Keyboard: arrows, Home/End, Enter/Space, Escape, type-ahead. Works controlled (value/onChange)
 // or uncontrolled in a form (defaultValue + name, posted through a hidden input).
-import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 
 export type SelectOption<T extends string | number> = { value: T; label: string };
 
@@ -35,7 +35,7 @@ export function Select<T extends string | number>({ options, value, defaultValue
   useEffect(() => setPopover(popoverSupported()), []);
   const selected = options.find((o) => o.value === current);
 
-  const place = () => {
+  const place = useCallback(() => {
     const t = trigger.current, l = list.current;
     if (!t || !l || !popover) return;
     const r = t.getBoundingClientRect();
@@ -47,7 +47,7 @@ export function Select<T extends string | number>({ options, value, defaultValue
     l.style.maxHeight = `${Math.max(140, Math.min(300, down ? below : above))}px`;
     l.style.top = down ? `${r.bottom + 4}px` : "auto";
     l.style.bottom = down ? "auto" : `${window.innerHeight - r.top + 4}px`;
-  };
+  }, [popover]);
 
   useLayoutEffect(() => {
     const l = list.current;
@@ -61,9 +61,7 @@ export function Select<T extends string | number>({ options, value, defaultValue
     } else if (popover) {
       try { l.hidePopover(); } catch { /* already closed */ }
     }
-    // place() reads refs only.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, popover]);
+  }, [open, place, popover]);
 
   useEffect(() => {
     if (!open) return;
@@ -72,7 +70,10 @@ export function Select<T extends string | number>({ options, value, defaultValue
       if (!list.current?.contains(t) && !trigger.current?.contains(t)) setOpen(false);
     };
     const scroll = (e: Event) => {
-      if (!list.current?.contains(e.target as Node)) setOpen(false);
+      if (list.current?.contains(e.target as Node)) return;
+      const rect = trigger.current?.getBoundingClientRect();
+      if (!rect || rect.bottom <= 0 || rect.top >= window.innerHeight) setOpen(false);
+      else place();
     };
     const resize = () => setOpen(false);
     document.addEventListener("pointerdown", away, true);
@@ -83,10 +84,19 @@ export function Select<T extends string | number>({ options, value, defaultValue
       document.removeEventListener("scroll", scroll, true);
       window.removeEventListener("resize", resize);
     };
-  }, [open]);
+  }, [open, place]);
 
   useEffect(() => {
-    if (open) list.current?.querySelector<HTMLElement>(`[data-i="${active}"]`)?.scrollIntoView({ block: "nearest" });
+    const panel = list.current;
+    const option = panel?.querySelector<HTMLElement>(`[data-i="${active}"]`);
+    if (!open || !panel || !option) return;
+    // Scroll the options without moving the sheet underneath the popover.
+    const { top } = panel.getBoundingClientRect();
+    const bounds = option.getBoundingClientRect();
+    const contentTop = top + panel.clientTop;
+    const contentBottom = contentTop + panel.clientHeight;
+    if (bounds.top < contentTop) panel.scrollTop += bounds.top - contentTop;
+    else if (bounds.bottom > contentBottom) panel.scrollTop += bounds.bottom - contentBottom;
   }, [active, open]);
 
   const openList = () => {
@@ -96,7 +106,7 @@ export function Select<T extends string | number>({ options, value, defaultValue
   };
   const close = (focus = true) => {
     setOpen(false);
-    if (focus) trigger.current?.focus();
+    if (focus) trigger.current?.focus({ preventScroll: true });
   };
   const choose = (i: number) => {
     const o = options[i];

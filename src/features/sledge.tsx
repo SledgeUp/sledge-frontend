@@ -46,6 +46,8 @@ export const money = (minor: string | bigint, dp = 2) => {
   const frac = (v % UNIT).toString().padStart(6, "0").slice(0, dp);
   return `${whole.toLocaleString("en-US")}${dp ? "." + frac : ""}`;
 };
+/** Exact minor-unit amount for a decimal input, without grouping separators. */
+export const amountInput = (minor: string) => money(minor, 6).replaceAll(",", "").replace(/\.?0+$/, "");
 export const parseMoney = (text: string) => {
   const m = text.trim().match(/^(\d{1,9})(?:\.(\d{0,6}))?$/);
   if (!m) throw new Error("Enter an amount like 5 or 2.50");
@@ -280,7 +282,7 @@ export function SledgePools({ group, profile, roomId, compact }: { group: GroupD
   const [linked, setLinked] = useState<WalletLink[]>([]);
   const [openPool, setOpenPool] = useState<{ id: string; side?: "yes" | "no" } | null>(null);
   const setOpen = (id: string | null, side?: "yes" | "no") => setOpenPool(id ? { id, side } : null);
-  const [creating, setCreating] = useState(false);
+  const [creating, setCreating] = useState<{ source?: MarketPool } | null>(null);
   const [picking, setPicking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -343,7 +345,7 @@ export function SledgePools({ group, profile, roomId, compact }: { group: GroupD
         <div className="actions">
           <WalletChip wallet={wallet} busy={busy} onConnect={() => startConnect(wallet, () => setPicking(true))} />
           {canCreate && (
-            <button className="button primary" disabled={busy} onClick={() => setCreating(true)}>
+            <button className="button primary" disabled={busy} onClick={() => setCreating({})}>
               ＋ New pool
             </button>
           )}
@@ -379,25 +381,27 @@ export function SledgePools({ group, profile, roomId, compact }: { group: GroupD
           }
         />
       )}
-      {creating && (
+      {creating && canCreate && (
         <CreatePoolSheet
           group={group}
+          rematch={creating.source}
           initialRoomId={roomId}
           wallet={wallet}
           onConnect={() => startConnect(wallet, () => setPicking(true))}
-          onClose={() => setCreating(false)}
+          onClose={() => setCreating(null)}
           onCreated={async (id) => {
-            setCreating(false);
-            await refresh();
             setOpen(id);
+            setCreating(null);
+            await refresh();
           }}
         />
       )}
-      {openPool && (
+      {openPool && !creating && (
         <PoolSheet
           key={openPool.id}
           id={openPool.id}
           initialSide={openPool.side}
+          onRematch={canCreate ? (source) => setCreating({ source }) : undefined}
           profile={profile}
           wallet={wallet}
           onConnect={() => startConnect(wallet, () => setPicking(true))}
@@ -511,6 +515,7 @@ const kickoffLabel = (iso: string) =>
 export function CreatePoolSheet({
   group,
   initialRoomId,
+  rematch,
   wallet,
   onConnect,
   onClose,
@@ -518,20 +523,29 @@ export function CreatePoolSheet({
 }: {
   group: GroupDetail;
   initialRoomId?: string;
+  rematch?: MarketPool;
   wallet: ReturnType<typeof useSolanaWallet>;
   onConnect: () => void;
   onClose: () => void;
   onCreated: (id: string) => Promise<void>;
 }) {
   const [template, setTemplate] = useState<(typeof templates)[number] | null>(null);
-  const [category, setCategory] = useState<"Other" | "Cricket" | "Football">("Other");
-  const [question, setQuestion] = useState("");
-  const [criteria, setCriteria] = useState("");
-  const [source, setSource] = useState("");
-  const [closeIn, setCloseIn] = useState(120);
+  const priorRule = rematch?.resolution?.rule;
+  const [category, setCategory] = useState<"Other" | "Cricket" | "Football">(
+    rematch?.category === "Cricket" || rematch?.category === "Football" ? rematch.category : "Other",
+  );
+  const [question, setQuestion] = useState(priorRule ? "" : rematch?.question ?? "");
+  const [criteria, setCriteria] = useState(priorRule ? "" : rematch?.criteria ?? "");
+  const [source, setSource] = useState(priorRule ? "" : rematch?.source ?? "");
+  const [closeIn, setCloseIn] = useState<number | null>(rematch ? null : 120);
+  const [reviewed, setReviewed] = useState(false);
   const [objection, setObjection] = useState(30);
-  const [maxStake, setMaxStake] = useState("100");
-  const [roomId, setRoomId] = useState(initialRoomId ?? "");
+  const [minStake, setMinStake] = useState(rematch && BigInt(rematch.minStake) >= UNIT ? amountInput(rematch.minStake) : "1");
+  const [maxStake, setMaxStake] = useState(rematch && BigInt(rematch.maxStake) >= UNIT ? amountInput(rematch.maxStake) : "100");
+  const [roomId, setRoomId] = useState(() => {
+    const room = rematch?.roomId ?? initialRoomId;
+    return room && group.rooms.some((item) => item.id === room) ? room : "";
+  });
   const [busy, setBusy] = useState(false);
   const recovery = useRecovery();
   const [createdId,setCreatedId] = useState<string|null>(null);
@@ -544,13 +558,13 @@ export function CreatePoolSheet({
   },[createdId,recovery.entries,onCreated]);
   const [error, setError] = useState("");
   // Auto-resolve from official data (football-data.org): Sledge proposes the result with evidence.
-  const [auto, setAuto] = useState(false);
+  const [auto, setAuto] = useState(!!priorRule);
   const [fixtures, setFixtures] = useState<ResolutionFixtures | null>(null);
   const [fixtureError, setFixtureError] = useState(false);
-  const [autoKind, setAutoKind] = useState<"table" | "match">("table");
+  const [autoKind, setAutoKind] = useState<"table" | "match">(priorRule?.type === "football_match_result" ? "match" : "table");
   const [teamId, setTeamId] = useState<number | null>(null);
   const [band, setBand] = useState<keyof typeof tableBands>("top1");
-  const [readIn, setReadIn] = useState(60);
+  const [readIn, setReadIn] = useState<number | null>(rematch ? null : 60);
   const [matchId, setMatchId] = useState<number | null>(null);
   const [pickSide, setPickSide] = useState<"home" | "draw" | "away">("home");
   useEffect(() => {
@@ -561,35 +575,43 @@ export function CreatePoolSheet({
         if (!active) return;
         if (!Array.isArray(f.table) || !Array.isArray(f.matches)) throw new Error("Official fixture data is unavailable.");
         setFixtures(f);
-        setTeamId(f.table[0]?.teamId ?? null);
-        setMatchId(f.matches[0]?.matchId ?? null);
-        if (!f.table.length && f.matches.length) setAutoKind("match");
+        if (!rematch) {
+          setTeamId(f.table[0]?.teamId ?? null);
+          const firstMatch = f.matches.find((match) => Date.parse(match.kickoff) > Date.now() + 60_000);
+          setMatchId(firstMatch?.matchId ?? null);
+          if (!f.table.length && firstMatch) setAutoKind("match");
+        }
       })
       .catch(() => { if (active) setFixtureError(true); });
     return () => { active = false; };
-  }, [auto, fixtures, fixtureError]);
+  }, [auto, fixtures, fixtureError, rematch]);
+  const now = useNow(5000);
+  const previousMatchId = priorRule?.type === "football_match_result" ? priorRule.matchId : null;
+  const upcomingMatches = (fixtures?.matches ?? []).filter((match) =>
+    match.matchId !== previousMatchId && Date.parse(match.kickoff) > now + 60_000);
   const buildRule = (now: number): ResolutionRule | null => {
     if (!auto || !fixtures?.available) return null;
     if (autoKind === "table") {
       const team = fixtures.table.find((x) => x.teamId === teamId);
-      if (!team) return null;
+      if (!team || readIn === null) return null;
       const b = tableBands[band];
       return { type: "table_position", competition: "PL", teamId: team.teamId, team: team.team, op: b.op, value: b.value, asOf: new Date(Math.ceil((now + readIn * 60_000) / 60_000) * 60_000).toISOString() };
     }
     const m = fixtures.matches.find((x) => x.matchId === matchId);
-    if (!m) return null;
+    if (!m || m.matchId === previousMatchId || Date.parse(m.kickoff) <= now + 60_000) return null;
     return { type: "football_match_result", competition: m.competition, matchId: m.matchId, home: m.home, away: m.away, pick: pickSide, kickoff: m.kickoff };
   };
-  const previewRule = buildRule(Date.now());
+  const previewRule = buildRule(now);
   const preview = previewRule ? describeRule(previewRule) : null;
-  const selectedMatch = fixtures?.matches.find((x) => x.matchId === matchId);
+  const selectedMatch = upcomingMatches.find((x) => x.matchId === matchId);
   const pick = (next: (typeof templates)[number] | null) => {
     setTemplate(next);
     setCategory(next?.category === "Cricket" ? "Cricket" : next ? "Football" : "Other");
     setQuestion(next?.question ?? "");
     setCriteria(next?.criteria ?? "");
     setSource(next?.source ?? "");
-    setCloseIn(next?.closeIn ?? 120);
+    setReviewed(false);
+    if (!rematch) setCloseIn(next?.closeIn ?? 120);
     setObjection(next?.kind === "live" ? 2 : 30);
   };
   const manualReady = question.trim().length >= 5 && new TextEncoder().encode(question.trim()).length <= 160 && criteria.trim().length >= 3 && source.trim().length >= 3;
@@ -601,9 +623,17 @@ export function CreatePoolSheet({
       if (!wallet.address) throw new Error("Connect your Solana wallet first.");
       const rule = auto ? buildRule(Date.now()) : null;
       if (auto && !rule) throw new Error("Pick a team or a fixture first.");
-      if (!auto && !manualReady) throw new Error("Enter a question, a clear rule and a result source.");
+      if (!rule && (!manualReady || (rematch && !reviewed))) {
+        throw new Error("Review the question, rule and source.");
+      }
+      const closeAt = rule
+        ? rule.type === "table_position" ? rule.asOf : rule.kickoff
+        : closeIn === null ? null : new Date(Date.now() + closeIn * 60_000).toISOString();
+      if (closeAt === null) throw new Error("Choose when entries close.");
+      const minimum = parseMoney(minStake);
       const maximum = parseMoney(maxStake);
-      if (maximum < 1_000_000n) throw new Error("Max stake must be at least 1 test USDC.");
+      if (minimum < UNIT) throw new Error("Minimum stake must be at least 1 test USDC.");
+      if (maximum < minimum) throw new Error("Max stake must be at least the minimum stake.");
       if (!wallet.isLinked) await wallet.link();
       const text = rule ? describeRule(rule) : null;
       const prepared = await recovery.prepare<MarketPrepared & PreparedMeta & { id: string }>(`/groups/${group.id}/pools`, {
@@ -612,9 +642,9 @@ export function CreatePoolSheet({
         source: rule ? "football-data.org" : source,
         category: rule ? "Football" : category,
         roomId: roomId || null,
-        closeAt: rule ? (rule.type === "table_position" ? rule.asOf : rule.kickoff) : new Date(Date.now() + closeIn * 60_000).toISOString(),
+        closeAt,
         objectionMinutes: objection,
-        minStake: "1000000",
+        minStake: minimum.toString(),
         maxStake: maximum.toString(),
         kind: !rule && template?.category === category ? template.kind : "standard",
         matchRef: null,
@@ -633,9 +663,15 @@ export function CreatePoolSheet({
     }
   };
   return (
-    <SledgeSheet className="market-screen" title="New pool" onClose={onClose} error={error} busy={busy}>
+    <SledgeSheet className="market-screen" title={rematch ? "Pool rematch" : "New pool"} onClose={onClose} error={error} busy={busy}>
       <PaymentRecovery compact action="pool.create"/>
       <div className="market-compose"><section className="market-column">
+      {rematch && (
+        <div className="market-reuse">
+          <b>Rematch of {rematch.question}</b>
+          <p className="small muted">This starts a separate pool with an empty pot. Review the rules and choose a fresh close time or official fixture.</p>
+        </div>
+      )}
       <div className="practice-choice-grid" role="group" aria-label="How the pool resolves">
         <button className={"practice-choice" + (!auto ? " active" : "")} aria-pressed={!auto} disabled={busy} onClick={() => { setAuto(false); setError(""); }}>
           <b>Custom question</b>
@@ -661,7 +697,7 @@ export function CreatePoolSheet({
                 <button className={"chip" + (autoKind === "table" ? " selected" : "")} disabled={!fixtures.table.length} onClick={() => setAutoKind("table")}>
                   Premier League table
                 </button>
-                <button className={"chip" + (autoKind === "match" ? " selected" : "")} disabled={!fixtures.matches.length} onClick={() => setAutoKind("match")}>
+                <button className={"chip" + (autoKind === "match" ? " selected" : "")} disabled={!upcomingMatches.length && autoKind !== "match"} onClick={() => setAutoKind("match")}>
                   Match result
                 </button>
               </div>
@@ -669,7 +705,7 @@ export function CreatePoolSheet({
                 <div className="sledge-row">
                   <label className="field">
                     <span>Team</span>
-                    <Select value={teamId} onChange={setTeamId} options={fixtures.table.map((x) => ({ value: x.teamId, label: `${x.position}. ${x.team} · ${x.points} pts` }))} />
+                    <Select ariaLabel="Team" value={teamId} onChange={setTeamId} placeholder="Choose a team" options={fixtures.table.map((x) => ({ value: x.teamId, label: `${x.position}. ${x.team} · ${x.points} pts` }))} />
                   </label>
                   <label className="field">
                     <span>Will they be</span>
@@ -677,7 +713,7 @@ export function CreatePoolSheet({
                   </label>
                   <label className="field">
                     <span>Read the table in</span>
-                    <Select value={readIn} onChange={setReadIn} options={readTableIn} />
+                    <Select ariaLabel="Read the table in" value={readIn} onChange={setReadIn} placeholder="Choose a new time" options={readTableIn} />
                   </label>
                 </div>
               ) : (
@@ -685,11 +721,14 @@ export function CreatePoolSheet({
                   <label className="field">
                     <span>Fixture</span>
                     <Select
-                      value={matchId}
+                      ariaLabel="Fixture"
+                      value={selectedMatch?.matchId ?? null}
                       onChange={setMatchId}
-                      options={fixtures.matches.map((m) => ({ value: m.matchId, label: `${m.competition} · ${m.home} v ${m.away} · ${kickoffLabel(m.kickoff)}` }))}
+                      placeholder="Choose an upcoming fixture"
+                      options={upcomingMatches.map((m) => ({ value: m.matchId, label: `${m.competition} · ${m.home} v ${m.away} · ${kickoffLabel(m.kickoff)}` }))}
                     />
                   </label>
+                  {upcomingMatches.length === 0 && <p className="small muted">No upcoming fixtures are available. Choose a table position or create a custom question.</p>}
                   <label className="field">
                     <span>Pick</span>
                     <Select
@@ -729,20 +768,26 @@ export function CreatePoolSheet({
       </details>
       <label className="field">
         <span>Question</span>
-        <input value={question} placeholder="Will the captain score before half-time?" maxLength={160} onChange={(e) => setQuestion(e.target.value)} />
+        <input value={question} placeholder="Will the captain score before half-time?" maxLength={160} onChange={(e) => { setQuestion(e.target.value); setReviewed(false); }} />
       </label>
       <label className="field">
         <span>How it's decided</span>
-        <textarea value={criteria} placeholder="State what counts as Yes, No, and when to void the pool." maxLength={500} onChange={(e) => setCriteria(e.target.value)} />
+        <textarea value={criteria} placeholder="State what counts as Yes, No, and when to void the pool." maxLength={500} onChange={(e) => { setCriteria(e.target.value); setReviewed(false); }} />
       </label>
       <label className="field">
         <span>Result source</span>
-        <input value={source} placeholder="e.g. A recording or official scorecard" maxLength={200} onChange={(e) => setSource(e.target.value)} />
+        <input value={source} placeholder="e.g. A recording or official scorecard" maxLength={200} onChange={(e) => { setSource(e.target.value); setReviewed(false); }} />
       </label>
       <label className="field">
         <span>Category</span>
         <Select ariaLabel="Category" value={category} onChange={setCategory} options={[{value: "Other", label: "Other"}, {value: "Cricket", label: "Cricket"}, {value: "Football", label: "Football"}]} />
       </label>
+      {rematch && (
+        <label className="market-review">
+          <input type="checkbox" checked={reviewed} onChange={(e) => setReviewed(e.target.checked)} />
+          <span>I’ve checked the question, rules and source for this rematch.</span>
+        </label>
+      )}
       </>
       )}
       </section><section className="market-order"><h3>Entry settings</h3>
@@ -750,13 +795,19 @@ export function CreatePoolSheet({
         {!auto && (
           <label className="field">
             <span>Entries close in</span>
-            <Select ariaLabel="Entries close in" value={closeIn} onChange={setCloseIn} options={minuteOptions([2, 3, 5, 10, 30, 60, 120, 240, 720, 1440])} />
+            <Select ariaLabel="Entries close in" value={closeIn} onChange={setCloseIn} placeholder="Choose a new close time" options={minuteOptions([2, 3, 5, 10, 30, 60, 120, 240, 720, 1440])} />
           </label>
         )}
         <label className="field">
           <span>Objection window</span>
           <Select ariaLabel="Objection window" value={objection} onChange={setObjection} options={minuteOptions([1, 2, 5, 15, 30, 60, 180, 720])} />
         </label>
+        {rematch && (
+          <label className="field">
+            <span>Min stake</span>
+            <input value={minStake} inputMode="decimal" onChange={(e) => setMinStake(e.target.value)} />
+          </label>
+        )}
         <label className="field">
           <span>Max stake</span>
           <input value={maxStake} inputMode="decimal" onChange={(e) => setMaxStake(e.target.value)} />
@@ -765,14 +816,14 @@ export function CreatePoolSheet({
       {group.rooms.length > 0 && (
         <label className="field">
           <span>Room</span>
-          <Select value={roomId} onChange={setRoomId} options={[{ value: "", label: "Whole group" }, ...group.rooms.map((r) => ({ value: r.id, label: r.name }))]} />
+          <Select ariaLabel="Room" value={roomId} onChange={setRoomId} options={[{ value: "", label: "Whole group" }, ...group.rooms.map((r) => ({ value: r.id, label: r.name }))]} />
         </label>
       )}
       <p className="small muted">
-        Created on Solana {solanaCluster}. Stakes are test USDC (min 1). Fees are covered by Sledge.
+        Created on Solana {solanaCluster}. {rematch ? "Stakes are in test USDC." : "Stakes are test USDC (min 1)."} Fees are covered by Sledge.
       </p>
       {wallet.address ? (
-        <button className="button primary wide" disabled={busy || pendingCreate || (auto ? !previewRule : !manualReady)} onClick={() => void submit()}>
+        <button className="button primary wide" disabled={busy || pendingCreate || (auto ? !previewRule : !manualReady || closeIn === null || (!!rematch && !reviewed))} onClick={() => void submit()}>
           {busy ? "Waiting for your wallet…" : wallet.isLinked ? "Create pool" : "Verify wallet & create pool"}
         </button>
       ) : (
@@ -884,11 +935,13 @@ export function PoolSheet({
   initialSide,
   initialAmount,
   onDraftChange,
+  onRematch,
 }: {
   id: string;
   initialSide?: "yes" | "no";
   initialAmount?:string;
   onDraftChange?:(side:"yes"|"no",amount:string)=>void;
+  onRematch?: (pool: MarketPool) => void;
   profile: Profile;
   wallet: ReturnType<typeof useSolanaWallet>;
   onConnect: () => void;
@@ -1006,6 +1059,11 @@ export function PoolSheet({
           <StatusChip status={pool.status} outcome={pool.outcome} closeAt={pool.closeAt} now={now} />
         </div>
         <h3 className="sledge-question">{pool.question}</h3>
+        {onRematch && pool.status === "final" && (
+          <div className="actions">
+            <button className="button" disabled={busy || pendingOperation} onClick={() => onRematch(pool)}>Run it back</button>
+          </div>
+        )}
         <p className="market-total"><b>{money(yes + no)} test USDC</b> in the pool</p>
         <Bar yes={yes} no={no} large />
         <div className="spread">

@@ -120,3 +120,11 @@ Deploy the backend feature branch and apply migration `social_0002_matchdays` be
 Use the local auth and Solana fixture configuration above. Start the production build on port 3304 and run `node scripts/smoke-activity.mjs`. You can override the port with `ACTIVITY_UI_ORIGIN` and select a Chromium binary with `ACTIVITY_CHROMIUM_PATH`.
 
 The test covers in-app invites by username, acceptance and navigation, review and funding links, finalized results, payout transaction links, unread state, and recovery from a refresh error on desktop and mobile. The backend rollout requires `social_0003_actionable_activity`. Payout updates appear once the operations settlement ledger is running. The signed hosted rehearsal is part of combined release QA.
+
+### Run it back
+
+In a group’s **Pools** tab, open a finished pool and select **Run it back**. Hosts can edit the copied rules and stake limits, then choose a new close time or official fixture. Publishing opens the new pool in the same group. If the original pool belonged to a room that still exists, that room is preselected.
+
+In **Parlays**, open a published parlay and select **Reuse parlay format**. The new draft keeps the winning rule, entry price, number of legs and owner limit. Give it a new name, add fresh legs and choose a close time. Friends can use the published parlay in Shared Slips as usual.
+
+Use the local auth and Solana fixture configuration above. Start the build on port 3312 and run `node scripts/smoke-run-it-back.mjs`. Set `RUN_IT_BACK_UI_ORIGIN` for another port or `RUN_IT_BACK_CHROMIUM_PATH` for an installed Chromium browser. The check covers publishing on desktop and mobile with a throwaway wallet and simulated confirmation, plus access for a regular group member. Include hosted confirmation in the combined QA run.

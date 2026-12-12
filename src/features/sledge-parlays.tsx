@@ -25,7 +25,7 @@ import {
 } from "@vertigo/consumer-contracts";
 import { signAndSend, solanaAccountRef, solanaCluster, solanaConfigured } from "../lib/solana-wallet";
 import { eventPhoto, photoClass } from "./event-photo";
-import { SledgeSheet, WalletChip, WalletPicker, startConnect, errText, money, parseMoney, post, until, useNow, useSolanaWallet, objectionLabels } from "./sledge";
+import { SledgeSheet, WalletChip, WalletPicker, startConnect, errText, money, amountInput, parseMoney, post, until, useNow, useSolanaWallet, objectionLabels } from "./sledge";
 
 type Wallet = ReturnType<typeof useSolanaWallet>;
 type Leg = { question: string; criteria: string; copiedFrom?: { id: string; closeAt: string } };
@@ -77,7 +77,7 @@ export function SledgeParlays({ group, profile, onSharedSlips }: { group: GroupD
   const [parlays, setParlays] = useState<MarketParlaySummary[]>([]);
   const [linked, setLinked] = useState<WalletLink[]>([]);
   const [open, setOpen] = useState<string | null>(null);
-  const [creating, setCreating] = useState(false);
+  const [creating, setCreating] = useState<{ source?: MarketParlay } | null>(null);
   const [picking, setPicking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -128,7 +128,7 @@ export function SledgeParlays({ group, profile, onSharedSlips }: { group: GroupD
           {onSharedSlips && group.role && <button className="button" onClick={onSharedSlips}>Shared slips</button>}
           <WalletChip wallet={wallet} busy={busy} onConnect={() => startConnect(wallet, () => setPicking(true))} />
           {canCreate && (
-            <button className="button primary" disabled={busy} onClick={() => setCreating(true)}>
+            <button className="button primary" disabled={busy} onClick={() => setCreating({})}>
               ＋ New parlay
             </button>
           )}
@@ -177,23 +177,26 @@ export function SledgeParlays({ group, profile, onSharedSlips }: { group: GroupD
           }}
         />
       )}
-      {creating && (
+      {creating && canCreate && (
         <CreateParlaySheet
           group={group}
+          format={creating.source}
           wallet={wallet}
           onConnect={() => startConnect(wallet, () => setPicking(true))}
-          onClose={() => setCreating(false)}
+          onClose={() => setCreating(null)}
           onCreated={async (id) => {
-            setCreating(false);
-            await refresh();
             setOpen(id);
+            setCreating(null);
+            await refresh();
           }}
         />
       )}
-      {open && (
+      {open && !creating && (
         <ParlaySheet
+          key={open}
           id={open}
           group={group}
+          onReuse={canCreate ? (source) => setCreating({ source }) : undefined}
           profile={profile}
           wallet={wallet}
           onConnect={() => startConnect(wallet, () => setPicking(true))}
@@ -211,28 +214,30 @@ export function SledgeParlays({ group, profile, onSharedSlips }: { group: GroupD
 
 function CreateParlaySheet({
   group,
+  format,
   wallet,
   onConnect,
   onClose,
   onCreated,
 }: {
   group: GroupDetail;
+  format?: MarketParlay;
   wallet: Wallet;
   onConnect: () => void;
   onClose: () => void;
   onCreated: (id: string) => Promise<void>;
 }) {
   const [title, setTitle] = useState("");
-  const [legs, setLegs] = useState<Leg[]>(() => [blankLeg(), blankLeg()]);
+  const [legs, setLegs] = useState<Leg[]>(() => Array.from({ length: format?.legCount ?? 2 }, blankLeg));
   const [groupPools, setGroupPools] = useState<MarketPoolSummary[] | null>(null);
   const [poolError, setPoolError] = useState("");
   const [selectedPool, setSelectedPool] = useState<string | null>(null);
   const [copying, setCopying] = useState(false);
-  const [price, setPrice] = useState("10");
-  const [mode, setMode] = useState<"perfect" | "closest">("perfect");
-  const [closeIn, setCloseIn] = useState(120);
+  const [price, setPrice] = useState(format ? amountInput(format.entryFee) : "10");
+  const [mode, setMode] = useState<"perfect" | "closest">(format?.mode ?? "perfect");
+  const [closeIn, setCloseIn] = useState<number | null>(format ? null : 120);
   const [objection, setObjection] = useState(30);
-  const [maxTeam, setMaxTeam] = useState(3);
+  const [maxTeam, setMaxTeam] = useState(format?.maxTeam ?? 3);
   const [busy, setBusy] = useState(false);
   const recovery=useRecovery();
   const [createdId,setCreatedId]=useState<string|null>(null);
@@ -247,7 +252,7 @@ function CreateParlaySheet({
   const setLeg = (i: number, patch: Partial<Leg>) => setLegs((old) => old.map((l, k) => (k === i ? { ...l, ...patch } : l)));
   const now = useNow(1000);
   const latestClose = Math.min(...legs.map((leg) => leg.copiedFrom ? Date.parse(leg.copiedFrom.closeAt) : Infinity));
-  const closeTooLate = now + closeIn * 60_000 > latestClose;
+  const closeTooLate = closeIn !== null && now + closeIn * 60_000 > latestClose;
   const openPools = (groupPools ?? []).filter((pool) => pool.status === "open" && Date.parse(pool.closeAt) > now &&
     !legs.some((leg) => leg.copiedFrom?.id === pool.id));
   const refreshGroupPools = useCallback(async () => {
@@ -282,7 +287,7 @@ function CreateParlaySheet({
       setCopying(false);
     }
   };
-  const formReady = title.trim().length >= 3 && legs.every((leg) =>
+  const formReady = title.trim().length >= 3 && new TextEncoder().encode(title.trim()).length <= 64 && legs.every((leg) =>
     leg.question.trim().length >= 3 && new TextEncoder().encode(leg.question.trim()).length <= 160 && leg.criteria.trim().length >= 3);
   const submit = async () => {
     if(busy||pendingCreate)return;
@@ -291,6 +296,7 @@ function CreateParlaySheet({
     try {
       if (!wallet.address) throw new Error("Connect your Solana wallet first.");
       if (!formReady) throw new Error("Enter a name and a question and rule for every leg.");
+      if (closeIn === null) throw new Error("Choose when tickets close.");
       const closeAt = Date.now() + closeIn * 60_000;
       if (closeAt > latestClose) throw new Error("Tickets must close before every copied pool closes.");
       if (!wallet.isLinked) await wallet.link();
@@ -316,9 +322,15 @@ function CreateParlaySheet({
     }
   };
   return (
-    <SledgeSheet className="market-screen" title="New parlay" onClose={onClose} error={error} busy={busy}>
+    <SledgeSheet className="market-screen" title={format ? "Parlay from format" : "New parlay"} onClose={onClose} error={error} busy={busy}>
       <PaymentRecovery compact action="parlay.create"/>
       <div className="market-compose"><section className="market-column">
+      {format && (
+        <div className="market-reuse">
+          <b>Format from {format.title}</b>
+          <p className="small muted">The winning rule, ticket price and owner limit are filled in. Add fresh legs and choose when tickets close.</p>
+        </div>
+      )}
       <p className="muted small">Add 2–{PARLAY_MAX_LEGS} Yes/No questions and say how each is decided. Close entries before play begins.</p>
       <label className="field">
         <span>Name</span>
@@ -391,7 +403,7 @@ function CreateParlaySheet({
         </label>
         <label className="field">
           <span>Tickets close in</span>
-          <Select ariaLabel="Tickets close in" value={closeIn} onChange={setCloseIn} options={minuteOptions([2, 5, 10, 30, 60, 120, 240, 720, 1440, 2880])} />
+          <Select ariaLabel="Tickets close in" value={closeIn} onChange={setCloseIn} placeholder="Choose a new close time" options={minuteOptions([2, 5, 10, 30, 60, 120, 240, 720, 1440, 2880])} />
         </label>
         <label className="field">
           <span>Objection window</span>
@@ -399,12 +411,12 @@ function CreateParlaySheet({
         </label>
         <label className="field">
           <span>Owners per ticket</span>
-          <Select value={maxTeam} onChange={setMaxTeam} options={[1, 2, 3, 4, 5].map((n) => ({ value: n, label: n === 1 ? "Solo only" : `Up to ${n}` }))} />
+          <Select ariaLabel="Owners per ticket" value={maxTeam} onChange={setMaxTeam} options={[1, 2, 3, 4, 5].map((n) => ({ value: n, label: n === 1 ? "Solo only" : `Up to ${n}` }))} />
         </label>
       </div>
       <p className="small muted">Created on Solana {solanaCluster} with test USDC. Fees are covered by Sledge.</p>
       {wallet.address ? (
-        <button className="button primary wide" disabled={busy || pendingCreate || copying || !formReady || closeTooLate} onClick={() => void submit()}>
+        <button className="button primary wide" disabled={busy || pendingCreate || copying || !formReady || closeIn === null || closeTooLate} onClick={() => void submit()}>
           {busy ? "Waiting for your wallet…" : wallet.isLinked ? "Create parlay" : "Verify wallet & create parlay"}
         </button>
       ) : (
@@ -426,6 +438,7 @@ function ParlaySheet({
   wallet,
   onConnect,
   onClose,
+  onReuse,
 }: {
   id: string;
   group: GroupDetail;
@@ -433,6 +446,7 @@ function ParlaySheet({
   wallet: Wallet;
   onConnect: () => void;
   onClose: () => void;
+  onReuse?: (parlay: MarketParlay) => void;
 }) {
   const [parlay, setParlay] = useState<MarketParlay | null>(null);
   const [verification, setVerification] = useState<{ key: string; valid: boolean } | null>(null);
@@ -525,6 +539,11 @@ function ParlaySheet({
           <ParlayChip parlay={parlay} now={now} />
         </div>
         <h3 className="sledge-question">{parlay.title}</h3>
+        {onReuse && parlay.status !== "pending" && (
+          <div className="actions">
+            <button className="button" disabled={busy || pendingOperation} onClick={() => onReuse(parlay)}>Reuse parlay format</button>
+          </div>
+        )}
         <div className="spread">
           <span>
             Pot <b>{money(parlay.pot)} test USDC</b>
