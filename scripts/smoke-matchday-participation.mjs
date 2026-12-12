@@ -251,7 +251,7 @@ async function rehearsal(width, colorScheme) {
         return ok({ readAt: start });
       }
       if (path.endsWith("/calls")) return ok({ shared: [], eligible: [] });
-      if (path.endsWith("/score")) return ok(null);
+      if (path.endsWith("/score") || path.endsWith("/rematch")) return ok(null);
       if (path === "/care/settings")
         return ok({ onboardingDismissed: true, notifications: true });
       if (path === "/catalog") return ok({ provenance: "fixture", items: [] });

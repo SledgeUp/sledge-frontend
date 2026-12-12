@@ -225,6 +225,7 @@ async function person(a, width, theme, signedIn = false) {
     (key) => sessionStorage.setItem("sledge-burner", JSON.stringify(key)),
     Array.from(a.key.secretKey),
   );
+  await context.addInitScript(() => Object.defineProperty(document, "hidden", { get: () => false }));
   const page = await context.newPage();
   page.on("pageerror", (e) => errors.push(e.message));
   await page.route("https://sledge-auth-fixture.test/**", async (r) => {
@@ -385,6 +386,8 @@ async function person(a, width, theme, signedIn = false) {
       day = { ...day, ...payload, version: day.version + 1 };
       return reply({ roomId });
     }
+    if (path.endsWith("/recap-ranks")) return reply([]);
+    if (path.endsWith("/rematch")) return reply(null);
     if (path.endsWith("/score"))
       return reply({
         title: "North vs South",

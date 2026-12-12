@@ -74,3 +74,5 @@ export type GroupSeasonStandings = {
   pools: number;
   rows: (MatchdayRank & { rank: number })[];
 };
+
+export type SeasonStanding = MatchdayRank & { rank: number };

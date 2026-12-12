@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { request } from "@vertigo/consumer-contracts";
 import type { Matchday } from "../lib/matchday";
+import type { GroupCompetition } from "../lib/matchday-competitions";
 import type { MatchdayTemplate } from "../lib/community";
 import { SledgeSheet, post, errText } from "./sledge";
 import { Select } from "./select";
@@ -46,6 +47,16 @@ export function MatchdayTemplates({
       : null,
   );
   const [schedule, setSchedule] = useState<MatchdayTemplate | null>(null);
+  const [competitions,setCompetitions]=useState<GroupCompetition[]>([]);
+  const [competitionId,setCompetitionId]=useState("");
+  useEffect(()=>{
+    if(!schedule)return;
+    const controller=new AbortController();
+    void request<GroupCompetition[]>("/groups/"+groupId+"/matchday-competitions",{signal:controller.signal})
+      .then(rows=>{if(!controller.signal.aborted)setCompetitions(rows);}).catch(()=>{});
+    return ()=>controller.abort();
+  },[groupId,schedule]);
+
   const [first, setFirst] = useState(
     localTime(new Date(Date.now() + 86400000)),
   );
@@ -165,7 +176,7 @@ export function MatchdayTemplates({
                         <button
                           className="button small"
                           onClick={() => {
-                            setSchedule(row);
+                            setCompetitionId("");setSchedule(row);
                             setError("");
                           }}
                         >
@@ -292,7 +303,7 @@ export function MatchdayTemplates({
                 void act(async () => {
                   const result = await post<{ roomIds: string[] }>(
                     root + "/" + schedule.id + "/schedule",
-                    { startsAt: times },
+                    { startsAt: times, ...(competitionId ? {competitionId} : {}) },
                   );
                   setSchedule(null);
                   setNotice(result.roomIds.length + " matchdays scheduled.");
@@ -337,6 +348,10 @@ export function MatchdayTemplates({
                   />
                 </label>
               </div>
+              {competitions.length>0&&<label className="field"><span>Add this series to a competition</span>
+                <Select ariaLabel="Competition for these matchdays" value={competitionId} onChange={setCompetitionId}
+                  options={[{value:"",label:"No competition"},...competitions.map(c=>({value:c.id,label:c.name}))]}/>
+              </label>}
               <ol className="template-dates">
                 {times.map((t) => (
                   <li key={t}>{readable(t)}</li>

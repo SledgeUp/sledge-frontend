@@ -39,6 +39,8 @@ import { InterfaceIcon } from "./interface-icon";
 import { initials } from "./shell";
 import { Select } from "./select";
 import { MatchdayTemplates } from "./matchday-templates";
+import { MatchdayRecap } from "./matchday-recap";
+import { MatchdayRematchSetup } from "./matchday-rematch";
 import { MatchdayParticipationPanel, ReminderSelect, useMatchdayParticipation } from "./matchday-participation";
 import "../app/matchday.css";
 
@@ -87,6 +89,7 @@ function MatchdayEditor({
   group,
   days,
   existing,
+  rematchSource,
   parlays,
   roomId,
   onClose,
@@ -95,24 +98,25 @@ function MatchdayEditor({
   group: GroupDetail;
   days: Matchday[];
   existing?: Matchday;
+  rematchSource?: Matchday;
   parlays: MarketParlaySummary[];
   roomId?: string;
   onClose: () => void;
   onSaved: (id: string) => Promise<void>;
 }) {
   const existingRoom = group.rooms.find((r) => r.id === roomId);
-  const [attach, setAttach] = useState(existingRoom?.id ?? "");
+  const [attach, setAttach] = useState(rematchSource ? "" : existingRoom?.id ?? "");
   const [title, setTitle] = useState(
-    existing?.name ?? existingRoom?.name ?? "",
+    existing?.name ?? rematchSource?.name ?? existingRoom?.name ?? "",
   );
   const [description, setDescription] = useState(
-    existing?.description ?? existingRoom?.description ?? "",
+    existing?.description ?? rematchSource?.description ?? existingRoom?.description ?? "",
   );
   const [sport, setSport] = useState<Matchday["sport"]>(
-    existing?.sport ?? "football",
+    existing?.sport ?? rematchSource?.sport ?? "football",
   );
   const [starts, setStarts] = useState(
-    localDate(
+    rematchSource ? "" : localDate(
       existing?.startsAt ?? new Date(Date.now() + 86400000).toISOString(),
     ),
   );
@@ -161,14 +165,17 @@ function MatchdayEditor({
         score,
         parlayIds: included,
       };
+      if(rematchSource&&parsed.getTime()<=Date.now())throw new Error("Choose a future start time for the rematch.");
       const path =
         "/groups/" +
         group.id +
         "/matchdays" +
-        (existing ? "/" + existing.roomId : "");
+        (existing ? "/" + existing.roomId : rematchSource ? "/" + rematchSource.roomId + "/rematch" : "");
       const r = await request<{ roomId: string }>(path, {
         method: existing ? "PATCH" : "POST",
-        body: JSON.stringify({
+        body: JSON.stringify(rematchSource ? {
+          name:input.name,description:input.description,sport:input.sport,startsAt:input.startsAt,score:input.score,
+        } : {
           ...input,
           ...(existing
             ? { version: existing.version }
@@ -187,7 +194,7 @@ function MatchdayEditor({
   };
   return (
     <SledgeSheet
-      title={existing ? "Edit matchday" : "Plan a matchday"}
+      title={existing ? "Edit matchday" : rematchSource ? "Run back this matchday" : "Plan a matchday"}
       onClose={onClose}
       error={error}
       busy={busy}
@@ -200,9 +207,9 @@ function MatchdayEditor({
         }}
       >
         <p className="muted">
-          Give friends one place to make predictions, follow the event and talk.
+          {rematchSource ? "Choose a fresh fixture and start time. After scheduling, review and publish the pools and parlays in the new room." : "Give friends one place to make predictions, follow the event and talk."}
         </p>
-        {!existing && rooms.length > 0 && (
+        {!rematchSource && !existing && rooms.length > 0 && (
           <label className="field">
             <span>Use a room</span>
             <Select
@@ -368,7 +375,7 @@ function MatchdayEditor({
           type="submit"
           disabled={busy || title.trim().length < 2}
         >
-          {busy ? "Saving…" : existing ? "Save matchday" : "Create matchday"}
+          {busy ? "Saving…" : existing ? "Save matchday" : rematchSource ? "Create rematch" : "Create matchday"}
         </button>
       </form>
     </SledgeSheet>
@@ -385,6 +392,7 @@ export function MatchdayHub({
   onParlay,
   onParlays,
   onStandings,
+  onCompetitions,
   onSlips,
   onInvite,
   onGroupRefresh,
@@ -398,6 +406,7 @@ export function MatchdayHub({
   onParlay: (id: string) => void;
   onParlays: () => void;
   onStandings: () => void;
+  onCompetitions: () => void;
   onSlips: () => void;
   onInvite: (target?: InviteDestination) => void;
   onGroupRefresh: () => void;
@@ -412,7 +421,7 @@ export function MatchdayHub({
     [callError, setCallError] = useState(""),
     [callBusy, setCallBusy] = useState(false);
   const [templates, setTemplates] = useState(false);
-  const [editor, setEditor] = useState<"create" | "edit" | null>(null),
+  const [editor, setEditor] = useState<"create" | "edit" | "rematch" | null>(null),
     [tab, setTab] = useState<"predictions" | "chat" | "results">("predictions");
   const [selected, setSelected] = useState<{
     id: string;
@@ -822,6 +831,7 @@ export function MatchdayHub({
             </button>
           )}
           {host&&!missing&&(!roomId||day)&&<button className="button ghost" onClick={()=>setTemplates(true)}>{day?"Save as template":"Templates"}</button>}
+          {!roomId && <button className="button ghost" onClick={onCompetitions}>Competitions</button>}
           {!roomId && <button className="button ghost" onClick={onStandings}>Season standings</button>}
           <button className="button ghost" onClick={() => void load()}>
             Refresh
@@ -1042,6 +1052,7 @@ export function MatchdayHub({
               )}
             </div>
           </div>
+          {day && <MatchdayRematchSetup group={group} day={day} viewer={profile.id} onRefresh={load} onPool={openPool} onParlay={onParlay}/>}
           {day && <MatchdayParticipationPanel day={day} groupId={group.id} viewer={profile.id} now={now} state={participation}/>}
           <div className="md-summary">
             <div>
@@ -1132,70 +1143,12 @@ export function MatchdayHub({
             ))}
           {tab === "results" && (
             <>
-              <section className="md-section">
-                <div className="md-section-head">
-                  <div>
-                    <h3>Matchday standings</h3>
-                    <p>
-                      Accuracy of voluntarily shared calls on finalized pools.
-                      Voids don't count; no balances or stakes are shared.
-                    </p>
-                  </div>
-                  <button className="button ghost small" onClick={onStandings}>Season standings</button>
-                </div>
-                {ranked.length ? (
-                  <div className="md-ranks">
-                    {ranked.map((r, i) => (
-                      <div key={r.userId}>
-                        <span className="md-rank-no">{i + 1}</span>
-                        <span className="md-avatar">
-                          {initials(r.displayName)}
-                        </span>
-                        <strong>
-                          {r.userId === profile.id ? "You" : r.displayName}
-                        </strong>
-                        <span>
-                          {r.correct}/{r.settled} correct
-                        </span>
-                        <b>{Math.round((r.correct / r.settled) * 100)}%</b>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="md-empty">
-                    <strong>Standings update after results are final.</strong>
-                    <p>
-                      Share a confirmed call before entries close to appear
-                      here.
-                    </p>
-                  </div>
-                )}
-              </section>
-              <section className="md-section">
-                <div className="md-section-head">
-                  <h3>Final results</h3>
-                </div>
-                {visiblePools
-                  .filter((p) => p.status === "final")
-                  .map((p) => (
-                    <div className="md-day-row" key={p.id}>
-                      <span className="md-day-name">
-                        <b>{p.question}</b>
-                        <small>Result: {p.outcome.toUpperCase()}</small>
-                      </span>
-                      <button
-                        className="button small"
-                        onClick={() => openPool(p.id)}
-                      >
-                        View result &amp; payout
-                      </button>
-                    </div>
-                  ))}
-                {!finalCount && (
-                  <p className="muted">No pools have finalized yet.</p>
-                )}
-              </section>
-              {linkedParlays}
+              {day&&(finalCount>0||visibleParlays.some(p=>p.status==="final"&&p.settlement!=="pending"))?
+                <MatchdayRecap groupId={group.id} day={day} pools={visiblePools} parlays={visibleParlays} ranked={ranked}
+                  viewer={profile.id} host={host&&Date.parse(day.startsAt)<=now} onRematch={()=>setEditor("rematch")}
+                  onPool={openPool} onParlay={onParlay}/>:
+                <div className="md-empty"><strong>Standings update after results are final.</strong><p>Share a confirmed call before entries close to appear here.</p></div>}
+              <button className="button ghost small" onClick={onStandings}>Season standings</button>
             </>
           )}
         </>
@@ -1207,6 +1160,7 @@ export function MatchdayHub({
           group={group}
           days={days ?? []}
           existing={editor === "edit" ? day : undefined}
+          rematchSource={editor === "rematch" ? day : undefined}
           roomId={roomId}
           parlays={parlays}
           onClose={() => setEditor(null)}

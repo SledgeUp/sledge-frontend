@@ -517,6 +517,7 @@ export function CreatePoolSheet({
   group,
   initialRoomId,
   rematch,
+  matchdayStart,
   wallet,
   onConnect,
   onClose,
@@ -525,6 +526,7 @@ export function CreatePoolSheet({
   group: GroupDetail;
   initialRoomId?: string;
   rematch?: MarketPool;
+  matchdayStart?: string;
   wallet: ReturnType<typeof useSolanaWallet>;
   onConnect: () => void;
   onClose: () => void;
@@ -544,6 +546,7 @@ export function CreatePoolSheet({
   const [minStake, setMinStake] = useState(rematch && BigInt(rematch.minStake) >= UNIT ? amountInput(rematch.minStake) : "1");
   const [maxStake, setMaxStake] = useState(rematch && BigInt(rematch.maxStake) >= UNIT ? amountInput(rematch.maxStake) : "100");
   const [roomId, setRoomId] = useState(() => {
+    if (matchdayStart) return initialRoomId ?? "";
     const room = rematch?.roomId ?? initialRoomId;
     return room && group.rooms.some((item) => item.id === room) ? room : "";
   });
@@ -588,6 +591,7 @@ export function CreatePoolSheet({
   }, [auto, fixtures, fixtureError, rematch]);
   const now = useNow(5000);
   const previousMatchId = priorRule?.type === "football_match_result" ? priorRule.matchId : null;
+  const latestClose = matchdayStart ? Date.parse(matchdayStart) : Infinity;
   const upcomingMatches = (fixtures?.matches ?? []).filter((match) =>
     match.matchId !== previousMatchId && Date.parse(match.kickoff) > now + 60_000);
   const buildRule = (now: number): ResolutionRule | null => {
@@ -603,6 +607,10 @@ export function CreatePoolSheet({
     return { type: "football_match_result", competition: m.competition, matchId: m.matchId, home: m.home, away: m.away, pick: pickSide, kickoff: m.kickoff };
   };
   const previewRule = buildRule(now);
+  const previewClose = auto
+    ? previewRule && Date.parse(previewRule.type==="table_position"?previewRule.asOf:previewRule.kickoff)
+    : closeIn !== null && now + closeIn * 60_000;
+  const closesTooLate=typeof previewClose==="number" && previewClose>latestClose;
   const preview = previewRule ? describeRule(previewRule) : null;
   const selectedMatch = upcomingMatches.find((x) => x.matchId === matchId);
   const pick = (next: (typeof templates)[number] | null) => {
@@ -631,6 +639,7 @@ export function CreatePoolSheet({
         ? rule.type === "table_position" ? rule.asOf : rule.kickoff
         : closeIn === null ? null : new Date(Date.now() + closeIn * 60_000).toISOString();
       if (closeAt === null) throw new Error("Choose when entries close.");
+      if (Date.parse(closeAt)>latestClose) throw new Error("Entries must close by the matchday start.");
       const minimum = parseMoney(minStake);
       const maximum = parseMoney(maxStake);
       if (minimum < UNIT) throw new Error("Minimum stake must be at least 1 test USDC.");
@@ -814,7 +823,7 @@ export function CreatePoolSheet({
           <input value={maxStake} inputMode="decimal" onChange={(e) => setMaxStake(e.target.value)} />
         </label>
       </div>
-      {group.rooms.length > 0 && (
+      {!matchdayStart && group.rooms.length > 0 && (
         <label className="field">
           <span>Room</span>
           <Select ariaLabel="Room" value={roomId} onChange={setRoomId} options={[{ value: "", label: "Whole group" }, ...group.rooms.map((r) => ({ value: r.id, label: r.name }))]} />
@@ -823,8 +832,9 @@ export function CreatePoolSheet({
       <p className="small muted">
         Created on Solana {solanaCluster}. {rematch ? "Stakes are in test USDC." : "Stakes are test USDC (min 1)."} Fees are covered by Sledge.
       </p>
+      {closesTooLate&&<p className="small sheet-error">Choose a deadline at or before the matchday start.</p>}
       {wallet.address ? (
-        <button className="button primary wide" disabled={busy || pendingCreate || (auto ? !previewRule : !manualReady || closeIn === null || (!!rematch && !reviewed))} onClick={() => void submit()}>
+        <button className="button primary wide" disabled={busy || pendingCreate || closesTooLate || (auto ? !previewRule : !manualReady || closeIn === null || (!!rematch && !reviewed))} onClick={() => void submit()}>
           {busy ? "Waiting for your wallet…" : wallet.isLinked ? "Create pool" : "Verify wallet & create pool"}
         </button>
       ) : (

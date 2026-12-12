@@ -74,7 +74,7 @@ const modeText = (mode: "perfect" | "closest") => (mode === "perfect" ? "Every l
 
 // ------------------------------------------------------------------ parlays in a group
 
-export function SledgeParlays({ group, profile, onSharedSlips }: { group: GroupDetail; profile: Profile; onSharedSlips?:()=>void }) {
+export function SledgeParlays({ group, profile, onSharedSlips, onProposals }: { group: GroupDetail; profile: Profile; onSharedSlips?:()=>void; onProposals?:()=>void }) {
   const [parlays, setParlays] = useState<MarketParlaySummary[]>([]);
   const [linked, setLinked] = useState<WalletLink[]>([]);
   const [open, setOpen] = useState<string | null>(null);
@@ -126,6 +126,7 @@ export function SledgeParlays({ group, profile, onSharedSlips }: { group: GroupD
           <p className="small muted">Play solo or split a ticket with friends. The host sets the winning rule.</p>
         </div>
         <div className="actions">
+          {onProposals && group.role && <button className="button" onClick={onProposals}>Parlay proposals</button>}
           {onSharedSlips && group.role && <button className="button" onClick={onSharedSlips}>Shared slips</button>}
           <WalletChip wallet={wallet} busy={busy} onConnect={() => startConnect(wallet, () => setPicking(true))} />
           {canCreate && (
@@ -213,9 +214,12 @@ export function SledgeParlays({ group, profile, onSharedSlips }: { group: GroupD
 
 // ------------------------------------------------------------------ create
 
-function CreateParlaySheet({
+export function CreateParlaySheet({
   group,
   format,
+  selectedLegs,
+  draftTitle,
+  matchdayStart,
   wallet,
   onConnect,
   onClose,
@@ -223,20 +227,26 @@ function CreateParlaySheet({
 }: {
   group: GroupDetail;
   format?: MarketParlay;
+  selectedLegs?: Leg[];
+  draftTitle?: string;
+  matchdayStart?: string;
   wallet: Wallet;
   onConnect: () => void;
   onClose: () => void;
   onCreated: (id: string) => Promise<void>;
 }) {
-  const [title, setTitle] = useState("");
-  const [legs, setLegs] = useState<Leg[]>(() => Array.from({ length: format?.legCount ?? 2 }, blankLeg));
+  const [title, setTitle] = useState(draftTitle ?? "");
+  const [legs, setLegs] = useState<Leg[]>(() => selectedLegs ?? (matchdayStart && format
+    ? format.legs.map(({question,criteria})=>({question,criteria}))
+    : Array.from({ length: format?.legCount ?? 2 }, blankLeg)));
+  const [reviewed,setReviewed]=useState(!matchdayStart);
   const [groupPools, setGroupPools] = useState<MarketPoolSummary[] | null>(null);
   const [poolError, setPoolError] = useState("");
   const [selectedPool, setSelectedPool] = useState<string | null>(null);
   const [copying, setCopying] = useState(false);
   const [price, setPrice] = useState(format ? amountInput(format.entryFee) : "10");
   const [mode, setMode] = useState<"perfect" | "closest">(format?.mode ?? "perfect");
-  const [closeIn, setCloseIn] = useState<number | null>(format ? null : 120);
+  const [closeIn, setCloseIn] = useState<number | null>(format || selectedLegs ? null : 120);
   const [objection, setObjection] = useState(30);
   const [maxTeam, setMaxTeam] = useState(format?.maxTeam ?? 3);
   const [busy, setBusy] = useState(false);
@@ -252,7 +262,7 @@ function CreateParlaySheet({
   const [error, setError] = useState("");
   const setLeg = (i: number, patch: Partial<Leg>) => setLegs((old) => old.map((l, k) => (k === i ? { ...l, ...patch } : l)));
   const now = useNow(1000);
-  const latestClose = Math.min(...legs.map((leg) => leg.copiedFrom ? Date.parse(leg.copiedFrom.closeAt) : Infinity));
+  const latestClose = Math.min(matchdayStart ? Date.parse(matchdayStart) : Infinity,...legs.map((leg) => leg.copiedFrom ? Date.parse(leg.copiedFrom.closeAt) : Infinity));
   const closeTooLate = closeIn !== null && now + closeIn * 60_000 > latestClose;
   const openPools = (groupPools ?? []).filter((pool) => pool.status === "open" && Date.parse(pool.closeAt) > now &&
     !legs.some((leg) => leg.copiedFrom?.id === pool.id));
@@ -264,7 +274,7 @@ function CreateParlaySheet({
       setPoolError("Couldn’t load group pools.");
     }
   }, [group.id]);
-  useEffect(() => { void refreshGroupPools(); }, [refreshGroupPools]);
+  useEffect(() => { if(!selectedLegs) void refreshGroupPools(); }, [refreshGroupPools,selectedLegs]);
   const copyPool = async () => {
     if (copying || !openPools.some((pool) => pool.id === selectedPool)) return;
     setCopying(true);
@@ -296,10 +306,10 @@ function CreateParlaySheet({
     setError("");
     try {
       if (!wallet.address) throw new Error("Connect your Solana wallet first.");
-      if (!formReady) throw new Error("Enter a name and a question and rule for every leg.");
+      if (!formReady || !reviewed) throw new Error("Review the questions and rules for every leg.");
       if (closeIn === null) throw new Error("Choose when tickets close.");
       const closeAt = Date.now() + closeIn * 60_000;
-      if (closeAt > latestClose) throw new Error("Tickets must close before every copied pool closes.");
+      if (closeAt > latestClose) throw new Error("Choose a deadline before the matchday or copied pools close.");
       if (!wallet.isLinked) await wallet.link();
       const prepared = await recovery.prepare<MarketParlayPrepared & PreparedMeta & { id: string }>(`/groups/${group.id}/parlays`, {
         title,
@@ -338,7 +348,7 @@ function CreateParlaySheet({
         <input value={title} placeholder="e.g. Weekend parlay" maxLength={64} onChange={(e) => setTitle(e.target.value)} />
       </label>
       <h4 className="sledge-subhead">Legs</h4>
-      <div className="callout">
+      {!selectedLegs&&<div className="callout">
         <p className="small">Copy a question and its rule from an open group pool, or write your own. The parlay has its own pot and each result is recorded separately.</p>
         {openPools.length > 0 && (
           <div className="actions">
@@ -353,16 +363,17 @@ function CreateParlaySheet({
         {!poolError && !groupPools && <p className="small muted" role="status">Loading group pools…</p>}
         {!poolError && groupPools && !openPools.length && <p className="small muted">No other open group pools to add. You can enter your own questions below.</p>}
         {poolError && <div className="feed-feedback" role="status"><span>{poolError}</span><button className="button small" onClick={() => void refreshGroupPools()}>Refresh pools</button></div>}
-      </div>
+      </div>}
+      {selectedLegs&&<p className="small muted">These questions and rules come from the selected group pools. The new parlay has its own pot and results.</p>}
       <ol className="parlay-legs-edit">
         {legs.map((l, i) => (
           <li key={i}>
             <div className="parlay-leg-fields">
-              <input aria-label={`Leg ${i + 1} question`} value={l.question} maxLength={160} placeholder="Will…?" onChange={(e) => setLeg(i, { question: e.target.value })} />
-              <input aria-label={`Leg ${i + 1} rule`} value={l.criteria} maxLength={500} placeholder="How it's decided" onChange={(e) => setLeg(i, { criteria: e.target.value })} />
+              <input aria-label={`Leg ${i + 1} question`} value={l.question} readOnly={!!selectedLegs} maxLength={160} placeholder="Will…?" onChange={(e) => setLeg(i, { question: e.target.value })} />
+              <input aria-label={`Leg ${i + 1} rule`} value={l.criteria} readOnly={!!selectedLegs} maxLength={500} placeholder="How it's decided" onChange={(e) => setLeg(i, { criteria: e.target.value })} />
               {l.copiedFrom && <span className="muted small">Copied from a group pool</span>}
             </div>
-            {legs.length > 2 && (
+            {!selectedLegs && legs.length > 2 && (
               <button className="icon" aria-label={`Remove leg ${i + 1}`} onClick={() => setLegs((old) => old.filter((_, k) => k !== i))}>
                 ×
               </button>
@@ -370,7 +381,7 @@ function CreateParlaySheet({
           </li>
         ))}
       </ol>
-      <details className="sledge-rules">
+      {!selectedLegs&&<details className="sledge-rules">
         <summary>Optional sports templates</summary>
         <div className="chips">
           {legTemplates.map((t) => (
@@ -382,8 +393,9 @@ function CreateParlaySheet({
             </button>
           ))}
         </div>
-      </details>
-      {legs.length < PARLAY_MAX_LEGS && <button className="button small" disabled={busy || copying} onClick={() => setLegs((old) => [...old, blankLeg()])}>＋ Add blank leg</button>}
+      </details>}
+      {!selectedLegs && legs.length < PARLAY_MAX_LEGS && <button className="button small" disabled={busy || copying} onClick={() => setLegs((old) => [...old, blankLeg()])}>＋ Add blank leg</button>}
+      {matchdayStart&&<label className="market-review"><input type="checkbox" checked={reviewed} onChange={e=>setReviewed(e.target.checked)}/> I’ve reviewed every question and rule for the new matchday.</label>}
       </section><section className="market-order"><h3>Ticket settings</h3>
       <h4 className="sledge-subhead">Winning rule</h4>
       <div className="practice-choice-grid" role="group" aria-label="Winning rule">
@@ -396,7 +408,7 @@ function CreateParlaySheet({
           <span className="small">The highest score wins. Tied tickets split the pot.</span>
         </button>
       </div>
-      {closeTooLate && <p className="small sheet-error">Choose an earlier ticket close time. Tickets must close before every copied pool closes.</p>}
+      {closeTooLate && <p className="small sheet-error">Choose an earlier deadline so tickets close before the matchday or the copied pools.</p>}
       <div className="sledge-row">
         <label className="field">
           <span>Ticket price (test USDC)</span>
@@ -417,7 +429,7 @@ function CreateParlaySheet({
       </div>
       <p className="small muted">Created on Solana {solanaCluster} with test USDC. Fees are covered by Sledge.</p>
       {wallet.address ? (
-        <button className="button primary wide" disabled={busy || pendingCreate || copying || !formReady || closeIn === null || closeTooLate} onClick={() => void submit()}>
+        <button className="button primary wide" disabled={busy || pendingCreate || copying || !formReady || !reviewed || closeIn === null || closeTooLate} onClick={() => void submit()}>
           {busy ? "Waiting for your wallet…" : wallet.isLinked ? "Create parlay" : "Verify wallet & create parlay"}
         </button>
       ) : (

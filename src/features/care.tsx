@@ -1,4 +1,5 @@
 "use client";
+import { PilotFunnelPanel } from "./pilot-funnels";
 import { Select } from "./select";
 import { OperationsDashboard } from "./operations-dashboard";
 import type { AccountSection } from "./account-settings";
@@ -733,6 +734,7 @@ function OperatorPanel() {
               Assign cohort
             </button>
           </form>
+          <PilotFunnelPanel/>
           <h3>Measured actions</h3>
           <p className="small muted">
             Event counts and distinct participating accounts, not revenue.

@@ -20,6 +20,8 @@ export type Channel =
   | { kind: "slips" }
   | { kind: "host" }
   | { kind: "standings" }
+  | { kind: "competitions" }
+  | { kind: "parlay-proposals" }
   | { kind: "matchdays"; roomId?: string };
 export type Nav =
   | { view: "home" }
@@ -92,7 +94,7 @@ export function parseNav(hash: string): Nav | null {
   if (a === "g" && b && UUID.test(b)) {
     if (c === "room" && d && UUID.test(d)) return { view: "group", groupId: b, channel: { kind: "room", roomId: d } };
     if(c==="matchdays"&&d&&UUID.test(d))return {view:"group",groupId:b,channel:{kind:"matchdays",roomId:d}};
-    const kinds = ["matchdays", "standings", "general", "pools", "parlays", "live", "settings", "practice", "slips", "host"] as const;
+    const kinds = ["matchdays", "standings", "competitions", "parlay-proposals", "general", "pools", "parlays", "live", "settings", "practice", "slips", "host"] as const;
     const kind = kinds.find((k) => k === c) ?? "general";
     return { view: "group", groupId: b, channel: { kind } as Channel };
   }
@@ -310,8 +312,10 @@ export function ChannelSidebar({
             <p className="channel-cat">Predictions</p>
             {member && ch({kind:"matchdays"}, <InterfaceIcon name="picks"/>, "Matchdays")}
             {member && ch({ kind: "standings" }, <InterfaceIcon name="standings" />, "Season standings")}
+            {member && ch({ kind: "competitions" }, <InterfaceIcon name="standings" />, "Competitions")}
             {ch({ kind: "pools" }, "◎", "Pools")}
             {ch({ kind: "parlays" }, "▤", "Parlays")}
+            {member && ch({ kind: "parlay-proposals" }, <InterfaceIcon name="groups" />, "Parlay proposals")}
             {member && ch({ kind: "slips" }, "▧", "Shared slips")}
           </>
         )}

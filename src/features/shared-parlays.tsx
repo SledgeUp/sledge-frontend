@@ -91,6 +91,21 @@ export function SharedParlays({
   const [selected, setSelected] = useState<string | null>(initialId ?? null);
   const [error, setError] = useState("");
   const [creating, setCreating] = useState(false);
+  const [slipName, setSlipName] = useState("");
+  const [proposal, setProposal] = useState<{parlayId: string; name: string} | null>(null);
+  const [contestHint, setContestHint] = useState<{draftId: string; parlayId: string} | null>(null);
+  useEffect(() => {
+    try {
+      const key = "sledge-shared-parlay-choice:" + profile.id + ":" + group.id;
+      const stored = sessionStorage.getItem(key);
+      if (!stored) return;
+      sessionStorage.removeItem(key);
+      const choice = JSON.parse(stored) as {parlayId: string; name: string};
+      setProposal(choice);
+      setSlipName(choice.name);
+      setSelected(null);
+    } catch { /* The ordinary slip form still works without storage. */ }
+  }, [profile.id, group.id]);
   const refresh = useCallback(async () => {
     try {
       setList(await request<DraftSummary[]>(`/groups/${group.id}/drafts`));
@@ -115,6 +130,7 @@ export function SharedParlays({
           key={selected}
           id={selected}
           focusReview={selected===focusReviewId}
+          initialContest={contestHint?.draftId === selected ? contestHint.parlayId : undefined}
           group={group}
           profile={profile}
           onParlays={onParlays}
@@ -147,6 +163,9 @@ export function SharedParlays({
                   groupId: group.id,
                   name,
                 });
+                if (proposal) setContestHint({draftId: id, parlayId: proposal.parlayId});
+                setProposal(null);
+                setSlipName("");
                 setSelected(id);
                 void refresh();
               } catch (e) {
@@ -160,6 +179,8 @@ export function SharedParlays({
               <span>Slip name</span>
               <input
                 name="name"
+                value={slipName}
+                onChange={e => setSlipName(e.target.value)}
                 placeholder="Saturday with friends"
                 minLength={2}
                 maxLength={80}
@@ -225,6 +246,7 @@ export function SharedParlays({
 function Slip({
   id,
   focusReview,
+  initialContest,
   group,
   profile,
   onParlays,
@@ -232,6 +254,7 @@ function Slip({
 }: {
   id: string;
   focusReview: boolean;
+  initialContest?: string;
   group: GroupDetail;
   profile: Profile;
   onParlays: (id?: string) => void;
@@ -255,7 +278,7 @@ function Slip({
   const [walletError, setWalletError] = useState("");
   const [approvedWallet, setApprovedWallet] = useState<string | null>(null);
   const [invite, setInvite] = useState<string | null>(null);
-  const [contest, setContest] = useState<string | null>(null);
+  const [contest, setContest] = useState<string | null>(initialContest ?? null);
   const [picker, setPicker] = useState(false);
   const [loadError, setLoadError] = useState("");
   const [error, setError] = useState("");
@@ -606,7 +629,7 @@ function Slip({
                     }))}
                   />
                   <button
-                    disabled={!contest || busy}
+                    disabled={!currentChoices.some(p=>p.id===contest) || busy}
                     className="button primary"
                     onClick={() =>
                       contest && change({ action: "choose", parlayId: contest })

@@ -12,6 +12,7 @@ export type ShareCardContent = {
   picks?: ("yes" | "no")[];
   result?: "yes" | "no" | "void";
   finalized?: boolean;
+  details?: string[];
 };
 
 function cardBadges(card: ShareCardContent, showPick: boolean) {
@@ -82,13 +83,25 @@ function drawCard(card: ShareCardContent, showPick: boolean) {
   }
   let size = 65,
     lines = linesAt(size);
-  while (lines.length * size * 1.16 > 280 && size > 28) {
+  while (lines.length * size * 1.16 > (card.details?.length ? 210 : 280) && size > 28) {
     size -= 3;
     lines = linesAt(size);
   }
   ctx.fillStyle = "#ffffff";
   ctx.font = "bold " + size + "px sans-serif";
   lines.forEach((line, i) => ctx.fillText(line, 56, 238 + i * size * 1.16));
+  if(card.details?.length){
+    ctx.font="31px sans-serif";
+    ctx.fillStyle="#ededed";
+    card.details.slice(0,3).forEach((detail,i)=>{
+      let text=detail;
+      if(ctx.measureText(text).width>1088){
+        while(text.length>1&&ctx.measureText(text+"…").width>1088)text=text.slice(0,-1);
+        text+="…";
+      }
+      ctx.fillText(text,56,495+i*47);
+    });
+  }
   const badges = cardBadges(card, showPick);
   let x = 56,
     y = badges.length > 5 ? 546 : 574;
@@ -146,6 +159,7 @@ export function ShareCard({ card }: { card: ShareCardContent }) {
     [
       card.title,
       card.note,
+      ...(card.details??[]),
       ...cardBadges(card, include).map((b) => b.text),
       link(),
     ]
@@ -183,7 +197,7 @@ export function ShareCard({ card }: { card: ShareCardContent }) {
   return (
     <details className="share-card">
       <summary>
-        Share {card.result || card.finalized ? "result" : "prediction"} card
+        Share {card.details ? "recap" : card.result || card.finalized ? "result" : "prediction"} card
       </summary>
       <div className="share-card-preview">
         <b className="share-card-brand">ϟ sledge</b>
@@ -196,6 +210,7 @@ export function ShareCard({ card }: { card: ShareCardContent }) {
             </span>
           ))}
         </div>
+        {!!card.details?.length&&<ul>{card.details.map((line,i)=><li key={i}>{line}</li>)}</ul>}
         <small>{card.note}</small>
       </div>
       {card.pick || card.picks?.length ? (

@@ -146,3 +146,9 @@ Use the local fixture configuration above, start the build on port 3316, and run
 Members can RSVP, see attendance, download a calendar event and opt into in-app reminders for a matchday or pool deadline. Calendar exports reflect the latest saved schedule when downloaded. Activity links directly to the matchday or the pool.
 
 Use the local fixture configuration above, start the build on port 3319, and run `node scripts/smoke-matchday-participation.mjs`. Set `RSVP_UI_ORIGIN` or `RSVP_CHROMIUM_PATH` to override defaults. The backend rollout requires migration `social_0006_matchday_participation`. Hosted QA remains deferred.
+
+### Matchday recaps, competitions and parlay proposals
+
+Open **Results & rankings** in a Matchday to see the recap or save its image. Hosts can run the Matchday back and review each market before publishing it. **Competitions** tracks selected Matchdays on one leaderboard, and recurring templates can schedule several rounds into it. In **Parlay proposals**, members suggest existing pools and a host turns the selected legs into a contest for Shared Slips. **Account → Operator tools** shows aggregate pilot journeys.
+
+Run the extended `scripts/smoke-run-it-back.mjs` check using the local fixture configuration above. It covers desktop and mobile, recap export, wallet-signed rematches, retrying the association after reload, recurring rounds, and publishing a proposal into Shared Slips. Hosted QA is deferred.

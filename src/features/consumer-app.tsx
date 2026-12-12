@@ -55,6 +55,8 @@ import { clearPredictionIntent, readPredictionIntent, savePredictionIntent, type
 import { entryFromHash, readEntry, storeEntry, inviteLink, type SocialEntry, type InviteDestination } from "../lib/social-entry";
 import { SocialEntryScreen } from "./social-entry";
 import { ActivityInbox, AddressedInvites, useActivity } from "./activity";
+import { GroupCompetitions } from "./group-competitions";
+import { ParlayWorkshops } from "./parlay-workshops";
 import { MatchdayHub } from "./matchday-hub";
 import { SeasonStandings } from "./season-standings";
 import { CommunityDirectoryView, GroupPreview, CopyGroupLink } from "./community";
@@ -970,6 +972,8 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
     host: "Host dashboard",
     matchdays: "Matchdays",
     standings: "Season standings",
+    competitions: "Competitions",
+    "parlay-proposals": "Parlay proposals",
   };
   const head = (() => {
     if (inGroup) {
@@ -1587,9 +1591,18 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
               group={group}
               profile={profile}
               onSharedSlips={() => go({ view: "group", groupId: group.id, channel: { kind: "slips" } })}
+              onProposals={()=>go({view:"group",groupId:group.id,channel:{kind:"parlay-proposals"}})}
             />
           </div>
         );
+      case "parlay-proposals":
+        return <div className="pad"><ParlayWorkshops key={group.id+":"+profile.id} group={group} viewer={profile.id}
+          onParlay={id=>{sessionStorage.setItem("sledge-host-market",JSON.stringify({groupId:group.id,kind:"parlay",id}));toParlays();}}
+          onSlips={(parlayId,name)=>{sessionStorage.setItem("sledge-shared-parlay-choice:"+profile.id+":"+group.id,JSON.stringify({parlayId,name}));go({view:"group",groupId:group.id,channel:{kind:"slips"}});}}/></div>;
+      case "competitions":
+        return <div className="pad"><GroupCompetitions key={group.id+":"+profile.id} group={group} viewer={profile.id}
+          onRoom={roomId=>go({view:"group",groupId:group.id,channel:{kind:"matchdays",roomId}})}
+          onMatchdays={toMatchdays}/></div>;
       case "live":
         return liveView(group);
       case "standings":
@@ -1599,7 +1612,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
           onRoom={roomId=>go({view:"group",groupId:group.id,channel:{kind:"matchdays",roomId}})}
           onChat={roomId=>go({view:"group",groupId:group.id,channel:roomId?{kind:"room",roomId}:GENERAL})}
           onParlay={id=>{sessionStorage.setItem("sledge-host-market",JSON.stringify({groupId:group.id,kind:"parlay",id}));toParlays();}}
-          onParlays={toParlays} onStandings={toStandings} onWatch={toLive} onSlips={()=>go({view:"group",groupId:group.id,channel:{kind:"slips"}})}
+          onParlays={toParlays} onCompetitions={()=>go({view:"group",groupId:group.id,channel:{kind:"competitions"}})} onStandings={toStandings} onWatch={toLive} onSlips={()=>go({view:"group",groupId:group.id,channel:{kind:"slips"}})}
           onInvite={target=>{setInviteDestination(target);setNewInvite("");setModal("invite");}}
           onGroupRefresh={()=>void refreshGroup(group.id)} /></div>;
       case "host":
