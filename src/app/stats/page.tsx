@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { SledgeMark } from "../../features/interface-icon";
+import { SledgeLogo } from "../../features/rally-logo";
 import { ThemeToggle } from "../../features/theme-toggle";
 import { publicExplore, publicStats } from "../../lib/backend";
 import "./stats.css";
@@ -34,7 +34,7 @@ export default async function StatsPage() {
     <div className="stats-view">
       <header className="stats-nav">
         <div className="stats-frame stats-nav-inner">
-          <a className="stats-brand" href="/" aria-label="Sledge home"><SledgeMark />sledge</a>
+          <a className="stats-brand" href="/" aria-label="Sledge home"><SledgeLogo /></a>
           <div className="stats-nav-actions">
             <ThemeToggle />
             <a className="stats-button" href="/app">Open app</a>

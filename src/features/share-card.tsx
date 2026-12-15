@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { rally, rallyMarkPath, rallyWordmarkPaths } from "../lib/rally";
 import "../app/community.css";
 
 export type ShareCardContent = {
@@ -43,17 +44,24 @@ function drawCard(card: ShareCardContent, showPick: boolean) {
   canvas.height = 800;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Image export is unavailable.");
-  ctx.fillStyle = "#141414";
+  ctx.fillStyle = rally.navy;
   ctx.fillRect(0, 0, 1200, 800);
-  ctx.fillStyle = "#ededed";
-  ctx.fillRect(56, 56, 52, 52);
-  ctx.fillStyle = "#141414";
-  ctx.font = "bold 37px sans-serif";
-  ctx.fillText("ϟ", 69, 95);
-  ctx.fillStyle = "#ededed";
-  ctx.font = "bold 38px sans-serif";
-  ctx.fillText("sledge", 125, 95);
-  ctx.fillStyle = "#b3b3b3";
+  ctx.save();
+  ctx.translate(56, 56);
+  ctx.scale(0.52, 0.52);
+  ctx.fillStyle = rally.signal;
+  ctx.fill(new Path2D(rallyMarkPath));
+  ctx.translate(116, 0);
+  ctx.transform(1, 0, -0.18, 1, 18, 0);
+  ctx.fillStyle = rally.chalk;
+  for (const { x, path } of rallyWordmarkPaths) {
+    ctx.save();
+    ctx.translate(x, 0);
+    ctx.fill(new Path2D(path), "evenodd");
+    ctx.restore();
+  }
+  ctx.restore();
+  ctx.fillStyle = "#b8c2d1";
   ctx.font = "26px sans-serif";
   ctx.fillText(card.label, 56, 166);
   // Wrap at word boundaries and split very long tokens; resize for longer market titles.
@@ -87,12 +95,12 @@ function drawCard(card: ShareCardContent, showPick: boolean) {
     size -= 3;
     lines = linesAt(size);
   }
-  ctx.fillStyle = "#ffffff";
+  ctx.fillStyle = rally.chalk;
   ctx.font = "bold " + size + "px sans-serif";
   lines.forEach((line, i) => ctx.fillText(line, 56, 238 + i * size * 1.16));
   if(card.details?.length){
     ctx.font="31px sans-serif";
-    ctx.fillStyle="#ededed";
+    ctx.fillStyle=rally.chalk;
     card.details.slice(0,3).forEach((detail,i)=>{
       let text=detail;
       if(ctx.measureText(text).width>1088){
@@ -118,22 +126,22 @@ function drawCard(card: ShareCardContent, showPick: boolean) {
         ? "#153e30"
         : badge.value === "no"
           ? "#432620"
-          : "#383838";
+          : "#2d3950";
     ctx.fillRect(x, y, w, compact ? 46 : 62);
     ctx.fillStyle =
       badge.value === "yes"
         ? "#97e3c2"
         : badge.value === "no"
           ? "#ffaca4"
-          : "#ededed";
+          : rally.chalk;
     ctx.fillText(badge.text, x + 18, y + (compact ? 31 : 40));
     x += w + 12;
   }
-  ctx.fillStyle = "#a3a3a3";
+  ctx.fillStyle = "#b8c2d1";
   ctx.fillRect(56, 672, 1088, 1);
   ctx.font = "26px sans-serif";
   ctx.fillText(card.note, 56, 728, 1088);
-  ctx.fillStyle = "#ededed";
+  ctx.fillStyle = rally.chalk;
   ctx.font = "bold 24px sans-serif";
   ctx.fillText(
     "Open on Sledge · " + new URL(card.href, location.origin).host,

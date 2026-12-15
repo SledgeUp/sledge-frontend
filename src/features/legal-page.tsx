@@ -1,4 +1,4 @@
-import { SledgeMark } from "./interface-icon";
+import { SledgeLogo } from "./rally-logo";
 import "../app/legal.css";
 
 /** Public contact for privacy and terms questions; also the support email on Google's consent screen. */
@@ -11,8 +11,7 @@ export function LegalPage({ current, title, children }: { current: "privacy" | "
       <header className="legal-nav">
         <div>
           <a href="/" aria-label="Sledge home">
-            <SledgeMark />
-            <span>sledge</span>
+            <SledgeLogo />
           </a>
           <nav aria-label="Legal">
             <a href="/privacy" aria-current={current === "privacy" ? "page" : undefined}>Privacy</a>

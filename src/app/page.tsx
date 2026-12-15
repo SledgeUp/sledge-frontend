@@ -2,9 +2,10 @@ import type { Metadata } from "next";
 import type { ExploreFeed, ExplorePool } from "@vertigo/consumer-contracts";
 import { API_URL, type ScopedPublicStats } from "../lib/backend";
 import { CricketJump } from "../features/cricket-jump";
-import { CrowdRipple } from "../features/crowd-ripple";
+import { rallyTagline } from "../lib/rally";
 import { LandingForward } from "../features/landing-forward";
-import { InterfaceIcon, SledgeMark } from "../features/interface-icon";
+import { InterfaceIcon } from "../features/interface-icon";
+import { SledgeLogo } from "../features/rally-logo";
 import { ThemeToggle } from "../features/theme-toggle";
 import { TicketExample } from "../features/ticket-example";
 import { DOCS_URL } from "../lib/docs-url";
@@ -47,8 +48,8 @@ function Rule() {
 }
 
 /** Headline in two tones: the second part starts grey and inks in as it scrolls into view. */
-function Headline({ as: Tag = "h2", lead, rest, id }: { as?: "h1" | "h2"; lead: string; rest?: string; id?: string }) {
-  return <Tag id={id} className="lp-head">{lead}{rest && <> <span className="lp-dim">{rest}</span></>}</Tag>;
+function Headline({ lead, rest, id }: { lead: string; rest?: string; id?: string }) {
+  return <h2 id={id} className="lp-head">{lead}{rest && <> <span className="lp-dim">{rest}</span></>}</h2>;
 }
 
 function PoolRow({ pool, now }: { pool: ExplorePool; now: number }) {
@@ -115,8 +116,7 @@ export default async function Landing() {
       <header className="lp-nav">
         <div className="lp-frame lp-nav-inner">
           <a className="lp-brand" href="/" aria-label="Sledge home">
-            <SledgeMark />
-            <span>sledge</span>
+  <SledgeLogo />
           </a>
           <nav className="lp-links" aria-label="Sections">
             <a href="#pools">Open pools</a>
@@ -135,18 +135,20 @@ export default async function Landing() {
 
       <main className="lp-frame lp-rails">
         <section className="lp-hero" aria-labelledby="hero-heading">
-          <CrowdRipple />
-          <a className="lp-badge" href="/stats">
-            <span className="lp-pulse" aria-hidden="true" />
-            <span><b>Live on Solana devnet</b>{stats?.scope === "standard-pools-and-parlays" && <small>{stats.pools.toLocaleString("en-US")} standard pools · {usdc(stats.volume)} test USDC staked</small>}</span>
-          </a>
-          <Headline as="h1" id="hero-heading" lead="Call it with" rest="your friends." />
-          <p className="lp-lede">Create prediction pools for your group chat. Back a side on your own, or put several picks on one ticket and split the winnings with friends.</p>
-          <div className="lp-cta">
-            <a className="lp-button lp-primary lp-big" href="/app#/explore">Explore pools</a>
-            <a className="lp-button lp-ghost lp-big" href="#how"><span className="lp-play" aria-hidden="true" />How it works</a>
+          <div className="lp-rally-turn" aria-hidden="true" />
+          <div className="lp-hero-copy">
+            <a className="lp-badge" href="/stats">
+              <span className="lp-pulse" aria-hidden="true" />
+              <span><b>Live on Solana devnet</b>{stats?.scope === "standard-pools-and-parlays" && <small>{stats.pools.toLocaleString("en-US")} standard pools · {usdc(stats.volume)} test USDC staked</small>}</span>
+            </a>
+            <h1 className="lp-head" id="hero-heading">{rallyTagline}</h1>
+            <p className="lp-lede">Create prediction pools for your group chat. Back a side on your own, or put several picks on one ticket and split the winnings with friends.</p>
+            <div className="lp-cta">
+              <a className="lp-button lp-primary lp-big" href="/app#/explore">Explore pools</a>
+              <a className="lp-button lp-ghost lp-big" href="#how"><span className="lp-play" aria-hidden="true" />How it works</a>
+            </div>
+            <p className="lp-note">Play with test USDC. Network fees are covered.</p>
           </div>
-          <p className="lp-note">Play with test USDC. Network fees are covered.</p>
         </section>
 
         <section className="lp-board" id="pools" aria-labelledby="pools-heading">

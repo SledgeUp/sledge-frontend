@@ -3,9 +3,7 @@
 .legal-nav { border-bottom: 1px solid var(--border); }
 .legal-nav > div, .legal main, .legal-foot > div { width: min(760px, calc(100% - 40px)); margin-inline: auto; }
 .legal-nav > div { display: flex; align-items: center; justify-content: space-between; min-height: 64px; }
-.legal-nav a:first-child { display: flex; align-items: center; gap: 9px; color: var(--accent); }
-.legal-nav a:first-child svg { width: 26px; height: 26px; }
-.legal-nav a:first-child span { color: var(--ink); font: 500 1.2rem/1 var(--font-display), sans-serif; letter-spacing: -.03em; }
+.legal-nav a:first-child { display: flex; align-items: center; gap: 9px; color: var(--ink); }
 .legal-nav nav { display: flex; gap: 20px; font-size: .875rem; color: var(--muted); }
 .legal-nav nav a:hover, .legal-nav nav a[aria-current] { color: var(--ink); }
 .legal main { padding: 56px 0 72px; }

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { ExplorePool } from "@vertigo/consumer-contracts";
+import { rallyTagline } from "../lib/rally";
 import { InterfaceIcon } from "./interface-icon";
 import { Bar, money } from "./sledge";
 
@@ -49,7 +50,7 @@ export function FeaturedMarkets({ pools, now, onCreateGroup, onOpen }: {
   const current = Math.max(0, slides.findIndex((pool) => (pool?.id ?? null) === marketId));
   const market = slides[current];
   const art = market ? artworkFor(market) : "intro";
-  const title = market?.question ?? "What’s your call?";
+  const title = market?.question ?? rallyTagline;
   const move = (by: number) => setMarketId(slides[(current + by + slides.length) % slides.length]?.id ?? null);
   const nextId = slides[(current + 1) % slides.length]?.id ?? null;
   const rotating = autoplay && !hovered && !focused && slides.length > 1;

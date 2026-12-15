@@ -21,7 +21,3 @@ const paths = {
 export function InterfaceIcon({ name, filled = false }: { name: keyof typeof paths; filled?: boolean }) {
   return <svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill={filled ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round"><path d={paths[name]} /></svg>;
 }
-
-export function SledgeMark() {
-  return <svg aria-hidden="true" viewBox="0 0 36 36" width="36" height="36"><rect width="36" height="36" rx="7" fill="currentColor" /><path d="M23 8.5h5.5l-9 9h6L13 29l3.7-10h-7z" fill="var(--accent-ink)" /></svg>;
-}

@@ -6,7 +6,8 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { request, type ChatHead, type Group, type GroupDetail, type Profile, type StreamSummary } from "@vertigo/consumer-contracts";
 import { onSolanaAccount, solanaCluster, solanaConfigured } from "../lib/solana-wallet";
 import { short } from "./sledge";
-import { InterfaceIcon, SledgeMark } from "./interface-icon";
+import { InterfaceIcon } from "./interface-icon";
+import { SledgeLogo } from "./rally-logo";
 import { ThemeToggle } from "./theme-toggle";
 import { DOCS_URL } from "../lib/docs-url";
 
@@ -50,7 +51,7 @@ export function ProductNav({ nav, profile, checking, unread, go, onLogin, onCrea
   return (
     <header className="product-header">
       <button className="product-brand" onClick={() => go({ view: "home" })} aria-label="Sledge home">
-        <SledgeMark /><span>sledge</span>
+        <SledgeLogo />
       </button>
       <nav className="product-tabs" aria-label="Main navigation">
         {destinations.filter(({view}) => profile || view !== "activity").map(({ view, label, icon }) => {

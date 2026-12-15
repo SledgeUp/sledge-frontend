@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { SledgeLogo } from "../../../features/rally-logo";
 import { money } from "../../../lib/actions";
 import "../../matchday.css";
 import { publicPool } from "../../../lib/backend";
@@ -34,7 +35,7 @@ export default async function PoolPage({ params }: Props) {
   return (
     <main className="pool-landing">
       <div className="pool-landing-card">
-        <p className="eyebrow">Sledge · settled on Solana</p>
+        <a className="pool-landing-brand" href="/" aria-label="Sledge home"><SledgeLogo /></a>
         {pool ? (
           <>
             <h1>{pool.question}</h1>

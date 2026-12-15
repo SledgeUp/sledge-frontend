@@ -7,7 +7,7 @@ import {
   type ExploreParlay,
 } from "@vertigo/consumer-contracts";
 import { money } from "./sledge";
-import { SledgeMark } from "./interface-icon";
+import { SledgeMark } from "./rally-logo";
 import type { SocialEntry } from "../lib/social-entry";
 import "../app/matchday.css";
 
