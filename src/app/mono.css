@@ -25,7 +25,7 @@
 .chip.selected { background: var(--ink); border-color: var(--ink); color: var(--main); }
 .product-tabs button { font-weight: 500; }
 .product-tabs button:hover, .product-tabs button[aria-current] { color: var(--ink); }
-.product-tabs button[aria-current]::after { height: 2px; border-radius: 0; }
+.product-tabs button[aria-current]::after { height: 2px; border-radius: 0; background: var(--sledge-orange); }
 .product-count { border-radius: 4px; font-family: var(--mono); font-size: .7rem; }
 .feature-picks button, .feature-copy > button { border-radius: 4px; }
 .product-shell .pm-yes, .product-shell .pm-no { border-radius: 4px; font-weight: 600; }

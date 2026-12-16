@@ -3,8 +3,8 @@
 import { useEffect, useRef } from "react";
 
 const palettes = {
-  dark: ["rgba(163,166,158,.16)", "rgba(163,166,158,.30)", "rgba(92,174,149,.48)", "rgba(199,145,112,.41)"],
-  light: ["rgba(57,66,65,.13)", "rgba(57,66,65,.25)", "rgba(32,106,91,.40)", "rgba(148,81,56,.34)"],
+  dark: ["rgba(255,210,187,.13)", "rgba(255,210,187,.25)", "rgba(255,234,214,.44)", "rgba(255,157,112,.44)"],
+  light: ["rgba(93,35,22,.12)", "rgba(93,35,22,.20)", "rgba(107,29,16,.34)", "rgba(255,246,229,.48)"],
 } as const;
 
 const rippleRadius = 210;

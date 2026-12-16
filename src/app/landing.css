@@ -50,17 +50,42 @@
 .lp-center { text-align: center; display: grid; justify-items: center; }
 
 /* Hero */
-.lp-hero { position: relative; isolation: isolate; --ripple-clear-width: 43%; display: grid; justify-items: center; text-align: center; padding: clamp(56px, 9vw, 112px) 24px clamp(40px, 6vw, 64px); }
-/* Keep the pattern at the edges and the copy on the theme background. */
+.lp-hero {
+  --ripple-clear-width: 43%;
+  --hero-orange: light-dark(#ff754f, #9a341b);
+  --hero-edge: light-dark(var(--sledge-orange), #692513);
+  --hero-ink: light-dark(#21100c, #fff8f3);
+  --hero-outline: light-dark(#21100c80, #fff8f38c);
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  overflow: hidden;
+  margin-block: 16px;
+  border-radius: 10px;
+  padding: clamp(56px, 9vw, 112px) 24px clamp(40px, 6vw, 64px);
+  background: radial-gradient(ellipse at 50% 45%, var(--hero-orange) 24%, var(--hero-edge) 100%);
+  color: var(--hero-ink);
+}
+/* Keep the ripple prominent at the edges and soften it behind the headline. */
 .lp-crowd-ripple, .lp-hero::before { position: absolute; inset: 0; pointer-events: none; }
 .lp-crowd-ripple { z-index: -2; width: 100%; height: 100%; }
 .lp-hero::before {
   content: "";
   z-index: -1;
-  background:
-    radial-gradient(ellipse var(--ripple-clear-width) 68% at 50% 48%, var(--main) 12%, color-mix(in srgb, var(--main) 92%, transparent) 42%, transparent 100%),
-    linear-gradient(0deg, var(--main), transparent 16%);
+  background: radial-gradient(ellipse var(--ripple-clear-width) 68% at 50% 48%, var(--hero-orange) 12%, color-mix(in srgb, var(--hero-orange) 84%, transparent) 42%, transparent 100%);
 }
+.lp-hero :is(.lp-lede, .lp-note, .lp-badge small) { color: var(--hero-ink); }
+.lp-hero :is(.lp-badge, .lp-ghost) {
+  background: light-dark(#fff8f326, #fff8f314);
+  border-color: var(--hero-outline);
+  color: var(--hero-ink);
+  box-shadow: none;
+}
+.lp-hero :is(.lp-badge, .lp-ghost):hover { border-color: var(--hero-ink); }
+.lp-hero .lp-pulse { background: currentColor; box-shadow: none; }
+.lp-hero :focus-visible { outline-color: var(--hero-ink); }
 @media (max-width: 700px) { .lp-hero { --ripple-clear-width: 70%; } }
 .lp-badge { display: inline-flex; align-items: center; gap: 12px; padding: 9px 16px 9px 13px; margin-bottom: 30px; border: 1px solid var(--border-strong); border-radius: 12px; background: var(--elev); text-align: left; box-shadow: 0 1px 0 var(--border); }
 .lp-badge:hover { border-color: var(--ink); }
