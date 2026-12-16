@@ -17,7 +17,7 @@
 }
 .product-brand {
   border: 0; background: none; padding: 0;
-  color: var(--ink); display: flex; align-items: center; gap: 9px;
+  color: var(--accent); display: flex; align-items: center; gap: 9px;
 }
 .product-actions { margin-left: auto; display: flex; align-items: center; gap: 10px; }
 .product-docs {
@@ -266,7 +266,7 @@ button.feature-ticket:hover { background: var(--elev2); border-color: var(--acce
 @media (max-width: 760px) {
   .product-shell { --header-size: 58px; grid-template-rows: var(--header-size) minmax(0, 1fr) auto; }
   .product-header { padding: 0 14px; }
-    .product-create { padding: 0 10px !important; }
+  .product-create { padding: 0 10px !important; }
   .product-create span { font-size: .76rem; }
   .product-tabs {
     display: flex; justify-content: space-evenly; position: fixed; z-index: 33;
@@ -386,7 +386,7 @@ button.feature-ticket:hover { background: var(--elev2); border-color: var(--acce
 @media (max-width: 360px) {
   .product-header { gap: 8px; padding-inline: 9px; }
   .product-brand { gap: 5px; }
-    .product-actions { gap: 5px; }
+  .product-actions { gap: 5px; }
   .product-actions .button.primary { padding-inline: 11px; font-size: .8rem; }
 }
 

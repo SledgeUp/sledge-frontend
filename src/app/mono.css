@@ -1,3 +1,6 @@
+/* Monochrome layer, loaded after the other sheets: Space Grotesk headlines, Inter text,
+   Plex Mono figures, hairline borders, flat surfaces. Green and red stay for Yes / No only. */
+
 /* ---- Type ---------------------------------------------------------------------------------- */
 .product-shell :is(.chan-title, .sheet-header h2, .group-cover h2, .directory-intro h2),
 .home .section-head h2, .feature-ticket > strong, .room-cover h2 { font-family: var(--font-display), var(--font-sans), sans-serif; font-weight: 500; }
@@ -12,7 +15,7 @@
 
 /* ---- Controls ------------------------------------------------------------------------------ */
 .button { font-weight: 500; }
-.button.primary { background: var(--brand-action); border-color: var(--brand-action); color: var(--brand-action-ink); }
+.button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .product-actions .button { border-radius: 4px; min-height: 40px; }
 .product-actions .product-create { background: var(--elev); border-color: var(--border-strong); color: var(--ink); }
 .product-actions .product-create:hover:not(:disabled) { border-color: var(--ink); background: var(--elev); }
@@ -59,7 +62,7 @@ button.feature-ticket:hover { background: var(--elev); border-color: var(--ink);
 .stream-thumb { background: linear-gradient(135deg, #262626, #141414); }
 .odds-tip { border-radius: 4px; box-shadow: 0 6px 18px light-dark(#0000001a, #00000080); }
 
-/* ---- Featured markets --------------------------------------------------------------- */
+/* ---- Featured market: a hairline card with a faint ruler instead of photos and crests -------- */
 .feature-pick, .feature-pick[data-art] { color: var(--ink); border: 1px solid var(--border); border-radius: 6px; background: var(--elev); }
 .feature-pick[data-art]::after { content: none; }
 .feature-pick[data-art]::before {
@@ -88,7 +91,7 @@ button.feature-ticket:hover { background: var(--elev); border-color: var(--ink);
 .feature-split > div:last-child { color: var(--muted); }
 .feature-split b { color: var(--ink); }
 
-/* ---- Photo overlays ---------------------------------------------------------------- */
+/* ---- Event photos stay, but in greyscale under a neutral veil ------------------------------- */
 dialog.sheet.market-screen.market-photo {
   --veil-top: light-dark(#fcfcfce0, #0a0a0a8f);
   --veil-mid: light-dark(#fcfcfcf7, #0a0a0ad9);
@@ -102,43 +105,10 @@ dialog.sheet.market-screen.market-photo {
 }
 .product-shell .room-cover:is(.photo-cricket, .photo-football, .photo-europe) p { color: #d4d4d4; }
 
-/* Rally identity across the app shell, dialogs, and Explore. */
+/* Rally marks retain their artwork on the monochrome surfaces. */
 .rally-logo { display: block; width: 132px; height: auto; flex: none; color: var(--ink); }
-.rally-mark { display: block; color: var(--brand-mark); flex: none; }
+.rally-mark { display: block; flex: none; }
 .pool-landing-brand { display: inline-flex; margin-bottom: 24px; }
-.button.primary:hover:not(:disabled) { background: var(--brand-action-hover); border-color: var(--brand-action-hover); color: var(--brand-action-ink); }
-.product-tabs button[aria-current]::after { background: var(--brand-signal); }
-.product-tabs button[aria-current] { color: var(--ink); font-weight: 800; }
-.product-actions .product-create { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
-.product-actions .product-create:hover:not(:disabled) { background: var(--accent-soft); border-color: var(--accent-line); }
-.product-shell .sheet-header, .product-shell .market-order { border-top-color: var(--brand-signal); }
-.product-shell .feature-pick[data-art="intro"] {
-  background: var(--brand-navy);
-  border-color: transparent;
-  color: var(--brand-chalk);
-}
-.product-shell .feature-pick[data-art="intro"]::before {
-  inset: 0 0 0 61%;
-  background: url("/brand/rally-turn-night.svg") left center / cover no-repeat;
-  mask-image: none;
-}
-.product-shell .feature-pick[data-art="intro"] .feature-copy { width: min(65%, 490px); }
-.product-shell .feature-pick[data-art="intro"] h2 {
-  font: 400 clamp(2.4rem, 5.2cqi, 4.8rem)/1.03 var(--font-rally-display), Impact, sans-serif;
-  letter-spacing: .005em;
-  text-transform: uppercase;
-  transform: skewX(-8deg);
-  transform-origin: left bottom;
-}
-.product-shell .feature-pick[data-art="intro"] p { color: var(--brand-chalk); }
-.product-shell .feature-pick[data-art="intro"] button { background: var(--brand-action); color: var(--brand-action-ink); }
-.product-shell .feature-pick[data-art="intro"] button:hover { background: var(--brand-action-hover); }
-.product-shell .feature-pick[data-art="intro"] button:focus-visible { outline-color: var(--brand-chalk); }
-.feature-ticket { border-top: 3px solid var(--brand-signal); }
-.product-shell .group-cover { border-inline-start: 3px solid var(--brand-signal); }
-.legal .legal-lede { border-inline-start-color: var(--brand-signal); }
 @media (max-width: 760px) {
   .rally-logo { width: 102px; }
-  .product-shell .feature-pick[data-art="intro"]::before { inset-inline-start: 72%; }
-  .product-shell .feature-pick[data-art="intro"] .feature-copy { width: 76%; }
 }

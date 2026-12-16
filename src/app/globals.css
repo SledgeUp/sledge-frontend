@@ -1,33 +1,23 @@
 :root {
-  /* Rally brand surfaces. Green and red identify Yes and No. */
-  --brand-signal: #fa481f;
-  --brand-navy: #171f31;
-  --brand-chalk: #fff6d8;
-  --brand-peach: #ffceb5;
-  --brand-oxide: #b92b05;
-  --brand-mark: light-dark(var(--brand-oxide), var(--brand-signal));
-  --brand-action: var(--brand-signal);
-  --brand-action-hover: #ff754b;
-  --brand-action-ink: var(--brand-navy);
-  --font-display: var(--font-sans);
-  --rail: light-dark(#f4edda, #101727);
-  --side: light-dark(#fffaf0, #131a29);
-  --main: light-dark(#fffcf3, #101624);
-  --elev: light-dark(#ffffff, #171f31);
-  --elev2: light-dark(#f6efdf, #1e283c);
-  --hover: light-dark(#f1e7d2, #263248);
-  --input: light-dark(#ffffff, #171f31);
-  --border: light-dark(#e2d9c5, #2d3950);
-  --border-strong: light-dark(#beae96, #536178);
-  --ink: light-dark(var(--brand-navy), var(--brand-chalk));
-  --ink-soft: light-dark(#394256, #dedbd3);
-  --muted: light-dark(#586073, #b8c2d1);
-  --faint: light-dark(#626a77, #aebace);
-  --accent: light-dark(var(--brand-oxide), var(--brand-peach));
-  --accent-hover: light-dark(#9f2605, #ffe0ce);
-  --accent-ink: light-dark(#ffffff, var(--brand-navy));
-  --accent-soft: light-dark(#fff0e8, #352a2d);
-  --accent-line: light-dark(#db9d84, #a97864);
+  /* Monochrome: off-white / near-black, hairline borders. Green and red are reserved for Yes / No. */
+  --rail: light-dark(#f5f5f5, #0f0f0f);
+  --side: light-dark(#fcfcfc, #0a0a0a);
+  --main: light-dark(#fcfcfc, #0a0a0a);
+  --elev: light-dark(#ffffff, #141414);
+  --elev2: light-dark(#f5f5f5, #1c1c1c);
+  --hover: light-dark(#efefef, #262626);
+  --input: light-dark(#ffffff, #141414);
+  --border: light-dark(#e5e5e5, #262626);
+  --border-strong: light-dark(#cccccc, #404040);
+  --ink: light-dark(#1a1a1a, #ededed);
+  --ink-soft: light-dark(#4d4d4d, #cfcfcf);
+  --muted: light-dark(#6b6b6b, #a3a3a3);
+  --faint: light-dark(#6b6b6b, #a3a3a3);
+  --accent: light-dark(#1a1a1a, #ededed);
+  --accent-hover: light-dark(#333333, #ffffff);
+  --accent-ink: light-dark(#ffffff, #0a0a0a);
+  --accent-soft: light-dark(#f2f2f2, #1f1f1f);
+  --accent-line: light-dark(#a3a3a3, #5c5c5c);
   --yes: light-dark(#1d7a4f, #5fd39a);
   --yes-soft: light-dark(#e7f4ec, #0f2e20);
   --no: light-dark(#b4332b, #ff8f86);
@@ -46,14 +36,15 @@
   --danger: var(--no);
   --yes-ink: light-dark(#ffffff, #06210f);
   --no-ink: light-dark(#ffffff, #2a0d0a);
-  --control-line: light-dark(#8a7c66, #768399);
-  --cover: light-dark(#f6efdf, #171f31);
-  --cover-action: light-dark(var(--brand-oxide), var(--brand-peach));
+  --control-line: light-dark(#8c8c8c, #737373);
+  --cover: light-dark(#ffffff, #141414);
+  --cover-action: light-dark(#1a1a1a, #ededed);
   --cover-type: var(--font-display), var(--font-sans), sans-serif;
   --mono: var(--font-mono), ui-monospace, "SF Mono", Menlo, monospace;
   color-scheme: light dark;
   font-family:
     var(--font-sans),
+    Inter,
     ui-sans-serif,
     system-ui,
     -apple-system,

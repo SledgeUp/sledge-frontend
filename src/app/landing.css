@@ -1,4 +1,5 @@
-/* Rally track artwork and editorial layouts for the landing page. */
+/* Landing: a framed column with hairline rails, crosses where rules meet the frame,
+   Space Grotesk headlines, Inter copy and Plex Mono figures. */
 .lp { --frame: min(1224px, calc(100% - 48px)); min-height: 100dvh; background: var(--main); color: var(--ink); overflow-x: clip; }
 .lp a:focus-visible { outline-offset: 3px; }
 .lp-frame { width: var(--frame); margin-inline: auto; }
@@ -27,8 +28,8 @@
 .lp-button { display: inline-flex; justify-content: center; align-items: center; gap: 8px; min-height: 40px; padding: 0 20px; border-radius: 4px; font-size: .9rem; font-weight: 500; white-space: nowrap; border: 1px solid transparent; }
 .lp-button svg { width: 16px; height: 16px; }
 .lp-big { min-height: 44px; padding-inline: 24px; }
-.lp-primary { background: var(--brand-action); color: var(--brand-action-ink); font-weight: 800; }
-.lp-primary:hover { background: var(--brand-action-hover); }
+.lp-primary { background: var(--accent); color: var(--accent-ink); }
+.lp-primary:hover { background: var(--accent-hover); }
 .lp-ghost { border-color: var(--border-strong); background: var(--elev); color: var(--ink); }
 .lp-ghost:hover { border-color: var(--ink); }
 .lp-play { width: 0; height: 0; border-block: 5px solid transparent; border-left: 8px solid currentColor; }
@@ -49,57 +50,25 @@
 .lp-center { text-align: center; display: grid; justify-items: center; }
 
 /* Hero */
-.lp-hero {
-  position: relative;
-  isolation: isolate;
-  display: grid;
-  align-items: center;
-  overflow: hidden;
-  min-height: 540px;
-  padding: clamp(40px, 6vw, 86px) clamp(24px, 5vw, 72px);
-  margin: 18px 14px 20px;
-  border-radius: 10px;
-  background: light-dark(var(--brand-signal), var(--brand-navy));
-  color: light-dark(var(--brand-navy), var(--brand-chalk));
-}
-.lp-hero-copy { width: min(55%, 560px); }
-.lp-rally-turn {
-  position: absolute;
-  inset: 0 0 0 54%;
+.lp-hero { position: relative; isolation: isolate; --ripple-clear-width: 43%; display: grid; justify-items: center; text-align: center; padding: clamp(56px, 9vw, 112px) 24px clamp(40px, 6vw, 64px); }
+/* Keep the pattern at the edges and the copy on the theme background. */
+.lp-crowd-ripple, .lp-hero::before { position: absolute; inset: 0; pointer-events: none; }
+.lp-crowd-ripple { z-index: -2; width: 100%; height: 100%; }
+.lp-hero::before {
+  content: "";
   z-index: -1;
-  pointer-events: none;
-  background: url("/brand/rally-turn.svg") left center / cover no-repeat;
-  background-image: light-dark(url("/brand/rally-turn.svg"), url("/brand/rally-turn-night.svg"));
+  background:
+    radial-gradient(ellipse var(--ripple-clear-width) 68% at 50% 48%, var(--main) 12%, color-mix(in srgb, var(--main) 92%, transparent) 42%, transparent 100%),
+    linear-gradient(0deg, var(--main), transparent 16%);
 }
-@media (prefers-reduced-motion: no-preference) {
-  .lp-rally-turn { animation: rally-arrive 650ms cubic-bezier(.22, 1, .36, 1) both; }
-  @keyframes rally-arrive {
-    from { transform: translateX(6%); opacity: .35; }
-    to { transform: translateX(0); opacity: 1; }
-  }
-}
-.lp-hero .lp-primary { background: light-dark(var(--brand-navy), var(--brand-signal)); color: light-dark(var(--brand-chalk), var(--brand-navy)); }
-.lp-hero .lp-primary:hover { background: light-dark(#29364d, var(--brand-action-hover)); }
-.lp-hero .lp-ghost, .lp-hero .lp-badge { background: transparent; color: inherit; border-color: currentColor; }
-.lp-hero .lp-ghost:hover, .lp-hero .lp-badge:hover { background: light-dark(#171f3110, #fff6d812); }
-.lp-hero :is(.lp-note, .lp-lede, .lp-badge small) { color: inherit; }
-.lp-hero :focus-visible { outline-color: currentColor; }
-.lp-hero .lp-pulse { background: currentColor; box-shadow: none; }
-.lp-hero .lp-cta { justify-content: flex-start; }
+@media (max-width: 700px) { .lp-hero { --ripple-clear-width: 70%; } }
 .lp-badge { display: inline-flex; align-items: center; gap: 12px; padding: 9px 16px 9px 13px; margin-bottom: 30px; border: 1px solid var(--border-strong); border-radius: 12px; background: var(--elev); text-align: left; box-shadow: 0 1px 0 var(--border); }
 .lp-badge:hover { border-color: var(--ink); }
 .lp-badge b { display: block; font-size: .9rem; font-weight: 600; line-height: 1.3; }
 .lp-badge small { display: block; color: var(--muted); font: 400 .75rem/1.3 var(--mono); }
 .lp-pulse { width: 9px; height: 9px; border-radius: 50%; background: var(--yes); box-shadow: 0 0 0 4px var(--yes-soft); flex: none; }
-.lp-hero h1 {
-  font: 400 clamp(3.3rem, 7.2vw, 6.5rem)/.99 var(--font-rally-display), Impact, sans-serif;
-  letter-spacing: -.01em;
-  text-transform: uppercase;
-  max-width: 10ch;
-  transform: skewX(-8deg);
-  transform-origin: left bottom;
-}
-.lp-lede { color: var(--muted); max-width: 47ch; margin: 23px 0 27px; font-size: 1.05rem; line-height: 1.6; }
+.lp-hero h1 { font-size: clamp(2.8rem, 7vw, 5rem); line-height: 1.02; letter-spacing: -.06em; max-width: 12ch; }
+.lp-lede { color: var(--muted); max-width: 54ch; margin: 26px auto 34px; font-size: 1.05rem; line-height: 1.6; }
 .lp-cta { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
 .lp-note { margin-top: 18px; color: var(--muted); font: 400 .78rem/1.4 var(--mono); }
 
@@ -227,19 +196,7 @@ a.lp-chip:hover { border-color: var(--ink); color: var(--ink); }
 @media (max-width: 760px) {
   .lp { --frame: calc(100% - 24px); }
   .lp-nav-inner { min-height: 60px; padding-inline: 12px; gap: 12px; }
-  .lp-hero { min-height: 0; padding: 32px 20px min(45vw, 225px); margin: 12px 0 16px; }
-  .lp-hero-copy { width: 100%; }
-  .lp-hero h1 { font-size: clamp(3rem, 13vw, 5.3rem); }
-  .lp-badge { margin-bottom: 22px; }
-  .lp-rally-turn {
-    inset: auto 0 0 0;
-    height: min(39vw, 195px);
-    background-size: min(94%, 500px) auto;
-    background-position: right 67%;
-  }
-  .lp-footer nav { flex-wrap: wrap; gap: 12px 20px; }
-  .lp-nav .rally-logo { width: clamp(85px, 28vw, 122px); }
-  .lp-nav-actions .lp-button { padding-inline: 12px; }
+  .lp-hero { padding-inline: 16px; }
   .lp-board { padding: 16px 12px; }
   .lp-board > header { flex-direction: column; }
   .lp-table thead { display: none; }
@@ -264,4 +221,12 @@ a.lp-chip:hover { border-color: var(--ink); color: var(--ink); }
   .lp-nav-inner { gap: 8px; padding-inline: 8px; }
   .lp-nav-actions { gap: 6px; }
   .lp-nav-actions .lp-button { padding-inline: 12px; }
+}
+
+@media (max-width: 760px) {
+  .lp-nav-inner { padding-inline: 8px; gap: 8px; }
+  .lp-nav .rally-logo { width: clamp(85px, 28vw, 122px); }
+  .lp-nav-actions { gap: 6px; }
+  .lp-nav-actions .lp-button { padding-inline: 12px; }
+  .lp-footer nav { flex-wrap: wrap; gap: 12px 20px; }
 }
