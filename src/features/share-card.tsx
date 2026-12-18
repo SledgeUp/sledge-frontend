@@ -1,5 +1,6 @@
 "use client";
 
+import { SledgeLogo } from "./rally-logo";
 import { useState } from "react";
 import { rally, rallyMarkPath, rallyWordmarkPaths } from "../lib/rally";
 import "../app/community.css";
@@ -158,6 +159,12 @@ function drawCard(card: ShareCardContent, showPick: boolean) {
   );
 }
 export function ShareCard({ card }: { card: ShareCardContent }) {
+  return <Preview key={JSON.stringify(card)} original={card}/>;
+}
+
+function Preview({original}:{original:ShareCardContent}){
+  const [details,setDetails]=useState(false);
+  const card:ShareCardContent=details?original:{href:original.href,title:"Predict with your people.",label:"Sledge",note:"Open in Sledge to see the details.",pick:original.pick,picks:original.picks,finalized:original.finalized};
   const [include, setInclude] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -205,10 +212,10 @@ export function ShareCard({ card }: { card: ShareCardContent }) {
   return (
     <details className="share-card">
       <summary>
-        Share {card.details ? "recap" : card.result || card.finalized ? "result" : "prediction"} card
+        Share {original.details ? "recap" : original.result || original.finalized ? "result" : "prediction"} card
       </summary>
       <div className="share-card-preview">
-        <b className="share-card-brand">ϟ sledge</b>
+        <div className="share-card-brand"><SledgeLogo/></div>
         <small>{card.label}</small>
         <strong>{card.title}</strong>
         <div className="chips">
@@ -221,6 +228,8 @@ export function ShareCard({ card }: { card: ShareCardContent }) {
         {!!card.details?.length&&<ul>{card.details.map((line,i)=><li key={i}>{line}</li>)}</ul>}
         <small>{card.note}</small>
       </div>
+      <label className="market-review"><input type="checkbox" checked={details} onChange={e=>setDetails(e.target.checked)}/>Include question and group details in the export</label>
+      <small>Anyone who receives an image can see its contents. Group access still applies to links.</small>
       {card.pick || card.picks?.length ? (
         <label className="market-review">
           <input

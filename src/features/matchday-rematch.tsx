@@ -59,6 +59,7 @@ export function MatchdayRematchSetup({
     void request<MatchdayRematch | null>(path, { signal: ctrl.signal })
       .then((result) => {
         if (!ctrl.signal.aborted) {
+          if(result && !Array.isArray(result.items))throw new Error("Rematch setup unavailable.");
           setData(result);
           setError("");
         }

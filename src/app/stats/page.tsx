@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { SledgeLogo } from "../../features/rally-logo";
 import { ThemeToggle } from "../../features/theme-toggle";
+import {isOpen} from "../../lib/open-pool";
+import { PublicBoard } from "../../features/public-board";
 import { publicExplore, publicStats } from "../../lib/backend";
 import "./stats.css";
 
@@ -25,7 +27,7 @@ export default async function StatsPage() {
   const [stats, explore] = await Promise.all([publicStats(), publicExplore()]);
   const now = Date.now();
   const openPublic = explore?.pools.filter(
-    (pool) => pool.status === "open" && Date.parse(pool.closeAt) > now,
+    (pool) => isOpen(pool,now),
   ).length;
   const network = stats?.cluster ?? "devnet";
   const scoped = stats?.scope === "standard-pools-and-parlays";
@@ -61,9 +63,9 @@ export default async function StatsPage() {
           </div>
           <div>
             <dt>Open in Explore</dt>
-            <dd className="stats-number">{openPublic === undefined ? "—" : count.format(openPublic)}</dd>
+            <dd className="stats-number"><PublicBoard initial={explore} countOnly/></dd>
             <dd>{openPublic === undefined ? "The public feed is temporarily unavailable." : "Public pools accepting entries in the Explore feed."}</dd>
-            <dd><a href="/app#/explore">Browse public pools</a></dd>
+            <dd><a href="/app#/explore">Browse public pools</a> · <a href="/status">System status</a></dd>
           </div>
         </dl>
 

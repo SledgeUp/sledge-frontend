@@ -42,7 +42,7 @@ export async function publicStats(): Promise<ScopedPublicStats | null> {
 /** Signed-out Explore feed (open pools, parlays, live rooms) for the landing page. */
 export async function publicExplore(): Promise<ExploreFeed | null> {
   try {
-    const res = await fetch(`${API_URL}/api/v1/explore`, { next: { revalidate: 60 } });
+    const res = await fetch(`${API_URL}/api/v1/explore`, { cache: "no-store" });
     if (!res.ok) return null;
     const body = (await res.json()) as { ok: boolean; data?: ExploreFeed };
     return body.ok && body.data ? body.data : null;

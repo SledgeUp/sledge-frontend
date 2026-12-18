@@ -191,7 +191,7 @@ const headers = {
 async function person(actor, width, theme) {
   const context = await browser.newContext({
     viewport: { width, height: 900 },
-    colorScheme: theme,
+    colorScheme: process.env.SLEDGE_QA_THEME ?? (theme),
     permissions: ["clipboard-read", "clipboard-write"],
   });
   const page = await context.newPage();
@@ -592,7 +592,9 @@ try {
     .getByRole("button", { name: "No", exact: true })
     .click();
   await area(a).getByLabel("Elena’s share").fill("6");
+  assert.equal(Number(await area(a).getByLabel("Jordan’s share").inputValue()),4);
   await area(a).getByLabel("Jordan’s share").fill("4");
+  assert.equal(Number(await area(a).getByLabel("Elena’s share").inputValue()),6);
   await area(a).getByRole("button", { name: "Send for approval" }).click();
   await area(a)
     .getByRole("button", { name: /Approve 6.00/ })

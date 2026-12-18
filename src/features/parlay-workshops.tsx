@@ -1,5 +1,6 @@
 "use client";
 
+import {isOpen} from "../lib/open-pool";
 import { useCallback, useEffect, useState } from "react";
 import {
   request,
@@ -92,7 +93,7 @@ export function ParlayWorkshops({
   }, [load]);
   const activeRow = rows?.find((row) => row.id === active);
   const openPools = pools.filter(
-    (p) => p.status === "open" && Date.parse(p.closeAt) > now,
+    (p) => isOpen(p,now),
   );
   const available = openPools.filter(
     (p) => !activeRow?.suggestions.some((s) => s.poolId === p.id),

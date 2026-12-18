@@ -205,7 +205,7 @@ async function rehearsal(role, viewport) {
     viewport,
     isMobile: viewport.width < 500,
     hasTouch: viewport.width < 500,
-    colorScheme: viewport.width < 500 ? "light" : "dark",
+    colorScheme: process.env.SLEDGE_QA_THEME ?? (viewport.width < 500 ? "light" : "dark"),
     permissions: ["clipboard-read", "clipboard-write"],
   });
   try {

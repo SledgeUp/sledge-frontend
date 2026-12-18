@@ -143,7 +143,7 @@ export function SharedParlays({
         <>
           <header className="shared-heading">
             <div>
-              <h2>Shared slips</h2>
+              <small className="race-kicker">Build together</small><h2>Shared slips</h2>
               <p>
                 Make picks with friends and split the cost of one parlay ticket.
               </p>
@@ -286,6 +286,25 @@ function Slip({
   const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState<Receipt | null>(null);
   const readSequence = useRef(0);
+  const updates=useRef<BroadcastChannel|null>(null);
+  const previous=useRef<SharedParlayWorkspace|null>(null);
+  const [edits,setEdits]=useState<string[]>([]);
+  useEffect(()=>{
+    const before=previous.current;
+    previous.current=workspace;
+    if(!workspace || !before || before.draft.id!==workspace.draft.id){setEdits([]);return;}
+    if(before.reviewNumber===workspace.reviewNumber && before.draft.revision===workspace.draft.revision)return;
+    const changed:string[]=[];
+    for(const owner of workspace.review?.owners??[]){
+      const from=before.review?.owners.find(o=>o.userId===owner.userId)?.share;
+      if(from && from!==owner.share)changed.push(nameOf(group,owner.userId)+" · "+amount(from)+" → "+amount(owner.share)+" test USDC");
+    }
+    for(const leg of workspace.parlay?.legs??[]){
+      const pick=(w:SharedParlayWorkspace)=>w.draft.picks.find(p=>p.marketId===String(leg.index))?.outcomeId??"empty";
+      if(pick(before)!==pick(workspace)) changed.push(leg.question+" · "+pick(before)+" → "+pick(workspace));
+    }
+    setEdits(changed);
+  },[workspace,group]);
   const inAction = useRef(false);
   const now = useNow(1000);
   const receiptKey = `sledge-shared-receipt:${profile.id}:${id}`;
@@ -302,9 +321,12 @@ function Slip({
   const refresh = useCallback(async () => {
     const sequence = ++readSequence.current;
     try {
-      const result = await request<SharedParlayWorkspace>(path);
+      const result = await request<SharedParlayWorkspace>(path,{signal:AbortSignal.timeout(12000)});
       if (sequence === readSequence.current) {
-        setWorkspace(result);
+        setWorkspace(current=>{
+          if(current?.draft.id===result.draft.id && (current.draft.revision>result.draft.revision || current.reviewNumber>result.reviewNumber && current.draft.revision===result.draft.revision))return current;
+          return result;
+        });
         setLoadError("");
       }
     } catch (e) {
@@ -330,11 +352,23 @@ function Slip({
   }, [group.id]);
   useEffect(() => {
     void refresh();
-    const interval = window.setInterval(() => {
-      if (!inAction.current && !document.hidden) void refresh();
-    }, 5000);
+    let reading=false;
+    const check=async()=>{
+      if(inAction.current||document.hidden||reading)return;
+      reading=true;
+      try{await refresh()}finally{reading=false}
+    };
+    const interval = window.setInterval(check, 12000);
+    window.addEventListener("focus",check);
+    document.addEventListener("visibilitychange",check);
+    const channel=typeof BroadcastChannel==="undefined"?null:new BroadcastChannel("sledge-ticket");
+    updates.current=channel;
+    if(channel)channel.onmessage=check;
     return () => {
       window.clearInterval(interval);
+      window.removeEventListener("focus",check);
+      document.removeEventListener("visibilitychange",check);
+      channel?.close();updates.current=null;
       readSequence.current++;
     };
   }, [refresh]);
@@ -370,6 +404,7 @@ function Slip({
     readSequence.current++;
     try {
       await fn();
+      updates.current?.postMessage("refresh");
       if (success) setNotice(success);
     } catch (e) {
       setError(operationNotice(e));
@@ -477,7 +512,8 @@ function Slip({
     activeWallets.find((l) => l.address === wallet.address)?.address ??
     activeWallets[0]?.address;
   const open = !!parlay?.canBuy && Date.parse(parlay.closeAt) > now;
-  const pendingOperation=!!parlay && recovery.hasPending(parlay.id);
+  const progress=workspace.progress;
+  const pendingOperation=progress?.next==="check" || (!!parlay && recovery.hasPending(parlay.id));
   const editable = open && !entryAddress && !pendingOperation && !!parlay?.legsVerified;
   const availableFriends = group.members.filter(
     (m) => !members.includes(m.userId),
@@ -512,6 +548,8 @@ function Slip({
       <button className="button small ghost" onClick={onBack}>
         ‹ Shared slips
       </button>
+      <div className="race-kicker">Build together · Ticket {id.slice(0,6)} · Version {draft.revision}</div>
+      {edits.length>0 && <div className="shared-notice" role="status"><strong>Ticket changed</strong>{edits.map((change,i)=><p key={i}>{change}</p>)}Review this version before paying.</div>}
       <header className="shared-heading">
         <div>
           <h2>{draft.name}</h2>
@@ -822,7 +860,18 @@ function Slip({
               </button>
             </section>
             <div className="shared-side">
-              <section className="shared-panel">
+              <section className="shared-panel ownership">
+                <div className="race-kicker">{ticket?.locked?(parlay.status==="final"?"Final result":"In play"):review?"Review & fund":"Pick together"}</div>
+                {review && <>
+                  <div className="lane-track" aria-hidden="true">{review.owners.map(o=><i key={o.userId} style={{flex:Number(o.share)}}/>)}</div>
+                  {progress && <p className="small">{amount(progress.funded)} of {amount(parlay.entryFee)} test USDC funded</p>}
+                  {myTerms && <p>Your share <b>{amount(myTerms.share)}</b> of {amount(parlay.entryFee)} · {parlay.mode==="perfect"?"All picks must hit":"Closest ticket wins"}</p>}
+                  {!ticket?.locked && <p className="small muted">Approval reserves no funds. If someone misses the cutoff, only confirmed contributions are refunded.</p>}
+                  <p className="small">Cutoff · {new Date(parlay.closeAt).toLocaleString()}</p>
+                  {!pendingOperation && progress?.next==="wait" && open && !ticket?.locked &&
+                    <p role="status">Waiting for {review.owners.filter(o=>!approvals[o.userId] || (ticket ? !ticket.owners.find(t=>t.wallet===approvals[o.userId])?.funded : o.userId===draft.ownerId)).map(o=>nameOf(group,o.userId)).join(", ")||"confirmation"}</p>}
+                  {pendingOperation && <p role="status">Checking your payment. No further signature needed.</p>}
+                </>}
                 <h3>
                   Co-owners{" "}
                   <small>
@@ -838,14 +887,14 @@ function Slip({
                       (o) => o.userId === userId,
                     )?.share;
                     return (
-                      <div className="shared-owner" key={userId}>
+                      <div className="shared-owner" key={userId} data-lane={review?.owners.findIndex(o=>o.userId===userId)}>
                         <div>
                           <strong>
                             {nameOf(group, userId)}
                             {userId === profile.id && " (you)"}
                           </strong>
                           <small>
-                            {row?.funded
+                            {progress?.owners.find(o=>o.userId===userId)?.state==="checking"?"Checking payment":row?.funded
                               ? "Share funded"
                               : approvals[userId]
                                 ? "Approved"
@@ -854,6 +903,7 @@ function Slip({
                                   : "Contributor"}
                             {share && ` · ${amount(share)} test USDC`}
                           </small>
+                          {row?.funded && row.payout!=null && (row.paid || row.payout==="0") && <div className="finish-receipt">Paid in {amount(row.share)} · Received {amount(row.payout)} · Net {BigInt(row.payout)>BigInt(row.share)?"+":BigInt(row.payout)<BigInt(row.share)?"−":""}{amount(BigInt(row.payout)>=BigInt(row.share)?BigInt(row.payout)-BigInt(row.share):BigInt(row.share)-BigInt(row.payout))}</div>}
                           {row?.payout != null && row.funded && (
                             <small>
                               {BigInt(row.payout) === 0n
@@ -942,7 +992,8 @@ function Slip({
                 )}
                 {isOwner && editable && (
                   <ShareEditor
-                    key={`${reviewNumber}:${members.join(",")}`}
+                    storageKey={["sledge:split",profile.id,id,draft.revision,reviewNumber].join(":")}
+                    key={[draft.revision,reviewNumber,...members].join(":")}
                     ids={members}
                     group={group}
                     fee={parlay.entryFee}
@@ -1055,6 +1106,7 @@ function Slip({
                       !selectedTicketOwner.funded)) && (
                     <>
                       <p className="small muted">
+                        <b>Pay with {short(myApproval)}. </b>
                         {workspace.canLaunch
                           ? "The creator pays first. Friends can then pay from this slip."
                           : "Pay before entries close. The ticket enters once every share is funded."}
@@ -1150,7 +1202,7 @@ function Slip({
                       : "Every share is funded. Follow the latest results here."}
                   </p>
                 )}
-                {ticket && parlay.status==="final" && <PersonalSettlements kind="parlay" resourceId={parlay.id} ticket={ticket.address} recipients={ticket.owners.map(owner=>owner.wallet)}/>}
+                {ticket && parlay.status==="final" && <PersonalSettlements kind="parlay" resourceId={parlay.id} ticket={ticket.address} recipients={ticket.owners.filter(owner=>owner.mine).map(owner=>owner.wallet)}/>}
                 {ticket && (
                   <a
                     className="button small"
@@ -1188,6 +1240,7 @@ function Slip({
 }
 
 function ShareEditor({
+  storageKey,
   ids,
   group,
   fee,
@@ -1196,14 +1249,19 @@ function ShareEditor({
   onReview,
 }: {
   ids: string[];
+  storageKey:string;
   group: GroupDetail;
   fee: string;
   existing?: { userId: string; share: string }[];
   disabled: boolean;
   onReview: (shares: { userId: string; share: string }[]) => void;
 }) {
-  const [amounts, setAmounts] = useState(() =>
-    Object.fromEntries(
+  const [amounts, setAmounts] = useState<Record<string,string>>(() =>{
+    try {
+      const saved=JSON.parse(sessionStorage.getItem(storageKey)||"null");
+      if(saved && Object.keys(saved).length===ids.length && ids.every(id=>typeof saved[id]==="string"))return saved;
+    }catch{/* Storage is optional. */}
+    return Object.fromEntries(
       ids.map((id, i) => {
         const price = BigInt(fee),
           count = BigInt(ids.length);
@@ -1215,8 +1273,8 @@ function ShareEditor({
           ).replaceAll(",", ""),
         ];
       }),
-    ),
-  );
+    );
+  });
   const shares = ids.map((userId) => {
     try {
       return { userId, share: parseMoney(amounts[userId] ?? "").toString() };
@@ -1236,6 +1294,16 @@ function ShareEditor({
         if (valid && !disabled) onReview(shares);
       }}
     >
+      {ids.length===2 && <label className="split-input">
+        <span>Adjust the split</span>
+        <input type="range" min="1" max="99" disabled={disabled} value={Math.round(Number(shares[0]?.share||0)*100/Number(fee))}
+          onChange={e=>{
+            const first=BigInt(fee)*BigInt(e.target.value)/100n;
+            const next={[ids[0]!]:amount(first).replaceAll(",",""),[ids[1]!]:amount(BigInt(fee)-first).replaceAll(",","")};
+            setAmounts(next);
+            try{sessionStorage.setItem(storageKey,JSON.stringify(next))}catch{/* optional */}
+          }}/>
+      </label>}
       {ids.map((id) => (
         <label key={id}>
           <span>{nameOf(group, id)}’s share</span>
@@ -1244,7 +1312,18 @@ function ShareEditor({
             value={amounts[id] ?? ""}
             disabled={disabled}
             onChange={(e) =>
-              setAmounts((old) => ({ ...old, [id]: e.target.value }))
+              {
+                const next={...amounts,[id]:e.target.value};
+                const other=ids.find(other=>other!==id);
+                if(ids.length===2 && other){
+                  try{
+                    const rest=BigInt(fee)-parseMoney(e.target.value);
+                    next[other]=rest>0n?amount(rest).replaceAll(",",""):"0";
+                  }catch{next[other]=""}
+                }
+                setAmounts(next);
+                try{sessionStorage.setItem(storageKey,JSON.stringify(next))}catch{/* optional */}
+              }
             }
             required
           />

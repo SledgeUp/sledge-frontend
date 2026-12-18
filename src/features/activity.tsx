@@ -157,7 +157,7 @@ export function useActivity(accountId: string | null, visible: boolean) {
   };
 }
 
-function targetHref(target: ActivityTarget): string | null {
+export function targetHref(target: ActivityTarget): string | null {
   switch (target.kind) {
     case "group":
       return "/app#/g/" + target.groupId + "/matchdays";

@@ -135,7 +135,7 @@ async function scenario(width, theme, fallback = false) {
     viewport: { width, height: 850 },
     hasTouch: width < 500,
     isMobile: width < 500,
-    colorScheme: theme,
+    colorScheme: process.env.SLEDGE_QA_THEME ?? (theme),
   });
   p.on("pageerror", (e) => errors.push(e.message));
   await p.context().addCookies([

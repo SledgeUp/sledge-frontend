@@ -39,7 +39,7 @@ async function run(width) {
   const requests = [], errors = [];
   const context = await browser.newContext({
     viewport: { width, height: width > 600 ? 900 : 780 }, isMobile: width < 500, hasTouch: width < 500,
-    colorScheme: width === 390 ? "light" : "dark",
+    colorScheme: process.env.SLEDGE_QA_THEME ?? (width === 390 ? "light" : "dark"),
   });
   try {
     await context.addCookies([{ url: origin, name: "vertigo-consumer-auth",

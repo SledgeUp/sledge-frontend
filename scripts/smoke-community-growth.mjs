@@ -214,7 +214,7 @@ async function run(width, theme) {
     viewport: { width, height: width > 600 ? 900 : 844 },
     isMobile: width < 500,
     hasTouch: width < 500,
-    colorScheme: theme,
+    colorScheme: process.env.SLEDGE_QA_THEME ?? (theme),
     permissions: ["clipboard-read", "clipboard-write"],
     acceptDownloads: true,
   });
@@ -413,6 +413,7 @@ async function run(width, theme) {
       if (path === "/parlays/" + parlayId) return reply(parlay);
       if (path.endsWith("/messages"))
         return reply({ messages: [], removed: [], cursor: 0, canPost: true });
+      if (path.endsWith("/rematch")) return reply(null);
       if (path.endsWith("/calls")) return reply({ shared: [], eligible: [] });
       if (path.endsWith("/score")) return reply(null);
       if (path === "/resolution/fixtures")
@@ -571,6 +572,8 @@ async function run(width, theme) {
     await receipt.getByText("Share result card", { exact: true }).click();
     const card = receipt.locator(".share-card");
     assert.equal(await card.getByText("My call: YES").count(), 0);
+    assert.equal(await card.locator(".share-card-preview").getByText(receipts[0].question).count(),0);
+    await card.getByRole("checkbox",{name:/Include question/}).check();
     await card.getByRole("checkbox", { name: /Include my pick/ }).check();
     await card.getByText("My call: YES", { exact: true }).waitFor();
     await snap("share");

@@ -164,7 +164,7 @@ const readFeed = (actor) => {
 async function person(actor, width, theme) {
   const context = await browser.newContext({
     viewport: { width, height: 900 },
-    colorScheme: theme,
+    colorScheme: process.env.SLEDGE_QA_THEME ?? (theme),
   });
   const user = {
     id: actor.id,

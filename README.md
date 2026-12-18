@@ -91,7 +91,7 @@ The hosted workspace becomes writable after the backend's additive `markets_0004
 
 ### Transaction recovery and operations QA
 
-The frontend uses the agreed v1 [operations API contract](https://github.com/SledgeUp/sledge-backend/blob/7c1435401e3a5fb46db0f217a3080c5694f66f4f/docs/OPERATIONS_API.md) from backend PR #10. The dependency is pinned so the UI and fixtures evolve together.
+The frontend uses the agreed v1 [operations API contract](https://github.com/SledgeUp/sledge-backend/blob/258d29e8c0cfe6160dfba48241e255a100a0e1fd/docs/OPERATIONS_API.md) from backend PR #10. The dependency is pinned so the UI and fixtures evolve together.
 
 - Activity restores waiting operations from the server and reconciles by operation ID. The same prepared transaction can reopen in its original wallet; only a server-confirmed failed or expired operation may be prepared again.
 - Shared Slips shows the funding lock, pending payments and each co-owner's settlement records. My Predictions shows the viewer's own payouts and refunds.
@@ -152,3 +152,13 @@ Use the local fixture configuration above, start the build on port 3319, and run
 Open **Results & rankings** in a Matchday to see the recap or save its image. Hosts can run the Matchday back and review each market before publishing it. **Competitions** tracks selected Matchdays on one leaderboard, and recurring templates can schedule several rounds into it. In **Parlay proposals**, members suggest existing pools and a host turns the selected legs into a contest for Shared Slips. **Account → Operator tools** shows aggregate pilot journeys.
 
 Run the extended `scripts/smoke-run-it-back.mjs` check using the local fixture configuration above. It covers desktop and mobile, recap export, wallet-signed rematches, retrying the association after reload, recurring rounds, and publishing a proposal into Shared Slips. Hosted QA is deferred.
+
+## Photo Finish
+
+Use the backend contract revision pinned in package.json. Deploy the API first. These changes read existing tables and require no new migration. The public feed provides an as-of timestamp, and the client's exclusive cutoff hides entries even between reads. Public pool page previews and Solana Actions require a confirmed public group pool. Revoking access cannot recall an already exported image or change public chain history.
+
+The example ticket on the homepage uses two hypothetical owners and a 10 test USDC ticket. Its winning scenario assumes a zero-fee pot of 20 with only one perfect ticket. The linked devnet receipts farther down the page are separate examples. Approval, a confirmed contribution, a locked ticket, a final outcome and a confirmed claim are separate states.
+
+For local QA, use the fixture build and localnet values described above. Set UI_ORIGIN to your loopback URL and BROWSER to a Chromium executable if needed. Run `node scripts/smoke-photo-finish.mjs`. Set SHOTS to an existing directory to capture screenshots. This sweep covers the landing example, Explore, predictions, discovery, stats, status, legal pages and pool fallback at 320, 390, 768 and 1440 pixels in both themes. The Explore case includes a stale open status, a cutoff on focus, and closed results. The signed-in browser scripts also accept SLEDGE_QA_THEME set to light or dark to repeat the same journey in each theme.
+
+Before release, confirm a real two-wallet split including dismissal, approval refresh, different wallets paying, an incomplete entry, a confirmed payout and a refund. Check the live status feed against the operator dashboard. Never use fixture data as live settlement evidence.

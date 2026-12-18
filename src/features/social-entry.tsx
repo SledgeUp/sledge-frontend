@@ -6,7 +6,8 @@ import {
   type ExplorePool,
   type ExploreParlay,
 } from "@vertigo/consumer-contracts";
-import { money } from "./sledge";
+import { money, useNow } from "./sledge";
+import {isOpen} from "../lib/open-pool";
 import { SledgeMark } from "./rally-logo";
 import type { SocialEntry } from "../lib/social-entry";
 import "../app/matchday.css";
@@ -83,6 +84,7 @@ export function SocialEntryScreen({
       active = false;
     };
   }, [entry.kind, lookup, joined, reload]);
+  const now=useNow();
   const pool = preview?.pool,
     parlay = preview?.parlay;
   const target = entry.kind === "invite" ? entry.destination?.kind : entry.kind;
@@ -133,7 +135,7 @@ export function SocialEntryScreen({
                 <span>{pool.groupName}</span>
                 <span>{pool.yesPeople + pool.noPeople} entries</span>
               </div>
-              <div className="entry-sides">
+              {isOpen(pool, now) && <div className="entry-sides">
                 {(["yes", "no"] as const).map((s) => (
                   <button
                     key={s}
@@ -150,10 +152,9 @@ export function SocialEntryScreen({
                     </span>
                   </button>
                 ))}
-              </div>
+              </div>}
               <small>
-                Entries close {new Date(pool.closeAt).toLocaleString()}. Stake
-                share changes as friends enter.
+                {isOpen(pool,now)?"Entries close "+new Date(pool.closeAt).toLocaleString()+". Stake share changes as friends enter.":"Entries closed. Open the prediction to check its result."}
               </small>
             </div>
           )}
@@ -163,12 +164,13 @@ export function SocialEntryScreen({
                 {parlay.legCount} picks · {money(parlay.entryFee)} test USDC per
                 ticket
               </b>
-              <small>Enter on your own or share a ticket with friends.</small>
+              <small>{isOpen(parlay,now)?"Enter solo or share a ticket by "+new Date(parlay.closeAt).toLocaleString()+".":"Entries closed. Open the parlay to review the result."}</small>
             </div>
           )}
           {(failure || error) && (
             <p className="entry-error" role="alert">
               {failure || error}
+              {entry.kind==="invite" && <span> If this invitation has expired, ask the person who sent it for a new link.</span>}
             </p>
           )}
           {!preview && !failure && (

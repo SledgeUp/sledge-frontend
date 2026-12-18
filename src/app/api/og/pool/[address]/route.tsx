@@ -53,6 +53,6 @@ export async function GET(_req: Request, { params }: { params: Promise<{ address
         </div>
       </div>
     ),
-    { width: 800, height: 800, headers: { "cache-control": "public, max-age=30" } },
+    { width: 800, height: 800, headers: { "cache-control": "private, no-store" } },
   );
 }

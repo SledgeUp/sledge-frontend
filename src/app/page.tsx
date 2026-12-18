@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import type { ExploreFeed, ExplorePool } from "@vertigo/consumer-contracts";
+import type { ExploreFeed } from "@vertigo/consumer-contracts";
 import { API_URL, type ScopedPublicStats } from "../lib/backend";
 import { CricketJump } from "../features/cricket-jump";
-import { CrowdRipple } from "../features/crowd-ripple";
+import { PublicBoard } from "../features/public-board";
 import { LandingForward } from "../features/landing-forward";
 import { InterfaceIcon } from "../features/interface-icon";
 import { SledgeLogo } from "../features/rally-logo";
@@ -12,7 +12,7 @@ import { TicketExample } from "../features/ticket-example";
 import { DOCS_URL } from "../lib/docs-url";
 import "./landing.css";
 
-export const revalidate = 60;
+
 export const metadata: Metadata = {
   title: "Sledge · Social prediction markets on Solana",
   description:
@@ -21,7 +21,7 @@ export const metadata: Metadata = {
 
 async function read<T>(path: string): Promise<T | null> {
   try {
-    const res = await fetch(`${API_URL}/api/v1${path}`, { next: { revalidate: 60 } });
+    const res = await fetch(`${API_URL}/api/v1${path}`, { cache:"no-store", signal: AbortSignal.timeout(3500) });
     if (!res.ok) return null;
     const body = (await res.json()) as { ok: boolean; data?: T };
     return body.ok && body.data ? body.data : null;
@@ -33,12 +33,6 @@ async function read<T>(path: string): Promise<T | null> {
 const usdc = (minor: string | bigint, digits = 0) => {
   const v = Number(BigInt(minor)) / 1_000_000;
   return v.toLocaleString("en-US", { maximumFractionDigits: digits, minimumFractionDigits: digits });
-};
-const closesIn = (closeAt: string, now: number) => {
-  const mins = Math.max(0, Math.round((Date.parse(closeAt) - now) / 60_000));
-  if (mins < 60) return `${mins}m`;
-  if (mins < 48 * 60) return `${Math.round(mins / 60)}h`;
-  return `${Math.round(mins / 1440)}d`;
 };
 const PROGRAM = "6r2eQFQed2DD9PzfgQ3cf5SUkQC5JS4tsfgLw1xkaQR3";
 const short = (s: string) => `${s.slice(0, 4)}…${s.slice(-4)}`;
@@ -53,27 +47,7 @@ function Headline({ as: Tag = "h2", lead, rest, id }: { as?: "h1" | "h2"; lead: 
   return <Tag id={id} className="lp-head">{lead}{rest && <> <span className="lp-dim">{rest}</span></>}</Tag>;
 }
 
-function PoolRow({ pool, now }: { pool: ExplorePool; now: number }) {
-  const yes = BigInt(pool.yesTotal);
-  const no = BigInt(pool.noTotal);
-  const total = yes + no;
-  const pct = total > 0n ? Number((yes * 100n) / total) : null;
-  return (
-    <tr>
-      <th scope="row">
-        <a href={`/app#pool=${pool.address}`}>{pool.question}</a>
-        <small>{pool.groupName} · {pool.category}</small>
-      </th>
-      <td className="lp-num">{pct === null ? <span className="lp-muted">no stakes</span> : `${pct}%`}</td>
-      <td className="lp-split-cell" aria-label={pct === null ? "No stakes yet" : `Yes ${pct}%, No ${100 - pct}%`}>
-        <span className={"lp-split" + (pct === null ? " empty" : "")}><i style={{ width: `${pct ?? 0}%` }} /></span>
-      </td>
-      <td className="lp-num">{usdc(total, 2)}</td>
-      <td className="lp-num lp-muted">{pool.yesPeople + pool.noPeople}</td>
-      <td className="lp-num lp-muted">{closesIn(pool.closeAt, now)}</td>
-    </tr>
-  );
-}
+
 
 const steps = [
   ["Ask a question", "Choose who can join, when entries close and what will decide the result.", "closes Sat 14:00 UTC"],
@@ -104,13 +78,6 @@ const sources = [
 
 export default async function Landing() {
   const [stats, explore] = await Promise.all([read<ScopedPublicStats>("/stats"), read<ExploreFeed>("/explore")]);
-  // Revalidated every 60 s, so "closes in" is at most a minute stale.
-  const now = Date.now();
-  const open = (explore?.pools ?? []).filter((p) => p.status === "open" && Date.parse(p.closeAt) > now);
-  const markets = [...open]
-    .sort((a, b) => Number(BigInt(b.yesTotal) + BigInt(b.noTotal) - (BigInt(a.yesTotal) + BigInt(a.noTotal))))
-    .slice(0, 6);
-  const live = (explore?.live ?? []).filter((m) => m.status === "live").length;
   return (
     <div className="lp">
       <LandingForward />
@@ -124,7 +91,7 @@ export default async function Landing() {
             <a href="#tickets">Shared tickets</a>
             <a href="#how">How it works</a>
             <a href="#features">Features</a>
-            <a href="#open">Open source</a>
+            <a href="/status">Status</a>
           </nav>
           <div className="lp-nav-actions">
             <a className="lp-docs" href={DOCS_URL} target="_blank" rel="noopener noreferrer">Docs</a>
@@ -136,43 +103,19 @@ export default async function Landing() {
 
       <main className="lp-frame lp-rails">
         <section className="lp-hero" aria-labelledby="hero-heading">
-          <CrowdRipple />
-          <a className="lp-badge" href="/stats">
-            <span className="lp-pulse" aria-hidden="true" />
-            <span><b>Live on Solana devnet</b>{stats?.scope === "standard-pools-and-parlays" && <small>{stats.pools.toLocaleString("en-US")} standard pools · {usdc(stats.volume)} test USDC staked</small>}</span>
-          </a>
-          <h1 className="lp-head" id="hero-heading">{rallyTagline}</h1>
-          <p className="lp-lede">Create prediction pools for your group chat. Back a side on your own, or put several picks on one ticket and split the winnings with friends.</p>
-          <div className="lp-cta">
-            <a className="lp-button lp-primary lp-big" href="/app#/explore">Explore pools</a>
-            <a className="lp-button lp-ghost lp-big" href="#how"><span className="lp-play" aria-hidden="true" />How it works</a>
+          <div className="starting-line">
+            <a href="/stats" className="race-kicker"><i/> Solana devnet · View stats ↗</a>
+            <h1 id="hero-heading">{rallyTagline}</h1>
+            <p>Make a call together. Choose your picks, split one ticket and get your share if you win.</p>
+            <div className="lp-cta">
+              <a className="lp-button lp-primary lp-big" href="/app#/explore">Explore pools ↗</a>
+              <a className="lp-button lp-ghost lp-big" href="#how">How it works</a>
+            </div>
+            <small>Test USDC only · Sledge covers network fees</small>
           </div>
-          <p className="lp-note">Play with test USDC. Network fees are covered.</p>
+          <TicketExample />
         </section>
-
-        <section className="lp-board" id="pools" aria-labelledby="pools-heading">
-          <header>
-            <div>
-              <h2 id="pools-heading">Open pools by stake</h2>
-              <p>{open.length} open{live > 0 && <> · {live} live match {live === 1 ? "room" : "rooms"}</>} · Yes chance, pot and close time · pick a question to back a side</p>
-            </div>
-            <a className="lp-button lp-ghost" href="/app#/explore">All pools</a>
-          </header>
-          {markets.length ? (
-            <div className="lp-table-wrap">
-              <table className="lp-table">
-                <thead>
-                  <tr><th scope="col">Question</th><th scope="col" className="lp-num">Yes chance</th><th scope="col">Stake split</th><th scope="col" className="lp-num">Pot (test USDC)</th><th scope="col" className="lp-num">Stakers</th><th scope="col" className="lp-num">Closes in</th></tr>
-                </thead>
-                <tbody>{markets.map((p) => <PoolRow key={p.id} pool={p} now={now} />)}</tbody>
-              </table>
-            </div>
-          ) : (
-            <p className="lp-empty">{explore ? "There are no public pools open for entries right now." : "The live pool list is temporarily unavailable."} <a href="/app#/explore">Open Explore</a></p>
-          )}
-          <p className="lp-fine">Yes chance is the Yes side’s share of the pot. Winners split the losing side in proportion to their stake.</p>
-        </section>
-
+        <PublicBoard initial={explore}/>
         {stats?.scope === "standard-pools-and-parlays" && (
           <section className="lp-stats" aria-label="Live on Solana devnet">
             <div><b>{stats.pools.toLocaleString("en-US")}</b><span>standard pools created</span></div>
@@ -198,7 +141,7 @@ export default async function Landing() {
               ))}
             </div>
           </div>
-          <TicketExample />
+          <div className="story-photo" role="img" aria-label="Friends watching a match together"/>
         </section>
 
         <Rule />

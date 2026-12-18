@@ -541,7 +541,7 @@ function ParlaySheet({
     return (sum ?? 0n) + mine.reduce((a, o) => a + BigInt(o.payout ?? "0"), 0n);
   }, null);
   const myStake = myTickets.reduce((a, t) => a + t.owners.filter((o) => o.mine && o.funded).reduce((b, o) => b + BigInt(o.share), 0n), 0n);
-  const share = encodeURIComponent(`${parlay.title}: ${parlay.legs.length} legs on Sledge. Pick every leg: ${parlay.shareUrl}`);
+  const share = encodeURIComponent(`Open this shared ticket on Sledge · ${parlay.shareUrl}`);
   return (
     <SledgeSheet className={"market-screen market-photo" + photoClass(eventPhoto([parlay.title, ...parlay.legs.map((l) => `${l.question} ${l.criteria}`)].join(" ")))} title="Parlay" onClose={onClose} error={error} busy={busy}>
       <div className="market-layout parlay-layout"><section className="market-heading">
@@ -935,7 +935,7 @@ function TicketCard({ ticket, parlay, profile, busy, onFund }: { ticket: MarketT
 
 // ------------------------------------------------------------------ receipts
 
-export function SledgeParlayReceipts() {
+export function SledgeParlayReceipts({filter="All"}:{filter?:"All"|"In play"|"Finished"}) {
   const [rows, setRows] = useState<MarketParlayReceipt[] | null>(null);
   const [error, setError] = useState("");
   const load = useCallback(async () => {
@@ -948,6 +948,7 @@ export function SledgeParlayReceipts() {
     }
   }, []);
   useEffect(() => { void load(); }, [load]);
+  const visible=rows?.filter(row=>filter==="All" || (filter==="Finished")===(row.status==="final"));
   if (!solanaConfigured) return null;
   return (
     <section className="subsection sledge-section">
@@ -955,7 +956,8 @@ export function SledgeParlayReceipts() {
       {error && <div className="feed-feedback" role="alert"><p>{error}</p><button className="button small" onClick={() => void load()}>Retry receipts</button></div>}
       {!rows && !error && <p className="small muted" role="status">Loading ticket receipts…</p>}
       {rows && !rows.length && <p className="small muted">No tickets yet. Open a group and pick a parlay.</p>}
-      {rows?.map((r) => (
+      {rows && rows.length>0 && !visible?.length && <p className="small muted">No receipts in this view.</p>}
+      {visible?.map((r) => (
         <details className="practice-receipt" key={r.id}>
           <summary>
           <div>
@@ -968,6 +970,7 @@ export function SledgeParlayReceipts() {
             <span className="badge">Solana receipt</span>
           </summary>
           <div className="receipt-actions">
+            <time className="small muted" dateTime={r.createdAt}>Entered · {new Date(r.createdAt).toLocaleString()}</time>
             <a className="button ghost" href={r.explorerUrl} target="_blank" rel="noreferrer">
               View ticket transaction
             </a>

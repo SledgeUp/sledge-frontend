@@ -1,4 +1,5 @@
 "use client";
+import {isOpen as open} from "../lib/open-pool";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   request,
@@ -80,8 +81,6 @@ const scoreStatus = (s: string) =>
   )[s] ?? s.replace(/_/g, " ");
 const sportName = (s: Matchday["sport"]) =>
   s === "football" ? "Football" : s === "cricket" ? "Cricket" : "Custom event";
-const open = (p: { status: string; closeAt: string }, now: number) =>
-  p.status === "open" && Date.parse(p.closeAt) > now;
 const belongs = (p: { groupId: string }, group: string) => p.groupId === group;
 const canManage = (g: GroupDetail) => g.role === "owner" || g.role === "host";
 

@@ -1,16 +1,32 @@
 import type { Metadata } from "next";
-import { IBM_Plex_Mono, Inter, Space_Grotesk } from "next/font/google";
+import localFont from "next/font/local";
 import { rallyTagline } from "../lib/rally";
 import { restoreTheme } from "../lib/theme";
 import "./globals.css";
 import "./shell.css";
 import "./product.css";
-import "./mono.css";
-import "./account.css";
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-sans", display: "swap" });
-const display = Space_Grotesk({ subsets: ["latin"], variable: "--font-display", display: "swap" });
-const mono = IBM_Plex_Mono({ subsets: ["latin"], weight: ["400", "500"], variable: "--font-mono", display: "swap" });
+import "./account.css";
+import "./photo-finish.css";
+
+const sans = localFont({
+  src: [
+    { path: "./fonts/dm-sans-latin-500-normal.woff2", weight: "400 599" },
+    { path: "./fonts/dm-sans-latin-800-normal.woff2", weight: "600 900" },
+  ],
+  variable: "--font-sans",
+  display: "swap",
+});
+const display = localFont({
+  src: "./fonts/anton-latin-400-normal.woff2",
+  variable: "--font-race",
+  display: "swap",
+});
+const mono = localFont({
+  src: "./fonts/space-mono-latin-700-normal.woff2",
+  variable: "--font-mono",
+  display: "swap",
+});
 export const metadata: Metadata = {
   metadataBase: new URL("https://sledge.live"),
   title: "Sledge",
@@ -18,7 +34,7 @@ export const metadata: Metadata = {
   twitter: { card: "summary_large_image", site: "@Sledge_Live" },
   description: `${rallyTagline} Create a pool, back a side, or share a ticket with friends on Solana devnet.`,
   referrer: "no-referrer",
-  robots:{index:false,follow:false},
+  robots: { index: false, follow: false },
 };
 export default function RootLayout({
   children,
@@ -26,8 +42,14 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={`${inter.variable} ${display.variable} ${mono.variable}`} suppressHydrationWarning>
-      <head><script dangerouslySetInnerHTML={{ __html: restoreTheme }} /></head>
+    <html
+      lang="en"
+      className={`${sans.variable} ${display.variable} ${mono.variable}`}
+      suppressHydrationWarning
+    >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: restoreTheme }} />
+      </head>
       <body>{children}</body>
     </html>
   );
