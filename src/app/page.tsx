@@ -88,7 +88,7 @@ export default async function Landing() {
           </a>
           <nav className="lp-links" aria-label="Sections">
             <a href="#pools">Open pools</a>
-            <a href="#tickets">Shared tickets</a>
+            <a href="#tickets">Shared parlays</a>
             <a href="#how">How it works</a>
             <a href="#features">Features</a>
             <a href="/status">Status</a>
@@ -103,17 +103,36 @@ export default async function Landing() {
 
       <main className="lp-frame lp-rails">
         <section className="lp-hero" aria-labelledby="hero-heading">
-          <div className="starting-line">
-            <a href="/stats" className="race-kicker"><i/> Solana devnet · View stats ↗</a>
-            <h1 id="hero-heading">{rallyTagline}</h1>
-            <p>Make a call together. Choose your picks, split one ticket and get your share if you win.</p>
-            <div className="lp-cta">
-              <a className="lp-button lp-primary lp-big" href="/app#/explore">Explore pools ↗</a>
-              <a className="lp-button lp-ghost lp-big" href="#how">How it works</a>
+          <header className="thread-room-head">
+            <div><strong>The Sunday Club</strong><span>India v Sri Lanka</span></div>
+            <span className="thread-sample">Example room</span>
+          </header>
+          <div className="thread-conversation">
+            <div className="starting-line">
+              <h1 id="hero-heading">{rallyTagline}</h1>
+              <p>Start with a question in the group chat. Make your picks, build a shared parlay and split the ticket with friends.</p>
+              <div className="lp-cta">
+                <a className="lp-button lp-primary lp-big" href="/app#/explore">Explore pools</a>
+                <a className="lp-button lp-ghost lp-big" href="#tickets">Try the split</a>
+              </div>
             </div>
-            <small>Test USDC only · Sledge covers network fees</small>
+            <ol className="thread-messages" aria-label="Example group conversation">
+              <li><span className="thread-avatar" aria-hidden="true">M</span><div><b>Mira</b><p>India to win. Anyone in for a double?</p></div></li>
+              <li><span className="thread-avatar" aria-hidden="true">Y</span><div><b>You</b><p>I’m in. Add 10 or more sixes. I’ll take 60%.</p></div></li>
+            </ol>
           </div>
-          <TicketExample />
+          <aside className="thread-hero-side" aria-label="Shared ticket from the example room">
+            <div className="thread-sample-ticket">
+              <h2>India v Sri Lanka double</h2>
+              <ol><li>India to win <b>Yes</b></li><li>10 or more sixes <b>Yes</b></li></ol>
+              <div className="duet-owners" data-pair="true">
+                <div><span>You</span><strong>60%</strong></div>
+                <div><span>Mira</span><strong>40%</strong></div>
+              </div>
+              <p>10 test USDC entry. Both picks must hit.</p>
+              <a href="#tickets">Review the split</a>
+            </div>
+          </aside>
         </section>
         <PublicBoard initial={explore}/>
         {stats?.scope === "standard-pools-and-parlays" && (
@@ -127,21 +146,23 @@ export default async function Landing() {
         )}
 
         <Rule />
-        <section className="lp-section lp-split-story" id="tickets" aria-labelledby="tickets-heading">
-          <div>
-            <p className="lp-eyebrow">Shared tickets</p>
-            <Headline id="tickets-heading" lead="One ticket." rest="Two owners." />
-            <p className="lp-copy">Pick the results together. Each friend pays their share before entries close. If your ticket wins, each wallet gets its share automatically.</p>
-            <p className="lp-copy lp-small">See both payouts from a shared ticket on devnet. Each owner received 5 test USDC.</p>
+        <section className="lp-section thread-parlays" id="tickets" aria-labelledby="tickets-heading">
+          <Headline id="tickets-heading" lead="Build a parlay together." />
+          <div className="thread-definitions">
+            <div><h3>Live shared parlay</h3><p>Start with a blank slip and have each friend bring a pick. Mira takes India to win, and you add 10 or more sixes. Together those picks form a parlay.</p></div>
+            <div><h3>Shared ticket</h3><p>Decide who owns what before either of you pays. If you fund 60% of the ticket, you receive 60% of any payout.</p></div>
+          </div>
+          <TicketExample />
+          <div className="thread-proof">
+            <p>Both owners received 5 test USDC in this separate devnet example.</p>
             <div className="lp-chips">
               {receipts.map((signature, index) => (
                 <a key={signature} className="lp-chip" href={`https://explorer.solana.com/tx/${signature}?cluster=devnet`} target="_blank" rel="noopener noreferrer">
-                  {index ? "friend" : "host"} receipt {short(signature)} ↗
+                  {index ? "Friend" : "Host"} payout {short(signature)}
                 </a>
               ))}
             </div>
           </div>
-          <div className="story-photo" role="img" aria-label="Friends watching a match together"/>
         </section>
 
         <Rule />

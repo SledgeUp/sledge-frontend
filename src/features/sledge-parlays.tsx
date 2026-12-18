@@ -904,16 +904,16 @@ function TicketCard({ ticket, parlay, profile, busy, onFund }: { ticket: MarketT
           );
         })}
       </div>
-      <p className="small muted">
-        {ticket.owners.map((o, i) => (
-          <span key={o.wallet}>
-            {i > 0 && " · "}
-            {o.mine ? `${profile.displayName} (you)` : o.label} {money(o.share)}
-            {o.funded ? " ✓" : " · unpaid"}
-            {o.payout !== null && BigInt(o.payout) > 0n && <b> → {money(o.payout)}</b>}
-          </span>
+      <div className="duet-owners" data-pair={ticket.owners.length === 2}>
+        {ticket.owners.map((owner) => (
+          <div key={owner.wallet}>
+            <b>{owner.mine ? `${profile.displayName} (you)` : owner.label}</b>
+            <strong>{money(owner.share)}</strong>
+            <small>{owner.funded ? "Share funded" : "Awaiting payment"}</small>
+            {owner.payout !== null && BigInt(owner.payout) > 0n && <small>Payout · {money(owner.payout)}</small>}
+          </div>
         ))}
-      </p>
+      </div>
       {ticket.mine && ticket.locked && (
         <ShareCard card={{
           title: parlay.title, label: parlay.legs.length+"-leg ticket",

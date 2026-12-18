@@ -7,7 +7,8 @@ import "./shell.css";
 import "./product.css";
 
 import "./account.css";
-import "./photo-finish.css";
+import "./mono.css";
+import "./thread.css";
 
 const sans = localFont({
   src: [
@@ -15,11 +16,6 @@ const sans = localFont({
     { path: "./fonts/dm-sans-latin-800-normal.woff2", weight: "600 900" },
   ],
   variable: "--font-sans",
-  display: "swap",
-});
-const display = localFont({
-  src: "./fonts/anton-latin-400-normal.woff2",
-  variable: "--font-race",
   display: "swap",
 });
 const mono = localFont({
@@ -44,7 +40,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${sans.variable} ${display.variable} ${mono.variable}`}
+      className={`${sans.variable} ${mono.variable}`}
       suppressHydrationWarning
     >
       <head>

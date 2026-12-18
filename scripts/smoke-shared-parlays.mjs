@@ -385,6 +385,17 @@ async function person(actor, width, theme) {
         streams: [],
         scores: [],
       });
+    if (path === `/groups/${groupId}/messages`) {
+      const embed = { ...summary, kind: "parlay", creatorName: host.displayName };
+      return reply({
+        messages: [{
+          id: parlayId, seq: 1, groupId, roomId: null, kind: "parlay",
+          author: null, body: "A parlay was opened.", refId: parlayId, embed,
+          createdAt: new Date().toISOString(), canDelete: false,
+        }],
+        removed: [], cursor: 1, canPost: true,
+      });
+    }
     if (path === `/groups/${groupId}/drafts`)
       return reply(
         created && (actor === host || draft.collaboratorIds.includes(actor.id))
@@ -556,6 +567,15 @@ try {
   const { page: a } = await person(host, 1280, "dark");
   const { page: b } = await person(friend, 390, "light");
   const slips = `${origin}/app#/g/${groupId}/slips`;
+  const conversation = `${origin}/app#/g/${groupId}/general`;
+  await Promise.all([a.goto(conversation), b.goto(conversation)]);
+  const rail = a.getByRole("complementary", { name: "Picks in this conversation" });
+  await rail.getByRole("button", { name: /Weekend match/ }).waitFor();
+  await b.getByRole("log").getByText("Weekend match", { exact: true }).waitFor();
+  assert.equal(await b.getByRole("complementary", { name: "Picks in this conversation" }).isVisible(), false);
+  assert.equal(await b.evaluate(() => document.documentElement.scrollWidth), 390);
+  await rail.getByRole("button", { name: /Weekend match/ }).click();
+  await a.waitForURL(`**/g/${groupId}/parlays`);
   await a.goto(slips);
   const area = (p) =>
     p.getByRole("region", { name: "Collaborative parlay workspace" });
@@ -603,6 +623,13 @@ try {
     .getByRole("button", { name: /Approve 4.00/ })
     .click();
   await area(a).getByText("2 of 2 approved").waitFor();
+  for (const page of [a, b]) {
+    const owners = area(page).locator('.duet-owners[data-pair="true"] .shared-owner');
+    await owners.first().getByText("Elena", { exact: false }).waitFor();
+    assert.equal(await owners.count(), 2);
+    const boxes = await Promise.all([owners.first().boundingBox(), owners.last().boundingBox()]);
+    assert.equal(boxes[0].y, boxes[1].y, "Both owners should sit side by side");
+  }
   assert.equal(fundMask, 0, "Approval must not broadcast payment");
   await area(a)
     .getByRole("button", { name: "Connect wallet", exact: true })

@@ -878,62 +878,64 @@ function Slip({
                     {review?.owners.length ?? members.length}/{parlay.maxTeam}
                   </small>
                 </h3>
-                {(review?.owners.map((o) => o.userId) ?? members).map(
-                  (userId) => {
-                    const row = ticket?.owners.find(
-                      (o) => o.wallet === approvals[userId],
-                    );
-                    const share = review?.owners.find(
-                      (o) => o.userId === userId,
-                    )?.share;
-                    return (
-                      <div className="shared-owner" key={userId} data-lane={review?.owners.findIndex(o=>o.userId===userId)}>
-                        <div>
-                          <strong>
-                            {nameOf(group, userId)}
-                            {userId === profile.id && " (you)"}
-                          </strong>
-                          <small>
-                            {progress?.owners.find(o=>o.userId===userId)?.state==="checking"?"Checking payment":row?.funded
-                              ? "Share funded"
-                              : approvals[userId]
-                                ? "Approved"
-                                : review
-                                  ? "Awaiting approval"
-                                  : "Contributor"}
-                            {share && ` · ${amount(share)} test USDC`}
-                          </small>
-                          {row?.funded && row.payout!=null && (row.paid || row.payout==="0") && <div className="finish-receipt">Paid in {amount(row.share)} · Received {amount(row.payout)} · Net {BigInt(row.payout)>BigInt(row.share)?"+":BigInt(row.payout)<BigInt(row.share)?"−":""}{amount(BigInt(row.payout)>=BigInt(row.share)?BigInt(row.payout)-BigInt(row.share):BigInt(row.share)-BigInt(row.payout))}</div>}
-                          {row?.payout != null && row.funded && (
+                <div className="duet-owners" data-pair={(review?.owners.length ?? members.length) === 2}>
+                  {(review?.owners.map((o) => o.userId) ?? members).map(
+                    (userId) => {
+                      const row = ticket?.owners.find(
+                        (o) => o.wallet === approvals[userId],
+                      );
+                      const share = review?.owners.find(
+                        (o) => o.userId === userId,
+                      )?.share;
+                      return (
+                        <div className="shared-owner" key={userId} data-lane={review?.owners.findIndex(o=>o.userId===userId)}>
+                          <div>
+                            <strong>
+                              {nameOf(group, userId)}
+                              {userId === profile.id && " (you)"}
+                            </strong>
+                            {share && <b className="duet-amount">{amount(share)} <small>test USDC</small></b>}
                             <small>
-                              {BigInt(row.payout) === 0n
-                                ? "No payout"
-                                : `${row.paid ? "Paid" : "Pending payment"} ${amount(row.payout)} test USDC`}
+                              {progress?.owners.find(o=>o.userId===userId)?.state==="checking"?"Checking payment":row?.funded
+                                ? "Share funded"
+                                : approvals[userId]
+                                  ? "Approved"
+                                  : review
+                                    ? "Awaiting approval"
+                                    : "Contributor"}
                             </small>
+                            {row?.funded && row.payout!=null && (row.paid || row.payout==="0") && <div className="finish-receipt">Paid in {amount(row.share)} · Received {amount(row.payout)} · Net {BigInt(row.payout)>BigInt(row.share)?"+":BigInt(row.payout)<BigInt(row.share)?"−":""}{amount(BigInt(row.payout)>=BigInt(row.share)?BigInt(row.payout)-BigInt(row.share):BigInt(row.share)-BigInt(row.payout))}</div>}
+                            {row?.payout != null && row.funded && (
+                              <small>
+                                {BigInt(row.payout) === 0n
+                                  ? "No payout"
+                                  : `${row.paid ? "Paid" : "Pending payment"} ${amount(row.payout)} test USDC`}
+                              </small>
+                            )}
+                          </div>
+                          {isOwner && editable && userId !== profile.id && (
+                            <button
+                              className="button small ghost"
+                              disabled={busy}
+                              aria-label={`Remove ${nameOf(group, userId)}`}
+                              onClick={() =>
+                                void run(
+                                  () =>
+                                    post(`/drafts/${id}/collaborators/remove`, {
+                                      userId,
+                                    }),
+                                  "Co-owner removed.",
+                                )
+                              }
+                            >
+                              Remove
+                            </button>
                           )}
                         </div>
-                        {isOwner && editable && userId !== profile.id && (
-                          <button
-                            className="button small ghost"
-                            disabled={busy}
-                            aria-label={`Remove ${nameOf(group, userId)}`}
-                            onClick={() =>
-                              void run(
-                                () =>
-                                  post(`/drafts/${id}/collaborators/remove`, {
-                                    userId,
-                                  }),
-                                "Co-owner removed.",
-                              )
-                            }
-                          >
-                            Remove
-                          </button>
-                        )}
-                      </div>
-                    );
-                  },
-                )}
+                      );
+                    },
+                  )}
+                </div>
                 {isOwner &&
                   editable &&
                   members.length < parlay.maxTeam &&

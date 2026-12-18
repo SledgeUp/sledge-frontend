@@ -181,6 +181,9 @@ export function ExploreLive({
     <>
       {nextAction}
       <div className="explore-stage" hidden={!!query || filter!=="All"}>
+        <header className="thread-explore-head">
+          <div><h2>Find your next call</h2><p>Browse a pool or build a ticket with your group.</p></div>
+        </header>
         {!feed && !error ? <div className="race-loading" aria-label="Loading featured pool"/> :
         <FeaturedMarkets pools={feed?.pools ?? []} now={now} onCreateGroup={onCreateGroup} onOpen={back} />}
         <aside className="explore-social" aria-label="Play with friends">
@@ -238,7 +241,7 @@ export function ExploreLive({
             {!!pools.length && <span className="pool-count">{pools.length} {pools.length === 1 ? "pool" : "pools"}</span>}
           </section>
           {pools.length ? (
-            <div className="pm-grid">
+            <div className="pm-grid thread-market-list">
               {pools.map((p) => (
                 <MarketCard key={p.id} pool={p} now={now} groupName={p.groupName} onOpen={() => back(p)} onBack={(side) => back(p, side)}
                   saved={saved.includes(p.id)} onSave={() => toggleSaved(p.id)} />
