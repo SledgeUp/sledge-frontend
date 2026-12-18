@@ -118,23 +118,84 @@ try {
               ".png",
           });
         if (route === "/") {
-          await p.getByLabel("Increase your share").click();
-          for (const [name, amount] of [
-            ["Win", 14],
-            ["Loss", 0],
-            ["Refund", 7],
-            ["Missed cutoff", 7],
-          ]) {
-            await p.getByRole("button", { name, exact: true }).click();
-            assert.equal(
-              await p.locator(".demo-lanes strong").first().textContent(),
-              "Get " + amount,
-            );
-          }
           assert.equal(
-            await p.locator(".demo-lanes strong").last().textContent(),
-            "Get 0",
+            await p
+              .locator(".pulse-hero p")
+              .evaluate((el) => getComputedStyle(el).color),
+            "rgb(16, 15, 14)",
           );
+          const preview = p.locator("#pools");
+          await preview.getByRole("navigation").getByText("Saved").click();
+          const cards = preview.locator(".market");
+          assert.equal(await cards.count(), 3);
+          for (const name of ["Arsenal", "encore", "fifth map"])
+            await cards.filter({ hasText: name }).waitFor();
+          if (process.env.SHOTS)
+            await preview.screenshot({
+              path: process.env.SHOTS + "/" + width + theme + "saved.png",
+            });
+          await preview.locator(".market .tool").first().click();
+          assert.equal(await cards.count(), 2);
+          await preview.getByRole("navigation").getByText("Explore").click();
+          await preview
+            .getByRole("button", { name: /Save .*Arsenal/ })
+            .first()
+            .click();
+          await preview.getByRole("navigation").getByText("Saved").click();
+          assert.equal(await cards.count(), 3);
+          assert.equal(
+            await p.evaluate(() => localStorage.getItem("sledge-saved-pools")),
+            null,
+          );
+          await preview.getByText("Groups", { exact: true }).click();
+          await preview
+            .locator(".leg")
+            .last()
+            .getByText("Yes", { exact: true })
+            .click();
+          await preview.getByText("Split the ticket", { exact: false }).click();
+          await p
+            .getByText("Three picks. One ticket.", { exact: true })
+            .waitFor();
+          const bar = p.locator("#big");
+          await bar.scrollIntoViewIfNeeded();
+          const rect = await bar.boundingBox();
+          const x = rect.x + rect.width * 0.64,
+            y = rect.y + 30;
+          if (width < 400) await p.touchscreen.tap(x, y);
+          else await p.mouse.click(x, y);
+          assert.equal(await bar.getAttribute("aria-valuenow"), "64");
+          await p.getByLabel("Increase your share").click();
+          assert.equal(await p.locator(".adjust input").inputValue(), "65");
+          for (const n of [2, 3, 4, 5]) {
+            await p.getByLabel(n + " ticket owners").click();
+            assert.equal(await p.locator(".person").count(), n);
+            for (const [name, total] of [
+              ["Win", 24],
+              ["Loss", 0],
+              ["Refund", 10],
+              ["Missed cutoff", null],
+            ]) {
+              await p.getByRole("button", { name, exact: true }).click();
+              const values = (
+                await p.locator(".demo-lanes strong").allTextContents()
+              ).map(parseFloat);
+              if (total === null) assert.equal(values.at(-1), 0);
+              else
+                assert.equal(
+                  Math.round(values.reduce((a, b) => a + b) * 100),
+                  100 * total,
+                );
+            }
+          }
+          await p.getByText("Reset example").click();
+          assert.equal(await bar.getAttribute("aria-valuenow"), "50");
+          if (process.env.SHOTS)
+            await p
+              .locator("#tickets")
+              .screenshot({
+                path: process.env.SHOTS + "/" + width + theme + "ticket.png",
+              });
         }
         if (route === "/app#/explore") {
           assert.equal(await p.locator(".pm-card[data-pool-id]").count(), 8);

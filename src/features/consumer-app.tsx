@@ -549,6 +549,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
   };
   const closeWalletSheet = () => {
     if (modal === "login") {
+      clearPredictionIntent();
       setLoginPrompt("");
       entryAuto.current=false;sessionStorage.removeItem("sledge-entry-continue");
     }
@@ -1559,6 +1560,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
             onJoin={() => joinGroup(group)}
             onOpenPools={toPools}
             onOpenParlays={toParlays}
+            onSharedSlips={()=>go({view:"group",groupId:group.id,channel:{kind:"slips"}})}
             onWatch={toLive}
           />
         );
@@ -1580,6 +1582,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
             topic={room.description}
             onJoin={() => joinGroup(group)}
             onOpenParlays={toParlays}
+            onSharedSlips={()=>go({view:"group",groupId:group.id,channel:{kind:"slips"}})}
             onWatch={toLive}
           />
         );
@@ -1931,7 +1934,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
           <button className="button primary" onClick={login}>Sign in</button>
         </section></div>;
         return (
-          <div className="pad">
+          <div className="pad my-picks">
               <>
                 <div className="page-head">
                   <div>

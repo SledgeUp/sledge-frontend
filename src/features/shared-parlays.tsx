@@ -143,9 +143,9 @@ export function SharedParlays({
         <>
           <header className="shared-heading">
             <div>
-              <small className="race-kicker">Build together</small><h2>Shared slips</h2>
+              <h2>Shared slips</h2>
               <p>
-                Make picks with friends and split the cost of one parlay ticket.
+                Choose a parlay and make your picks together. Each owner approves the split and funds their own share of one ticket.
               </p>
             </div>
           </header>
@@ -736,6 +736,7 @@ function Slip({
                   disabled.
                 </p>
               )}
+              <progress className="club-progress" aria-label="Picks complete" max={parlay.legs.length || 1} value={selections.length}/>
               <ol className="shared-legs">
                 {parlay.legs.map((leg) => {
                   const picked = selections.find(

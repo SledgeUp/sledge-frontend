@@ -82,7 +82,7 @@ export default function Status() {
         ].map(([label, value]) => (
           <div key={label}>
             <dt>{label}</dt>
-            <dd>{value || state}</dd>
+            <dd data-state={String(value || state).toLowerCase()}>{value || state}</dd>
           </div>
         ))}
       </dl>

@@ -9,6 +9,7 @@ import "./product.css";
 import "./account.css";
 import "./mono.css";
 import "./thread.css";
+import "./pulse.css";
 
 const sans = localFont({
   src: [

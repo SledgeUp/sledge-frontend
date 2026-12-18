@@ -109,6 +109,7 @@ type ChatChannelProps = {
   topic?: string;
   onJoin: () => void;
   onOpenPools?: () => void;
+  onSharedSlips?: () => void;
   onOpenParlays: () => void;
   onWatch: () => void;
   roomTabs?: boolean;
@@ -170,7 +171,7 @@ export function ChatChannel({
   onOpenPools,
   onOpenParlays,
   onWatch,
-  roomTabs = false, onTurnIntoPool,
+  onSharedSlips, roomTabs = false, onTurnIntoPool,
 }: ChatChannelProps) {
   const { messages, setMessages, canPost, loaded, error, poll } = useChannel(group.id, roomId);
   const { pools, reload } = useGroupPools(group.id, solanaConfigured && !roomTabs);
@@ -235,7 +236,7 @@ export function ChatChannel({
           pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
         }}
       >
-        {!roomTabs && <div className="chat-welcome group-cover">
+        {!roomTabs && <div className={"chat-welcome group-cover"+photoClass(eventPhoto(group.name+" "+topic))}>
           <span className="group-emblem" aria-hidden="true">{initials(roomId ? channelName : group.name)}</span>
           <div>
             <h2>{roomId ? channelName : group.name}</h2>
@@ -337,6 +338,12 @@ export function ChatChannel({
             <h3>Room picks</h3>
             {solanaConfigured && onOpenPools && <button type="button" className="button small" onClick={onOpenPools}>View pools</button>}
           </div>
+          {solanaConfigured && member && onSharedSlips && <div className="club-ticket">
+            <div className="club-players">{group.members.slice(0,5).map(m=><span className="avatar" key={m.userId} title={m.displayName}>{initials(m.displayName)}</span>)}</div>
+            <h3>Shared parlay</h3>
+            <p>Make picks together and split the ticket with your group.</p>
+            <button type="button" className="button primary" onClick={onSharedSlips}>Open shared slips</button>
+          </div>}
           {recentPicks.length > 0 ? <ul>
             {recentPicks.map((message) => {
               const item = message.embed;

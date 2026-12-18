@@ -35,6 +35,7 @@ import {
 } from "../lib/solana-wallet";
 import { winningPoolReturn } from "../lib/pool-return";
 import { InterfaceIcon } from "./interface-icon";
+import { scene } from "./event-photo";
 import { OddsChart } from "./odds-chart";
 import { ShareCard } from "./share-card";
 import { eventPhoto, photoClass } from "./event-photo";
@@ -449,6 +450,7 @@ export function MarketCard({
   return (
     <article className={"pm-card" + (compact ? " compact" : "")} data-pool-id={pool.id}>
       <div className="pm-top">
+        <span className="pulse-thumb" aria-hidden="true" style={{backgroundImage:"url(/pulse/"+scene(pool.question,pool.category)+".jpg)"}}/>
         <span className="pm-cat">
           {groupName && <b className="pm-group">{groupName}</b>}
           {pool.category}
@@ -460,20 +462,20 @@ export function MarketCard({
       <button className="pm-title" onClick={onOpen}>
         {pool.question}
       </button>
-      <div className="market-stake-split">
+      {(!open || !onBack) && <div className="market-stake-split">
         <div className="spread small">
           <span>{empty ? "No stakes yet" : "Yes stake share"}</span>
           {!empty && <b>{pct}%</b>}
         </div>
         <Bar yes={yes} no={no} />
-      </div>
+      </div>}
       {open && onBack ? (
         <div className="pm-buttons">
           <button className="pm-yes" onClick={() => onBack("yes")} aria-label={`Back YES on ${pool.question}`}>
-            Back Yes
+            <span>Yes</span><i><i style={{width:(empty?0:pct)+"%"}}/></i><strong>{empty?"—":pct+"%"}</strong>
           </button>
           <button className="pm-no" onClick={() => onBack("no")} aria-label={`Back NO on ${pool.question}`}>
-            Back No
+            <span>No</span><i><i style={{width:(empty?0:100-pct)+"%"}}/></i><strong>{empty?"—":(100-pct)+"%"}</strong>
           </button>
         </div>
       ) : (
