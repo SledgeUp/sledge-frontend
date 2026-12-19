@@ -1036,7 +1036,7 @@ export function PoolSheet({
   };
   if (!pool)
     return (
-      <SledgeSheet className="market-screen pool-detail" title="Pool" onClose={onClose} error={loadError}>
+      <SledgeSheet className="market-screen prediction-detail pool-detail" title="Pool" onClose={onClose} error={loadError}>
         {loadError ? <button className="button" onClick={() => void load()}>Retry pool</button> : <p className="muted" role="status">Loading from Solana…</p>}
       </SledgeSheet>
     );
@@ -1071,13 +1071,13 @@ export function PoolSheet({
               pool.outcome === "yes" ? no : yes, pool.feeBps), 0n);
   const share = encodeURIComponent(`Open this prediction on Sledge · ${pool.shareUrl}`);
   return (
-    <SledgeSheet className="market-screen pool-detail" title={pool.kind === "live" ? "Live pool" : "Pool"} onClose={onClose} error={error} busy={busy}>
+    <SledgeSheet className="market-screen prediction-detail pool-detail" title={pool.kind === "live" ? "Live pool" : "Pool"} onClose={onClose} error={error} busy={busy}>
       <div className="market-layout">
         <section className="market-heading">
-          <header className="pool-detail-cover" style={{
+          <header className="prediction-cover pool-detail-cover" style={{
             backgroundImage: `linear-gradient(180deg, #090d12b8, #090d12df 70%, #090d12f5), url(/pulse/${scene(pool.question, pool.category)}.jpg)`,
           }}>
-            <div className="pool-detail-byline">
+            <div className="prediction-byline">
               <span>{pool.category} · Hosted by {pool.creatorName}</span>
               <StatusChip status={pool.status} outcome={pool.outcome} closeAt={pool.closeAt} now={now} />
             </div>
@@ -1125,7 +1125,7 @@ export function PoolSheet({
 
         </section>
         <aside className="market-order" aria-label="Your stake">
-        <header className="pool-detail-order-header">
+        <header className="prediction-order-header">
           <h3>{canStake ? "Place a stake" : "Your stake"}</h3>
           {canStake && <time dateTime={pool.closeAt}>Closes {new Date(pool.closeAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</time>}
         </header>

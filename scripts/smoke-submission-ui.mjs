@@ -158,29 +158,40 @@ try {
       await poolSheet.evaluate(dialog => dialog.scrollTop = 0);
       await page.screenshot({ path: `${process.env.SLEDGE_QA_SCREENSHOTS}/sledge-pool-${width}-${process.env.SLEDGE_QA_THEME || "light"}.png` });
     }
-    if (width === 1440) {
-      await poolSheet.getByRole("button", { name: "Close" }).click();
-      await page.waitForURL(/#\/g\/.*\/matchdays/);
-      await page.locator(".product-tabs").getByRole("button",{name:"Explore"}).click();
-      await page.getByRole("button", { name: "Open parlay: Weekend picks", exact: true }).click();
-      const parlaySheet = page.getByRole("dialog", {name:"Parlay", exact:true});
-      await parlaySheet.getByText(/match the rules recorded on Solana/).waitFor();
-      await parlaySheet.getByRole("button", {name:/Connect wallet to buy/}).click();
-      // A single installed wallet connects directly, without a second picker.
-      await parlaySheet.getByRole("button", {name:"Leg 1 yes",exact:true}).click();
-      await parlaySheet.getByRole("button", {name:"Leg 2 no",exact:true}).click();
-      await parlaySheet.getByRole("button", {name:"Add a co-owner"}).click();
-      await page.getByRole("option",{name:"Sam"}).click();
-      await parlaySheet.getByLabel("Co-owner share").fill("4");
-      await parlaySheet.getByRole("button", {name:/Buy ticket · pay 6\.00/}).waitFor();
-      if (process.env.SLEDGE_QA_SCREENSHOTS) {
-        await page.screenshot({path:`${process.env.SLEDGE_QA_SCREENSHOTS}/sledge-parlay-1440.png`});
-      }
-      validTerms = false;
-      await parlaySheet.getByText(/Ticket payments are unavailable/).waitFor();
-      assert.equal(await parlaySheet.getByRole("button", {name:/Buy ticket/}).count(),0);
-      console.log("Shared ticket funding and invalid terms protection passed");
+    await poolSheet.getByRole("button", { name: "Close" }).click();
+    await page.waitForURL(/#\/g\/.*\/matchdays/);
+    await page.goto(origin + "/app#/explore", { waitUntil: "domcontentloaded" });
+    await page.getByRole("button", { name: "Open parlay: Weekend picks", exact: true }).click();
+    const parlaySheet = page.getByRole("dialog", {name:"Parlay", exact:true});
+    await parlaySheet.getByText(/match the rules recorded on Solana/).waitFor();
+    await parlaySheet.getByRole("heading", { name: "Weekend picks" }).waitFor();
+    await parlaySheet.getByText("Per ticket", {exact:true}).waitFor();
+    const desk = await parlaySheet.getByRole("complementary", { name: "Ticket desk" }).boundingBox();
+    const parlayCover = await parlaySheet.locator(".prediction-cover").boundingBox();
+    const legsPanel = await parlaySheet.getByRole("region", { name: "Parlay legs" }).boundingBox();
+    if (width < 760) {
+      assert.ok(desk.y >= parlayCover.y + parlayCover.height);
+      assert.ok(legsPanel.y >= desk.y + desk.height);
+    } else {
+      assert.ok(desk.x >= parlayCover.x + parlayCover.width);
     }
+    await parlaySheet.getByRole("button", {name:/Connect wallet to buy/}).click();
+    // A single installed wallet connects directly, without a second picker.
+    await parlaySheet.getByRole("button", {name:"Leg 1 yes",exact:true}).click();
+    await parlaySheet.getByRole("button", {name:"Leg 2 no",exact:true}).click();
+    await parlaySheet.getByRole("button", {name:"Add a co-owner"}).click();
+    await page.getByRole("option",{name:"Sam"}).click();
+    await parlaySheet.getByLabel("Co-owner share").fill("4");
+    await parlaySheet.getByRole("button", {name:/Buy ticket · pay 6\.00/}).waitFor();
+    assert.ok(await parlaySheet.evaluate(dialog => dialog.scrollWidth <= dialog.clientWidth + 1), `Parlay detail overflows at ${width}px`);
+    if (process.env.SLEDGE_QA_SCREENSHOTS) {
+      await parlaySheet.evaluate(dialog => dialog.scrollTop = 0);
+      await page.screenshot({path:`${process.env.SLEDGE_QA_SCREENSHOTS}/sledge-parlay-${width}-${process.env.SLEDGE_QA_THEME || "light"}.png`});
+    }
+    validTerms = false;
+    await parlaySheet.getByText(/Ticket payments are unavailable/).waitFor();
+    assert.equal(await parlaySheet.getByRole("button", {name:/Buy ticket/}).count(),0);
+    console.log("Shared ticket funding and invalid terms protection passed");
     assert.deepEqual(errors, []);
     await page.close();
     console.log(`Explore, market labels, and preserved sign-in intent passed at ${width}px`);

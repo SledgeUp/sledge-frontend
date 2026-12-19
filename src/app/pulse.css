@@ -1104,8 +1104,8 @@
   }
 }
 
-/* Pool detail keeps photography in the question and the stake form on a solid surface. */
-dialog.sheet.market-screen.pool-detail {
+/* Pool and parlay details keep photography in the cover and payment controls on a solid surface. */
+dialog.sheet.market-screen.prediction-detail {
   inset: 0;
   width: min(calc(100% - 48px), 1160px);
   height: auto;
@@ -1119,35 +1119,35 @@ dialog.sheet.market-screen.pool-detail {
   box-shadow: 0 28px 96px #0005;
   scrollbar-gutter: auto;
 }
-.pool-detail::backdrop {
+.prediction-detail::backdrop {
   background: #07090bd0;
 }
-.product-shell .pool-detail > .sheet-header {
+.product-shell .prediction-detail > .sheet-header {
   min-height: 60px;
   margin-bottom: 18px;
   background: var(--main);
 }
-.product-shell .pool-detail .sheet-header h2 {
+.product-shell .prediction-detail .sheet-header h2 {
   font-size: 1rem;
 }
-.pool-detail .sheet-header .icon {
+.prediction-detail .sheet-header .icon {
   border-radius: 50%;
   border: 1px solid var(--border);
   background: var(--elev);
 }
-.market-screen.pool-detail > .sheet-error {
+.market-screen.prediction-detail > .sheet-error {
   top: 60px;
 }
-.pool-detail .market-layout {
+.prediction-detail .market-layout {
   grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
   gap: 14px clamp(16px, 2vw, 26px);
 }
-.pool-detail .market-heading,
-.pool-detail .market-column,
-.pool-detail .market-order {
+.prediction-detail .market-heading,
+.prediction-detail .market-column,
+.prediction-detail .market-order {
   gap: 14px;
 }
-.pool-detail-cover {
+.prediction-cover {
   display: grid;
   align-content: space-between;
   gap: clamp(20px, 4vw, 44px);
@@ -1159,7 +1159,7 @@ dialog.sheet.market-screen.pool-detail {
   background-position: center;
   border-radius: 17px;
 }
-.pool-detail-byline {
+.prediction-byline {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -1168,14 +1168,14 @@ dialog.sheet.market-screen.pool-detail {
   font-size: 0.8rem;
   color: #f4f4f4;
 }
-.pool-detail-cover .sledge-chip {
+.prediction-cover .sledge-chip {
   min-height: 29px;
   background: #121718e8;
   border: 1px solid #ffffff50;
   color: #fff;
   font-size: 0.75rem;
 }
-.market-screen.pool-detail .sledge-question {
+.market-screen.prediction-detail .sledge-question {
   max-width: 25ch;
   margin: 0;
   color: #fff;
@@ -1227,34 +1227,34 @@ dialog.sheet.market-screen.pool-detail {
   gap: 7px;
   font-size: 0.84rem;
 }
-.pool-detail .market-order {
+.prediction-detail .market-order {
   padding: clamp(15px, 2vw, 23px);
   border: 1px solid var(--border);
   background: var(--elev);
   border-radius: 17px;
 }
-.pool-detail-order-header h3 {
+.prediction-order-header h3 {
   margin: 0;
   font-size: 1.22rem;
   letter-spacing: -0.035em;
 }
-.pool-detail-order-header time {
+.prediction-order-header time {
   font-size: 0.8rem;
   color: var(--muted);
 }
-.pool-detail .market-order .sledge-stake {
+.prediction-detail .market-order .sledge-stake {
   gap: 12px;
 }
-.pool-detail .sledge-side {
+.prediction-detail .sledge-side {
   min-width: 0;
   min-height: 46px;
   border-radius: 10px;
   border-color: var(--border-strong);
 }
-.pool-detail .sledge-side.yes.active {
+.prediction-detail .sledge-side.yes.active {
   border-color: var(--yes);
 }
-.pool-detail .sledge-side.no.active {
+.prediction-detail .sledge-side.no.active {
   border-color: var(--no);
 }
 .pool-detail .sledge-amounts .chip {
@@ -1262,12 +1262,12 @@ dialog.sheet.market-screen.pool-detail {
   min-width: 42px;
   font-variant-numeric: tabular-nums;
 }
-.pool-detail .stake-review {
+.prediction-detail .stake-review {
   padding: 13px;
   border: 1px solid var(--border);
   background: var(--elev2);
 }
-.pool-detail .stake-review > .pool-detail-return {
+.prediction-detail .stake-review > .pool-detail-return {
   align-items: baseline;
   padding-bottom: 7px;
   margin-bottom: 2px;
@@ -1277,12 +1277,12 @@ dialog.sheet.market-screen.pool-detail {
   font-family: var(--font-sans), sans-serif;
   font-size: 1.08rem;
 }
-.pool-detail .stake-review p,
+.prediction-detail .stake-review p,
 .pool-detail-fees {
   margin: 0;
   color: var(--muted);
 }
-.pool-detail .sledge-stake > .button.primary {
+.prediction-detail .sledge-stake > .button.primary {
   min-height: 46px;
 }
 .pool-detail-positions {
@@ -1304,7 +1304,7 @@ dialog.sheet.market-screen.pool-detail {
   margin-top: 0;
 }
 @media (max-width: 760px) {
-  dialog.sheet.market-screen.pool-detail {
+  dialog.sheet.market-screen.prediction-detail {
     width: 100%;
     height: 100dvh;
     max-height: none;
@@ -1312,19 +1312,171 @@ dialog.sheet.market-screen.pool-detail {
     border: 0;
     border-radius: 0;
   }
-  .product-shell .pool-detail > .sheet-header {
+  .product-shell .prediction-detail > .sheet-header {
     min-height: 54px;
     margin-bottom: 10px;
   }
-  .market-screen.pool-detail > .sheet-error {
+  .market-screen.prediction-detail > .sheet-error {
     top: 54px;
   }
-  .pool-detail .market-layout {
+  .prediction-detail .market-layout {
     grid-template-columns: minmax(0, 1fr);
     gap: 12px;
   }
-  .pool-detail-cover {
+  .prediction-cover {
     min-height: 0;
     gap: 15px;
+  }
+}
+
+.parlay-detail .parlay-mode {
+  margin: 8px 0 0;
+  color: #f4f4f4;
+  font-size: 0.85rem;
+  font-weight: 650;
+}
+.parlay-detail-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr 0.65fr;
+  margin: 0;
+  border: 1px solid var(--border);
+  border-radius: 15px;
+  background: var(--elev);
+}
+.parlay-detail-stats div {
+  padding: clamp(10px, 1.5vw, 17px);
+  min-width: 0;
+}
+.parlay-detail-stats div + div {
+  border-inline-start: 1px solid var(--border);
+}
+.parlay-detail-stats dt {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+.parlay-detail-stats dd {
+  margin: 3px 0 0;
+  font-size: 1.22rem;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+.parlay-detail-stats small {
+  color: var(--muted);
+  font-size: 0.68rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.parlay-detail-legs,
+.parlay-detail .market-extras > .sledge-rules {
+  background: var(--elev);
+  border: 1px solid var(--border);
+  border-radius: 15px;
+  padding: clamp(13px, 1.6vw, 19px);
+}
+.parlay-detail-legs h4 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+.parlay-detail .parlay-legs {
+  gap: 0;
+}
+.parlay-detail .parlay-legs > li {
+  align-items: start;
+  gap: 10px;
+}
+.parlay-detail .parlay-legs > li::before {
+  display: grid;
+  flex: 0 0 26px;
+  place-items: center;
+  min-height: 26px;
+  border-radius: 8px;
+  background: var(--elev2);
+  font-weight: 700;
+  font-size: 0.76rem;
+}
+.parlay-detail .parlay-legs b {
+  color: var(--ink);
+}
+.parlay-detail .parlay-legs p {
+  margin: 4px 0 0;
+}
+.parlay-detail .parlay-leg-result {
+  min-width: 0;
+}
+.parlay-detail .parlay-terms-state {
+  color: var(--muted);
+  margin: 12px 0 0;
+}
+.parlay-detail .parlay-terms-state.unverified {
+  color: var(--no);
+}
+.parlay-detail .market-extras {
+  gap: 12px;
+}
+.parlay-detail .market-extras > .sledge-rules summary {
+  margin-top: 0;
+}
+.parlay-detail .parlay-connect-copy {
+  margin: 0;
+}
+.parlay-detail .ticket-progress > span {
+  height: 6px;
+}
+.parlay-detail .parlay-picks {
+  list-style: none;
+  padding: 0;
+  gap: 0;
+}
+.parlay-detail .parlay-picks li {
+  padding: 11px 0;
+  border-bottom: 1px solid var(--border);
+  gap: 10px;
+}
+.parlay-pick-question {
+  min-width: 0;
+  font-size: 0.9rem;
+  font-weight: 650;
+}
+.parlay-pick-question small {
+  display: block;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+.parlay-detail .parlay-picks .sledge-side {
+  padding-inline: 11px;
+}
+.parlay-detail .parlay-people {
+  padding: 12px;
+  border: 1px solid var(--border);
+  background: var(--main);
+  border-radius: 12px;
+}
+.parlay-detail .parlay-person {
+  flex-wrap: wrap;
+}
+.parlay-detail .parlay-person input {
+  min-width: 0;
+  width: min(100%, 6rem);
+}
+.parlay-detail .stake-review .parlay-payment-due {
+  border-top: 1px solid var(--border);
+  padding-top: 7px;
+  margin-top: 2px;
+  align-items: baseline;
+}
+.parlay-detail .parlay-payment-due b {
+  font-family: var(--font-sans), sans-serif;
+  font-size: 1.1rem;
+}
+.parlay-detail .parlay-ticket {
+  border-radius: 12px;
+}
+@media (max-width: 760px) {
+  .parlay-detail .parlay-detail-open {
+    grid-template-areas: "heading" "order" "info" "extras";
+  }
+  .parlay-detail-stats small {
+    display: block;
   }
 }
