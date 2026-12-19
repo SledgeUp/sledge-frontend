@@ -2,10 +2,10 @@
 // Engineer A: the public Explore feed and live match rooms. Anyone can browse signed out; staking
 // asks them to sign in, joins the public group, and opens the usual pool sheet. Live rooms replay
 // real past matches (labelled) and Sledge opens a micro-pool for every over or 10-minute window.
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   request,
-  type ExploreFeed,
+
   type ExplorePool,
   type LiveMarket,
   type LiveMatch,
@@ -15,6 +15,9 @@ import {
 } from "@vertigo/consumer-contracts";
 import { solanaConfigured } from "../lib/solana-wallet";
 import type { PredictionIntent } from "../lib/prediction-intent";
+import {useFeed} from "./use-feed";
+import {isOpen} from "../lib/open-pool";
+import {scene} from "./event-photo";
 import { FeaturedMarkets } from "./featured-markets";
 import { InterfaceIcon } from "./interface-icon";
 import { initials } from "./shell";
@@ -22,7 +25,7 @@ import { Bar, MarketCard, PoolSheet, Surface, WalletPicker, startConnect, yesSta
 
 type OpenGroup = (groupId: string, slipId: string) => Promise<void>;
 type Side = "yes" | "no";
-const FILTERS = ["All", "Cricket", "Football", "Live", "Streams", "Ending soon", "Parlays", "Saved"] as const;
+const FILTERS = ["All", "Cricket", "Football", "Live", "Streams", "Ending soon", "Parlays", "Saved", "Results"] as const;
 type Filter = (typeof FILTERS)[number];
 const savedMarketKey = "sledge-saved-pools";
 
@@ -80,7 +83,7 @@ export function ExploreLive({
   onOpenGroup,
   onWatch,
   onRoom,
-  onboarding,
+  onboarding, nextAction,
 }: {
   profile: Profile | null;
   onLogin: (intent: PredictionIntent) => void;
@@ -89,12 +92,12 @@ export function ExploreLive({
   onOpenGroup: OpenGroup;
   onWatch: (streamId: string) => void;
   onRoom: (matchId: string) => void;
-  onboarding?: ReactNode;
+  onboarding?: ReactNode; nextAction?:ReactNode;
 }) {
-  const [feed, setFeed] = useState<ExploreFeed | null>(null);
-  const [error, setError] = useState("");
+  const {feed,error,load}=useFeed();
   const [pool, setPool] = useState<{ p: ExplorePool; side?: Side } | null>(null);
   const [filter, setFilter] = useState<Filter>("All");
+  const [order, setOrder] = useState("Trending");
   const [query, setQuery] = useState("");
   const [saved, setSaved] = useState<string[]>([]);
   const [openingParlay, setOpeningParlay] = useState<string | null>(null);
@@ -106,35 +109,64 @@ export function ExploreLive({
       if (Array.isArray(value)) setSaved(value.filter((id): id is string => typeof id === "string").slice(0, 100));
     } catch { /* The shortlist is optional when browser storage is unavailable. */ }
   }, []);
-  const load = useCallback(async () => {
+  const [restored,setRestored]=useState(false);
+  const browseKey="sledge:browse:"+(profile?.id??"guest");
+  useEffect(()=>{
+    try{
+      const cached=JSON.parse(sessionStorage.getItem(browseKey)||"null");
+      if(cached && performance.now()-cached.at<600000 && performance.timeOrigin===cached.session){
+        if(FILTERS.includes(cached.filter))setFilter(cached.filter);
+        setQuery(cached.query);
+      }
+    }catch{/* storage is optional */}
+    setRestored(true);
+  },[browseKey]);
+  useEffect(()=>{
+    if(!restored || !feed)return;
+    const parent=document.querySelector(".explore-stage")?.parentElement;
+    let target=parent;
+    while(target && !/(auto|scroll)/.test(getComputedStyle(target).overflowY)) target=target.parentElement;
+    const area=target||document.scrollingElement;
+    if(!area)return;
     try {
-      setFeed(await request<ExploreFeed>("/explore"));
-      setError("");
-    } catch (e) {
-      setError(errText(e));
+      const saved=JSON.parse(sessionStorage.getItem(browseKey)||"null");
+      if(saved?.session===performance.timeOrigin && saved.filter===filter && saved.query===query && performance.now()-saved.at<600000)area.scrollTop=saved.top;
+    }catch{/* storage is optional */}
+    function save(){
+      try{sessionStorage.setItem(browseKey,JSON.stringify({session:performance.timeOrigin,query,filter,top:area?.scrollTop,at:performance.now()}))}catch{/* optional */}
     }
-  }, []);
-  useEffect(() => {
-    void load();
-    const t = window.setInterval(() => void load(), 5000);
-    return () => window.clearInterval(t);
-  }, [load]);
+    const node=target||window;
+    save();node.addEventListener("scroll",save,{passive:true});
+    return ()=>node.removeEventListener("scroll",save);
+  },[restored,!!feed,filter,query,browseKey]);
   if (!solanaConfigured) return null;
   const show = (section: "streams" | "live" | "pools" | "parlays") =>
-    (query.trim() ? section === "pools" : filter === "All") ||
+    (query.trim() ? section === "pools" : filter === "All" && (section!=="parlays" || !!feed?.parlays.some(p=>isOpen(p,now)))) ||
     (filter === "Streams" && section === "streams") ||
     (filter === "Live" && (section === "live" || section === "streams")) ||
     (filter === "Parlays" && section === "parlays") ||
     ((filter === "Cricket" || filter === "Football") && (section === "pools" || section === "live")) ||
-    ((filter === "Saved" || filter === "Ending soon") && section === "pools");
+    ((filter === "Saved" || filter === "Results" || filter === "Ending soon") && section === "pools");
   const live = (feed?.live ?? []).filter((m) => filter !== "Cricket" && filter !== "Football" ? true : (m.sport === "cricket") === (filter === "Cricket"));
   const pools = (feed?.pools ?? [])
+    .filter((p) => filter==="Saved" || (filter==="Results" ? !isOpen(p,now) : isOpen(p,now)))
     .filter((p) => `${p.question} ${p.groupName} ${p.category}`.toLowerCase().includes(query.trim().toLowerCase()))
     .filter((p) => filter !== "Saved" || saved.includes(p.id))
     .filter((p) => (filter === "Cricket" || filter === "Football" ? p.category === filter : true))
     .filter((p) => (filter === "Ending soon" ? p.status === "open" && Date.parse(p.closeAt) > now && Date.parse(p.closeAt) - now < 86_400_000 : true))
     .sort((a, b) => (filter === "Ending soon" ? Date.parse(a.closeAt) - Date.parse(b.closeAt) : 0));
-  const featuredParlay = feed?.parlays.find((p) => p.status === "open" && until(p.closeAt, now));
+  const biggest=[...pools].sort((a,b)=> Number((BigInt(b.yesTotal)+BigInt(b.noTotal))-(BigInt(a.yesTotal)+BigInt(a.noTotal))));
+  const stories = [...new Map([...biggest].reverse().map(p=>[scene(p.question,p.category),p])).values()].reverse().slice(0,3);
+  const visible = order==="Biggest pools"?biggest:order==="Closing soon"?[...pools].sort((a,b)=>Date.parse(a.closeAt)-Date.parse(b.closeAt)):pools;
+  const showHighlights = filter === "All" && !query;
+  const mostPlayed = showHighlights
+    ? [...pools]
+        .filter(pool => pool.yesPeople + pool.noPeople > 0)
+        .sort((a, b) => b.yesPeople + b.noPeople - (a.yesPeople + a.noPeople))
+        .slice(0, 3)
+    : [];
+  const openParlays=feed?.parlays.filter(p=>isOpen(p,now))??[];
+  const featuredParlay = openParlays[0];
   const groups = [...new Set((feed?.pools ?? []).map((p) => p.groupName))].slice(0, 3);
   const toggleSaved = (id: string) => {
     const next = saved.includes(id) ? saved.filter((value) => value !== id) : [id, ...saved].slice(0, 100);
@@ -159,9 +191,81 @@ export function ExploreLive({
   };
   return (
     <>
-      <div className="explore-stage">
-        <FeaturedMarkets pools={feed?.pools ?? []} now={now} onCreateGroup={onCreateGroup} onOpen={back} />
-        <aside className="explore-social" aria-label="Play with friends">
+      {nextAction}
+      <div className="explore-toolbar">
+      <div className="chips explore-filters" role="group" aria-label="Filter markets">
+        {FILTERS.filter(f=>f!=="Streams" || !!feed?.streams?.length).map((f) => (
+          <button key={f} className={"chip" + (filter === f ? " selected" : "")} aria-pressed={filter === f} onClick={() => {setFilter(f);setOrder("Trending")}}>
+            {f === "Saved" && <InterfaceIcon name="bookmark" filled={filter === f} />}
+            {f === "Live" ? "Match rooms" : f}{f === "Saved" && saved.length > 0 ? ` ${saved.length}` : ""}
+          </button>
+        ))}
+      </div>
+      <label className="market-search">
+        <InterfaceIcon name="search" />
+        <input type="search" aria-label="Search pools" placeholder="Search pools" value={query} onChange={(event) => {
+          setQuery(event.target.value);
+          if (filter === "Live" || filter === "Streams" || filter === "Parlays") setFilter("All");
+        }} />
+      </label>
+      </div>
+      <div className="explore-stage" hidden={!showHighlights}>
+        {!feed && !error ? (
+          <div className="race-loading" aria-label="Loading featured pool" />
+        ) : (
+          <FeaturedMarkets
+            saved={saved}
+            onSave={toggleSaved}
+            pools={feed?.pools ?? []}
+            now={now}
+            onCreateGroup={onCreateGroup}
+            onOpen={back}
+          />
+        )}
+      </div>
+      {onboarding}
+      {showHighlights && stories.length > 0 && (
+        <section className="panorama">
+          <h2>In play</h2>
+          <div>
+            {stories.map(pool => (
+              <button
+                key={pool.id}
+                onClick={() => back(pool)}
+                style={{
+                  backgroundImage: `linear-gradient(#0006,#0002 22%,#070707f5),url(/pulse/${scene(pool.question, pool.category)}.jpg)`,
+                }}
+              >
+                <span>{pool.category} · {until(pool.closeAt, now)} left</span>
+                <strong>{pool.groupName}</strong>
+                <small>{pool.question}</small>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+      {mostPlayed.length > 0 && (
+        <section className="panorama-most">
+          <h2>Most played</h2>
+          <div className="panorama-most-grid">
+            {mostPlayed.map(pool => (
+              <button className="panorama-summary" key={pool.id} onClick={() => back(pool)}>
+                <span className="panorama-summary-head">
+                  <img src={`/pulse/${scene(pool.question, pool.category)}.jpg`} alt="" width={44} height={44} />
+                  <span>
+                    <b>{pool.question}</b>
+                    <small>{pool.groupName} · {until(pool.closeAt, now)} left</small>
+                  </span>
+                </span>
+                <Bar yes={BigInt(pool.yesTotal)} no={BigInt(pool.noTotal)} />
+                <small>{volume(BigInt(pool.yesTotal) + BigInt(pool.noTotal))} test USDC staked</small>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+      {showHighlights && (
+        <aside className="explore-social panorama-community" aria-label="Play with friends">
           {featuredParlay && (
             <button className="feature-ticket" aria-label={`Open parlay: ${featuredParlay.title}`} disabled={!!openingParlay}
               onClick={() => void openParlay(featuredParlay.groupId, featuredParlay.id)}>
@@ -178,25 +282,7 @@ export function ExploreLive({
             <span><b>Find your group</b><small>Browse groups or start your own</small></span><InterfaceIcon name="chevron" />
           </button>
         </aside>
-      </div>
-      {onboarding}
-      <div className="explore-toolbar">
-      <div className="chips explore-filters" role="group" aria-label="Filter markets">
-        {FILTERS.map((f) => (
-          <button key={f} className={"chip" + (filter === f ? " selected" : "")} aria-pressed={filter === f} onClick={() => setFilter(f)}>
-            {f === "Saved" && <InterfaceIcon name="bookmark" filled={filter === f} />}
-            {f === "Live" ? "Match rooms" : f}{f === "Saved" && saved.length > 0 ? ` ${saved.length}` : ""}
-          </button>
-        ))}
-      </div>
-      <label className="market-search">
-        <InterfaceIcon name="search" />
-        <input type="search" aria-label="Search pools" placeholder="Search pools" value={query} onChange={(event) => {
-          setQuery(event.target.value);
-          if (filter === "Live" || filter === "Streams" || filter === "Parlays") setFilter("All");
-        }} />
-      </label>
-      </div>
+      )}
       {error && (
         <div className="feed-feedback" role="status">
           <p>{feed ? "Couldn’t refresh markets. Showing the last update." : "Markets are temporarily unavailable."}</p>
@@ -209,14 +295,17 @@ export function ExploreLive({
         <>
           <section className="section-head">
             <div>
-              <h2>{filter === "Saved" ? "Saved pools" : filter === "Ending soon" ? "Ending soon" : "Open pools"}</h2>
-              <p className="muted">{filter === "Saved" ? "Your shortlist on this browser." : "Pick a side in a pool from a public group."}</p>
+
+              <h2>{filter === "Results" ? "Closed pools" : filter === "Saved" ? "Saved pools" : filter === "Ending soon" ? "Ending soon" : "Open pools"}</h2>
+              <p className="muted">{filter === "Results" ? "Follow proposed and final results." : filter === "Saved" ? "Your shortlist on this browser." : "Pick a side in a pool from a public group."}</p>
             </div>
-            {!!pools.length && <span className="pool-count">{pools.length} {pools.length === 1 ? "pool" : "pools"}</span>}
+            {filter==="All"&&pools.length>1?<div className="pulse-sort" role="group" aria-label="Sort pools">
+              {["Trending","Closing soon","Biggest pools"].map(label=><button key={label} aria-pressed={label===order} onClick={()=>setOrder(label)}>{label}</button>)}
+            </div>:<span className="pool-count">{pools.length} {pools.length === 1 ? "pool" : "pools"}</span>}
           </section>
           {pools.length ? (
-            <div className="pm-grid">
-              {pools.map((p) => (
+            <div className="pm-grid pulse-grid">
+              {visible.map((p) => (
                 <MarketCard key={p.id} pool={p} now={now} groupName={p.groupName} onOpen={() => back(p)} onBack={(side) => back(p, side)}
                   saved={saved.includes(p.id)} onSave={() => toggleSaved(p.id)} />
               ))}
@@ -288,7 +377,7 @@ export function ExploreLive({
           )}
         </>
       )}
-      {show("parlays") && !query.trim() && feed && (feed.parlays.length > 0 || filter === "Parlays") && (
+      {show("parlays") && !query.trim() && feed && (openParlays.length > 0 || filter === "Parlays") && (
         <>
           <section className="section-head">
             <div>
@@ -296,9 +385,9 @@ export function ExploreLive({
               <p className="muted">Pick multiple outcomes on one ticket. Enter solo or share it with friends.</p>
             </div>
           </section>
-          {!feed.parlays.length && <p className="feed-feedback">No public parlays are open right now.</p>}
+          {!openParlays.length && <p className="feed-feedback">No public parlays are open right now.</p>}
           <div className="pm-grid">
-            {feed.parlays.map((p) => (
+            {openParlays.map((p) => (
               <button key={p.id} className="pm-card pm-parlay" disabled={!!openingParlay} onClick={() => void openParlay(p.groupId, p.id)}>
                 <span className="pm-cat">
                   <b className="pm-group">{p.groupName}</b>
@@ -410,18 +499,32 @@ export function MatchRoom({
   const [error, setError] = useState("");
   const [stake, setStake] = useState<{ poolId: string; groupId: string; side?: Side } | null>(null);
   const now = useNow(1000);
+  const [quiet,setQuiet]=useState(false);
+  const [received,setReceived]=useState(0);
+  const active=useRef<AbortController|null>(null);
   const load = useCallback(async () => {
+    if(document.hidden || active.current)return;
+    const ctrl=new AbortController();
+    active.current=ctrl;
     try {
-      setMatch(await request<LiveMatch>(`/live/${id}`));
-      setError("");
+      const data=await request<LiveMatch>("/live/"+id,{signal:AbortSignal.any([ctrl.signal, AbortSignal.timeout(12000)])});
+      if(!ctrl.signal.aborted){setMatch(data);setReceived(Date.now());setError("")}
     } catch (e) {
-      setError(errText(e));
+      if(!ctrl.signal.aborted)setError(errText(e));
+    } finally{
+      if(active.current===ctrl)active.current=null;
     }
   }, [id]);
   useEffect(() => {
+    setMatch(null);setReceived(0);setError("");
     void load();
-    const t = window.setInterval(() => void load(), 3000);
-    return () => window.clearInterval(t);
+    const t = window.setInterval(load, 3000);
+    document.addEventListener("visibilitychange",load);
+    return () => {
+      window.clearInterval(t);
+      active.current?.abort();active.current=null;
+      document.removeEventListener("visibilitychange",load);
+    };
   }, [load]);
   // The stake sheet opens over the room, so the scoreboard keeps updating underneath.
   const stakeSheet = stake && profile && (
@@ -451,8 +554,12 @@ export function MatchRoom({
             {match.status === "finished" ? <span className="chip">Full time</span> : <LiveBadge replay={match.replay} />}
           </div>
           <h3 className="live-score big">{match.scoreline}</h3>
+          <div className="live-settings">
+            <small>Checked {Math.max(0,Math.floor((now-received)/1000))}s ago</small>
+            <button className="button small" aria-pressed={quiet} onClick={()=>setQuiet(!quiet)}>Quiet mode {quiet?"on":"off"}</button>
+          </div>
           <span className="muted">{match.status === "finished" ? match.result : match.clock}</span>
-          {match.cricket && match.cricket.lastOvers.length > 0 && (
+          {!quiet && match.cricket && match.cricket.lastOvers.length > 0 && (
             <div className="live-overs" aria-label="Runs in recent overs">
               {match.cricket.lastOvers.map((o) => (
                 <span key={o.n} className={"chip" + (o.runs >= 10 ? " hit" : "") + (o.wickets ? " wicket" : "")}>
@@ -462,7 +569,7 @@ export function MatchRoom({
               ))}
             </div>
           )}
-          {match.football && match.football.goals.length > 0 && (
+          {!quiet && match.football && match.football.goals.length > 0 && (
             <div className="live-overs" aria-label="Goals">
               {match.football.goals.map((g, i) => (
                 <span key={i} className="chip hit">
@@ -503,7 +610,7 @@ export function MatchRoom({
           </p>
         )}
 
-        <h4 className="sledge-subhead">Micro-pools</h4>
+        {!quiet && <><h4 className="sledge-subhead">Micro-pools</h4>
         {match.markets.length ? (
           <ul className="live-history">
             {match.markets.map((m) => (
@@ -519,7 +626,7 @@ export function MatchRoom({
           </ul>
         ) : (
           <p className="small muted">The first micro-pool opens with the next over or window.</p>
-        )}
+        )}</>}
 
         <p className="small muted">
           {match.replay ? "Replay of a real match. " : ""}Match data:{" "}

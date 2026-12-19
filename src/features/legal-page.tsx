@@ -2,7 +2,7 @@ import { SledgeLogo } from "./rally-logo";
 import "../app/legal.css";
 
 /** Public contact for privacy and terms questions; also the support email on Google's consent screen. */
-export const LEGAL_CONTACT = "manicode22@gmail.com";
+export const LEGAL_CONTACT = "prathmesh@sledge.live";
 export const LEGAL_UPDATED = "11 December 2026";
 
 export function LegalPage({ current, title, children }: { current: "privacy" | "terms"; title: string; children: React.ReactNode }) {

@@ -94,11 +94,12 @@ export function PilotFunnelPanel() {
               )}
             </div>
             <div>
+              {data.settlements && <p>{data.settlements.completed}/{data.settlements.eligible} payments confirmed · {data.settlements.medianSeconds==null?"No timed payments yet":data.settlements.medianSeconds+"s median from discovery to payment"}</p>}
               <b>{rate(data.returnGroups)}</b>
               <span>Groups back for a second matchday</span>
               <small>
                 {data.returnGroups.completed}/{data.returnGroups.eligible}{" "}
-                groups with a confirmed matchday stake
+                groups with a confirmed matchday stake {data.returningPeople!=null && " · "+data.returningPeople+" returning people"}
               </small>
             </div>
           </div>

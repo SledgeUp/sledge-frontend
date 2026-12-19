@@ -109,12 +109,15 @@ type ChatChannelProps = {
   topic?: string;
   onJoin: () => void;
   onOpenPools?: () => void;
+  onSharedSlips?: () => void;
   onOpenParlays: () => void;
   onWatch: () => void;
   roomTabs?: boolean;
+  onTurnIntoPool?:(body:string)=>void;
 };
 
 export function MatchRoomChannel(props: Omit<ChatChannelProps, "roomId" | "roomTabs"> & { roomId: string }) {
+  const [question,setQuestion]=useState("");
   const [tab, setTab] = useState<"chat" | "pools">("chat");
   const id = useId();
 
@@ -134,12 +137,12 @@ export function MatchRoomChannel(props: Omit<ChatChannelProps, "roomId" | "roomT
         {(["chat", "pools"] as const).map((view) => (
           <button key={view} type="button" role="tab" id={`${id}-${view}-tab`}
             aria-controls={`${id}-${view}`} aria-selected={tab === view} tabIndex={tab === view ? 0 : -1}
-            onClick={() => setTab(view)}
+            onClick={() => {setQuestion("");setTab(view)}}
             onKeyDown={(event) => {
               if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
               event.preventDefault();
               const next = event.key === "Home" ? "chat" : event.key === "End" ? "pools" : view === "chat" ? "pools" : "chat";
-              setTab(next);
+              setQuestion("");setTab(next);
               document.getElementById(`${id}-${next}-tab`)?.focus();
             }}>
             {view === "chat" ? "Chat" : "Pools"}
@@ -148,11 +151,11 @@ export function MatchRoomChannel(props: Omit<ChatChannelProps, "roomId" | "roomT
       </div>
       <section className="room-tab-panel" id={`${id}-chat`} role="tabpanel"
         aria-labelledby={`${id}-chat-tab`} hidden={tab !== "chat"}>
-        <ChatChannel {...props} roomTabs />
+        <ChatChannel {...props} roomTabs onOpenPools={() => setTab("pools")} onTurnIntoPool={body=>{setQuestion(body);setTab("pools")}}/>
       </section>
       <section className="room-tab-panel room-pools-panel" id={`${id}-pools`} role="tabpanel"
         aria-labelledby={`${id}-pools-tab`} tabIndex={0} hidden={tab !== "pools"}>
-        {tab === "pools" && <SledgePools group={props.group} profile={props.profile} roomId={props.roomId} compact />}
+        {tab === "pools" && <SledgePools fromChat={question} group={props.group} profile={props.profile} roomId={props.roomId} compact />}
       </section>
     </div>
   );
@@ -168,7 +171,7 @@ export function ChatChannel({
   onOpenPools,
   onOpenParlays,
   onWatch,
-  roomTabs = false,
+  onSharedSlips, roomTabs = false, onTurnIntoPool,
 }: ChatChannelProps) {
   const { messages, setMessages, canPost, loaded, error, poll } = useChannel(group.id, roomId);
   const { pools, reload } = useGroupPools(group.id, solanaConfigured && !roomTabs);
@@ -180,6 +183,11 @@ export function ChatChannel({
   const logRef = useRef<HTMLDivElement>(null);
   const pinned = useRef(true);
   const member = !!group.role;
+  const recentPicks = [...messages].reverse().filter((message) =>
+    message.refId && (message.embed?.kind === "pool" || message.embed?.kind === "parlay"),
+  ).filter((message, index, rows) => rows.findIndex((row) => row.refId === message.refId) === index).slice(0, 3);
+  const showRoomRail = Boolean(onOpenPools || recentPicks.length);
+
   // Keep the newest message in view, unless the reader scrolled up.
   useEffect(() => {
     const el = logRef.current;
@@ -217,7 +225,7 @@ export function ChatChannel({
     }
   };
   return (
-    <div className="chat">
+    <div className={"chat" + (showRoomRail ? " thread-chat" : "")}>
       <div
         className="chat-log"
         role="log"
@@ -228,7 +236,7 @@ export function ChatChannel({
           pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
         }}
       >
-        {!roomTabs && <div className="chat-welcome group-cover">
+        {!roomTabs && <div className={"chat-welcome group-cover"+photoClass(eventPhoto(group.name+" "+topic))}>
           <span className="group-emblem" aria-hidden="true">{initials(roomId ? channelName : group.name)}</span>
           <div>
             <h2>{roomId ? channelName : group.name}</h2>
@@ -265,13 +273,15 @@ export function ChatChannel({
                   </div>
                 )}
                 {m.kind === "text" ? (
-                  <p className="chat-text">{m.body}</p>
+                  <><p className="chat-text">{m.body}</p>
+                  {onTurnIntoPool && m.author?.userId===profile.id && (group.role==="host"||group.role==="owner") &&
+                    <button className="make-call" onClick={()=>onTurnIntoPool(m.body.slice(0,160))}>Turn into pool ↗</button>}</>
                 ) : (
                   <Card
                     m={m}
                     pool={m.refId ? pools.get(m.refId) : undefined}
                     now={now}
-                    compactPool={roomTabs}
+                    compactPool={roomTabs || showRoomRail}
                     onBack={(side) => (m.refId ? setStake({ poolId: m.refId, side }) : undefined)}
                     onOpenParlays={() => {
                       if (m.refId) sessionStorage.setItem("sledge-open-slip", m.refId);
@@ -322,6 +332,36 @@ export function ChatChannel({
           </div>
         )}
       </div>
+      {showRoomRail && (
+        <aside className="thread-room-rail" aria-label="Picks in this conversation">
+          <div className="thread-rail-heading">
+            <h3>Room picks</h3>
+            {solanaConfigured && onOpenPools && <button type="button" className="button small" onClick={onOpenPools}>View pools</button>}
+          </div>
+          {solanaConfigured && member && onSharedSlips && <div className="club-ticket">
+            <div className="club-players">{group.members.slice(0,5).map(m=><span className="avatar" key={m.userId} title={m.displayName}>{initials(m.displayName)}</span>)}</div>
+            <h3>Shared parlay</h3>
+            <p>Make picks together and split the ticket with your group.</p>
+            <button type="button" className="button primary" onClick={onSharedSlips}>Open shared slips</button>
+          </div>}
+          {recentPicks.length > 0 ? <ul>
+            {recentPicks.map((message) => {
+              const item = message.embed;
+              if (item?.kind !== "pool" && item?.kind !== "parlay") return null;
+              return <li key={message.id}>
+                <button type="button" onClick={() => {
+                  if (item.kind === "parlay") onOpenParlays();
+                  else if (message.refId) setStake({ poolId: message.refId });
+                }}>
+                  <small>{item.kind === "pool" ? "Pool" : "Parlay"}</small>
+                  <b>{item.kind === "pool" ? item.question : item.title}</b>
+                </button>
+              </li>;
+            })}
+          </ul> : <p className="small muted">Pools and parlays shared here appear beside the conversation.</p>}
+          {solanaConfigured && <button type="button" className="button small" onClick={onOpenParlays}>Browse parlays</button>}
+        </aside>
+      )}
       {stake && (
         <JoinAndStake
           poolId={stake.poolId}

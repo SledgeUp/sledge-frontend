@@ -217,7 +217,7 @@ function makeTx(a) {
 async function person(a, width, theme, signedIn = false) {
   const context = await browser.newContext({
     viewport: { width, height: 920 },
-    colorScheme: theme,
+    colorScheme: process.env.SLEDGE_QA_THEME ?? (theme),
     permissions: ["clipboard-read", "clipboard-write"],
   });
   if (signedIn) await context.addCookies([cookie(a)]);

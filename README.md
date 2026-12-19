@@ -91,7 +91,7 @@ The hosted workspace becomes writable after the backend's additive `markets_0004
 
 ### Transaction recovery and operations QA
 
-The frontend uses the agreed v1 [operations API contract](https://github.com/SledgeUp/sledge-backend/blob/7c1435401e3a5fb46db0f217a3080c5694f66f4f/docs/OPERATIONS_API.md) from backend PR #10. The dependency is pinned so the UI and fixtures evolve together.
+The frontend uses the agreed v1 [operations API contract](https://github.com/SledgeUp/sledge-backend/blob/258d29e8c0cfe6160dfba48241e255a100a0e1fd/docs/OPERATIONS_API.md) from backend PR #10. The dependency is pinned so the UI and fixtures evolve together.
 
 - Activity restores waiting operations from the server and reconciles by operation ID. The same prepared transaction can reopen in its original wallet; only a server-confirmed failed or expired operation may be prepared again.
 - Shared Slips shows the funding lock, pending payments and each co-owner's settlement records. My Predictions shows the viewer's own payouts and refunds.
@@ -152,3 +152,17 @@ Use the local fixture configuration above, start the build on port 3319, and run
 Open **Results & rankings** in a Matchday to see the recap or save its image. Hosts can run the Matchday back and review each market before publishing it. **Competitions** tracks selected Matchdays on one leaderboard, and recurring templates can schedule several rounds into it. In **Parlay proposals**, members suggest existing pools and a host turns the selected legs into a contest for Shared Slips. **Account → Operator tools** shows aggregate pilot journeys.
 
 Run the extended `scripts/smoke-run-it-back.mjs` check using the local fixture configuration above. It covers desktop and mobile, recap export, wallet-signed rematches, retrying the association after reload, recurring rounds, and publishing a proposal into Shared Slips. Hosted QA is deferred.
+
+## Pulse, Clubhouse and shared tickets
+
+The landing preview runs locally in React. Its fictional pools, picks and three starter bookmarks are separate from Explore. No wallet, browser storage or backend data is used for example predictions. The Premier League example shows how a shared parlay combines picks and a shared ticket divides the cost and any payout between two to five owners. The bar and range input both change the allocation. Win, loss, refund and missed cutoff illustrate distinct outcomes.
+
+The landing page also includes The Sunday Club, an interactive group preview. Create an example group, RSVP to a sample fixture, post in chat, publish a custom pool, make a pick or join a simulated watch-along. All preview state resets on reload and stays separate from live groups and transactions.
+
+Explore opens with a photographic carousel of public pools, then shows In play and Most played before the full market grid. The carousel uses current stake shares, and Most played ranks open pools by the combined Yes and No participant counts. The card photographs illustrate categories and do not provide result evidence. See [photo sources](public/pulse/credits.txt).
+
+In a group, Clubhouse puts recent room picks and a shortcut to Shared slips beside the conversation. On mobile, use the room tabs and group navigation. Open a published parlay in Shared slips to choose picks, review contributions, approve and fund with each owner's verified wallet.
+
+For local QA, use the fixture build and localnet values described above. Set UI_ORIGIN to your loopback URL and BROWSER to a Chromium executable if needed. Run `node scripts/smoke-photo-finish.mjs`. Set SHOTS to an existing directory to capture screenshots. This sweep covers the landing example, Explore, predictions, discovery, stats, status, legal pages and pool fallback at 320, 390, 768 and 1440 pixels in both themes. The Explore case includes a stale open status, a cutoff on focus, and closed results. The signed-in browser scripts also accept SLEDGE_QA_THEME set to light or dark to repeat the same journey in each theme.
+
+Before release, confirm a real two-wallet split including dismissal, approval refresh, different wallets paying, an incomplete entry, a confirmed payout and a refund. Check the live status feed against the operator dashboard. Never use fixture data as live settlement evidence.

@@ -163,7 +163,7 @@ async function rehearsal(width, colorScheme) {
       viewport: { width, height: width > 600 ? 900 : 840 },
       isMobile: width < 500,
       hasTouch: width < 500,
-      colorScheme,
+      colorScheme: process.env.SLEDGE_QA_THEME ?? colorScheme,
       acceptDownloads: true,
       timezoneId: "Asia/Kolkata",
     });

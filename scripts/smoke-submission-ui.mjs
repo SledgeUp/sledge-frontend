@@ -44,7 +44,7 @@ assert.equal(winningPoolReturn(1n, 3n, 2n, 0), 1n);
 const browser = await chromium.launch({ headless: true, executablePath: process.env.B4_CHROMIUM_PATH || undefined });
 try {
   for (const width of [320, 390, 1440]) {
-    const page = await browser.newPage({ viewport: { width, height: 900 } });
+    const page = await browser.newPage({ colorScheme: process.env.SLEDGE_QA_THEME || "light", viewport: { width, height: 900 } });
     const errors = [];
     let validTerms = true;
     await page.addInitScript(() => {
@@ -91,7 +91,7 @@ try {
         headers: { "access-control-allow-origin": origin, "access-control-allow-headers": "authorization, content-type", "access-control-allow-methods": "GET, POST, OPTIONS" },
       });
     });
-    await page.goto(origin, { waitUntil: "domcontentloaded" });
+    await page.goto(origin + "/app", { waitUntil: "domcontentloaded" });
     const card = page.locator(`[data-pool-id="${poolId}"]`);
     await card.waitFor();
     if (process.env.SLEDGE_QA_SCREENSHOTS) {
@@ -115,7 +115,7 @@ try {
     await search.fill("India");
     await card.waitFor();
     await search.clear();
-    await card.getByText("Yes stake share", { exact: true }).waitFor();
+    assert.equal(await card.locator(".pm-yes strong").textContent(),"60%");
     await card.getByRole("button", { name: /Back NO on/ }).click();
     const dialog = page.getByRole("dialog", { name: "Welcome to Sledge" });
     await dialog.getByText("Sign in to continue with your No pick.", { exact: true }).waitFor();
@@ -141,14 +141,17 @@ try {
     }
     if (width === 1440) {
       await poolSheet.getByRole("button", { name: "Close" }).click();
+      await page.waitForURL(/#\/g\/.*\/matchdays/);
+      await page.locator(".product-tabs").getByRole("button",{name:"Explore"}).click();
       await page.getByRole("button", { name: "Open parlay: Weekend picks", exact: true }).click();
       const parlaySheet = page.getByRole("dialog", {name:"Parlay", exact:true});
-      await parlaySheet.getByText(/match the fingerprint/).waitFor();
+      await parlaySheet.getByText(/match the rules recorded on Solana/).waitFor();
       await parlaySheet.getByRole("button", {name:/Connect wallet to buy/}).click();
-      await page.getByRole("dialog", {name:"Connect a Solana wallet"}).getByRole("button", {name:"QA Solana Wallet"}).click();
+      // A single installed wallet connects directly, without a second picker.
       await parlaySheet.getByRole("button", {name:"Leg 1 yes",exact:true}).click();
       await parlaySheet.getByRole("button", {name:"Leg 2 no",exact:true}).click();
-      await parlaySheet.getByLabel("Add a co-owner").selectOption(teammateId);
+      await parlaySheet.getByRole("button", {name:"Add a co-owner"}).click();
+      await page.getByRole("option",{name:"Sam"}).click();
       await parlaySheet.getByLabel("Co-owner share").fill("4");
       await parlaySheet.getByRole("button", {name:/Buy ticket · pay 6\.00/}).waitFor();
       if (process.env.SLEDGE_QA_SCREENSHOTS) {

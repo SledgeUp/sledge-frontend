@@ -10,8 +10,8 @@ const browser = await chromium.launch({
 });
 try {
   for (const width of [320, 375, 1280]) {
-    const page = await browser.newPage({ viewport: { width, height: 850 } });
-    await page.goto(origin, { waitUntil: "domcontentloaded" });
+    const page = await browser.newPage({ colorScheme: process.env.SLEDGE_QA_THEME || "light", viewport: { width, height: 850 } });
+    await page.goto(origin + "/app", { waitUntil: "domcontentloaded" });
     await page.getByRole("navigation", { name: "Main navigation" }).waitFor();
     const login = page
       .getByRole("button", { name: "Sign in", exact: true })

@@ -233,11 +233,12 @@ export function HostDashboard({
     canHost ? `/groups/${group.id}/host-queue` : null,
     validHostQueue,
   );
+  const [search,setSearch]=useState("");
   const [filter, setFilter] = useState<HostQueueState | "all">("all");
   if (!canHost) return <p className="ops-muted">Host access is required.</p>;
   const items =
     data?.items.filter(
-      (i) => i.groupId === group.id && (filter === "all" || i.state === filter),
+      (i) => i.groupId === group.id && (i.title+" "+i.id).toLowerCase().includes(search.trim().toLowerCase()) && (filter === "all" || i.state === filter),
     ) ?? [];
   return (
     <section className="ops-workspace" aria-label="Host dashboard">
@@ -261,6 +262,7 @@ export function HostDashboard({
       />
       {data && (
         <>
+          <input type="search" aria-label="Search queue" placeholder="Search markets or references" value={search} onChange={e=>setSearch(e.target.value)}/>
           <QueueFilters
             counts={data.counts}
             value={filter}
@@ -359,6 +361,7 @@ function SettlementLine({
             : minorAmount(record.paid, record.reference.collateral)}
         </span>
       </div>
+      {record.paidAt && <time className="ops-muted" dateTime={record.paidAt}>Payment confirmed · {new Date(record.paidAt).toLocaleString()}</time>}
       {"message" in record && <p className="ops-muted">{record.message}</p>}
       {record.explorerUrl && (
         <a
@@ -477,6 +480,7 @@ export function OperationsDashboard() {
     health.data ? `/ops/networks/${health.data.network}/controls` : null,
     validControl,
   );
+  const [search,setSearch]=useState("");
   const [filter, setFilter] = useState<HostQueueState | "all">("all");
   const [note, setNote] = useState("");
   const [confirm, setConfirm] = useState<boolean | null>(null);
@@ -512,7 +516,7 @@ export function OperationsDashboard() {
     ]),
   ) as Record<HostQueueState, number>;
   const items =
-    queue.data?.filter((i) => filter === "all" || i.state === filter) ?? [];
+    queue.data?.filter((i) => (filter === "all" || i.state === filter) && [i.groupName,i.title,i.id].join(" ").toLowerCase().includes(search.trim().toLowerCase())) ?? [];
   const h = health.data;
   const controls = control.data;
   return (
@@ -711,7 +715,8 @@ export function OperationsDashboard() {
         />
         {queue.data && (
           <>
-            <QueueFilters counts={counts} value={filter} onChange={setFilter} />
+            <input type="search" aria-label="Search queue" placeholder="Search markets or references" value={search} onChange={e=>setSearch(e.target.value)}/>
+          <QueueFilters counts={counts} value={filter} onChange={setFilter} />
             {!items.length && (
               <div className="ops-empty">No items in this state.</div>
             )}

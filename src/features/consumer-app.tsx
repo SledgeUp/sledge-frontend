@@ -54,7 +54,7 @@ import { ExploreLive, JoinAndStake, MatchRoom } from "./sledge-live";
 import { clearPredictionIntent, readPredictionIntent, savePredictionIntent, type PredictionIntent } from "../lib/prediction-intent";
 import { entryFromHash, readEntry, storeEntry, inviteLink, type SocialEntry, type InviteDestination } from "../lib/social-entry";
 import { SocialEntryScreen } from "./social-entry";
-import { ActivityInbox, AddressedInvites, useActivity } from "./activity";
+import { ActivityInbox, targetHref, AddressedInvites, useActivity } from "./activity";
 import { GroupCompetitions } from "./group-competitions";
 import { ParlayWorkshops } from "./parlay-workshops";
 import { MatchdayHub } from "./matchday-hub";
@@ -199,6 +199,7 @@ const categories = ["All", "Cricket", "Football", "Culture", "Technology"];
 export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
   // Where we are: home lists, a group channel, or a live pane. Mirrored in the URL hash.
   const [nav, setNav] = useState<Nav>({ view: "home" });
+  const [receiptView,setReceiptView]=useState<"All"|"Needs you"|"In play"|"Finished">("All");
   const [navReady, setNavReady] = useState(false);
   const lastChannel = useRef<Record<string, Channel>>({});
   const routedOnLoad = useRef(false);
@@ -548,6 +549,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
   };
   const closeWalletSheet = () => {
     if (modal === "login") {
+      clearPredictionIntent();
       setLoginPrompt("");
       entryAuto.current=false;sessionStorage.removeItem("sledge-entry-continue");
     }
@@ -1034,6 +1036,12 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
       {!solanaConfigured && onboarding}
       {solanaConfigured && (
         <ExploreLive
+          nextAction={activity.items.filter(item=>item.needsAction).slice(0,1).map(item=>{
+            const href=item.target && item.target.kind!=="invite" ? targetHref(item.target) : null;
+            return <a key={item.id} className="your-turn" href={href ? href+(item.target?.kind==="slip"?"&focus=review":"") : "/app#/activity"}>
+              <small>Your turn · {item.kind}</small><b>{item.title}</b><span>Open →</span>
+            </a>;
+          })}
           key={"explore:" + (profile?.id ?? "guest")}
           profile={profile}
           onLogin={loginForPrediction}
@@ -1552,6 +1560,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
             onJoin={() => joinGroup(group)}
             onOpenPools={toPools}
             onOpenParlays={toParlays}
+            onSharedSlips={()=>go({view:"group",groupId:group.id,channel:{kind:"slips"}})}
             onWatch={toLive}
           />
         );
@@ -1573,6 +1582,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
             topic={room.description}
             onJoin={() => joinGroup(group)}
             onOpenParlays={toParlays}
+            onSharedSlips={()=>go({view:"group",groupId:group.id,channel:{kind:"slips"}})}
             onWatch={toLive}
           />
         );
@@ -1919,22 +1929,37 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
       case "discover":
         return discoverView;
       case "predictions":
+        if(!profile) return <div className="pad"><section className="private-stub">
+          <p>Your tickets, results and receipts are private. Sign in to see them.</p>
+          <button className="button primary" onClick={login}>Sign in</button>
+        </section></div>;
         return (
-          <div className="pad">
+          <div className="pad my-picks">
               <>
                 <div className="page-head">
                   <div>
-                    <p className="eyebrow">Your predictions</p>
                     <h2>Your receipts</h2>
                     <p>
-                      Track your entries, results and positions in one place.
+                      Track your picks and check each wallet payment.
                     </p>
                   </div>
                 </div>
-                {profile && solanaConfigured && <PersonalPredictionStats key={"stats:"+profile.id}/>}
-                {profile && solanaConfigured && <PersonalSettlements key={"settlement:"+profile.id} />}
-                {profile && <SledgeReceipts key={"sledge-r:" + profile.id} />}
-                {profile && <SledgeParlayReceipts key={"sledge-p:" + profile.id} />}
+                <div className="chips prediction-tabs" role="group" aria-label="Filter predictions">
+                  {(["All","Needs you","In play","Finished"] as const).map(label=>
+                    <button key={label} aria-pressed={receiptView===label} className={"chip"+(receiptView===label?" selected":"")} onClick={()=>setReceiptView(label)}>{label}</button>)}
+                </div>
+                {receiptView==="Needs you" && <>
+                  <PaymentRecovery pendingOnly compact/>
+                  {activity.items.filter(item=>item.needsAction).map(item=>{
+                    const link=item.target && item.target.kind!=="invite"?targetHref(item.target):null;
+                    return <a className="your-turn" key={item.id} href={link||"/app#/activity"}><small>{item.kind}</small><b>{item.title}</b><span>Review →</span></a>
+                  })}
+                  {!activity.items.some(item=>item.needsAction) && <p className="muted">{activity.error|| (activity.loading?"Checking activity…":"No requests waiting in Activity.")}</p>}
+                </>}
+                {receiptView==="All" && profile && solanaConfigured && <PersonalPredictionStats key={"stats:"+profile.id}/>}
+                {(receiptView==="All"||receiptView==="Finished") && profile && solanaConfigured && <PersonalSettlements key={"settlement:"+profile.id} />}
+                {receiptView!=="Needs you" && profile && <SledgeReceipts filter={receiptView} key={"sledge-r:" + profile.id} />}
+                {receiptView!=="Needs you" && profile && <SledgeParlayReceipts filter={receiptView} key={"sledge-p:" + profile.id} />}
                 {profile && practiceEnabled ? (
                   <>
                     <ParlayPredictions
@@ -2105,7 +2130,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
             </div>
           </header>
           <div className={"chan-body" + (bleed ? " bleed" : "")}>
-            {profile && solanaConfigured && nav.view !== "activity" && <div className="ops-global-banner"><PaymentRecovery compact pendingOnly /></div>}
+            {profile && solanaConfigured && nav.view !== "activity" && !(nav.view==="predictions" && receiptView==="Needs you") && <div className="ops-global-banner"><PaymentRecovery compact pendingOnly /></div>}
             {entry ? <SocialEntryScreen entry={entry} signedIn={!!profile} checking={checking} busy={busy} error={entryError} onContinue={()=>void continueEntry()} onDismiss={()=>{discardEntry();go({view:"home"});}} onChange={updateEntry}/> : content}
             {studio && profile && (
               <div className="studio-host" hidden={!(inGroup && inGroup.groupId === studio.group.id && inGroup.channel.kind === "live")}>

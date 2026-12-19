@@ -51,4 +51,6 @@ export type PilotFunnels = {
   activation: PilotJourney & { medianMinutes: number | null };
   funding: (PilotJourney & { unavailable: number }) | null;
   returnGroups: PilotJourney;
+  settlements?:PilotJourney & {medianSeconds:number|null};
+  returningPeople?:number;
 };

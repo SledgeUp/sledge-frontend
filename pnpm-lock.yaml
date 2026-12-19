@@ -24,8 +24,8 @@ importers:
         specifier: 2.119.2
         version: 2.119.2
       '@vertigo/consumer-contracts':
-        specifier: github:SledgeUp/sledge-backend#7c1435401e3a5fb46db0f217a3080c5694f66f4f&path:/packages/consumer-contracts
-        version: https://codeload.github.com/SledgeUp/sledge-backend/tar.gz/7c1435401e3a5fb46db0f217a3080c5694f66f4f#path:/packages/consumer-contracts
+        specifier: github:SledgeUp/sledge-backend#258d29e8c0cfe6160dfba48241e255a100a0e1fd&path:/packages/consumer-contracts
+        version: https://codeload.github.com/SledgeUp/sledge-backend/tar.gz/258d29e8c0cfe6160dfba48241e255a100a0e1fd#path:/packages/consumer-contracts
       '@wallet-standard/app':
         specifier: 1.1.1
         version: 1.1.1
@@ -946,8 +946,8 @@ packages:
   '@types/ws@8.18.2':
     resolution: {integrity: sha512-67MQl+fpWKVTT1NYdnmo3U4sc/xPo/zQBncVnI74qmQa0z/b+1g6iYqNmGCPbxO+zz2aklb08a0oHfegiVd0/w==}
 
-  '@vertigo/consumer-contracts@https://codeload.github.com/SledgeUp/sledge-backend/tar.gz/7c1435401e3a5fb46db0f217a3080c5694f66f4f#path:/packages/consumer-contracts':
-    resolution: {gitHosted: true, integrity: sha512-YOyj3z7e+nJp1Eyhf5oSM2M0ggyWGijyln/L/FAXaCbDQVCDwhTjW1B2PLgSCOoiDLrDbevMXIdMQiZbaalyPg==, path: /packages/consumer-contracts, tarball: https://codeload.github.com/SledgeUp/sledge-backend/tar.gz/7c1435401e3a5fb46db0f217a3080c5694f66f4f}
+  '@vertigo/consumer-contracts@https://codeload.github.com/SledgeUp/sledge-backend/tar.gz/258d29e8c0cfe6160dfba48241e255a100a0e1fd#path:/packages/consumer-contracts':
+    resolution: {gitHosted: true, integrity: sha512-yy7ud1LyI61jzoqt7r2a5A8T7OnSpZjsaNwHGJ066yLDBDUU6Bw8yO0ULw2bsOSWbwCqjqYDg10ZeMf8j5a53Q==, path: /packages/consumer-contracts, tarball: https://codeload.github.com/SledgeUp/sledge-backend/tar.gz/258d29e8c0cfe6160dfba48241e255a100a0e1fd}
     version: 0.1.0
 
   '@wallet-standard/app@1.1.1':
@@ -3261,7 +3261,7 @@ snapshots:
     dependencies:
       '@types/node': 24.10.1
 
-  '@vertigo/consumer-contracts@https://codeload.github.com/SledgeUp/sledge-backend/tar.gz/7c1435401e3a5fb46db0f217a3080c5694f66f4f#path:/packages/consumer-contracts':
+  '@vertigo/consumer-contracts@https://codeload.github.com/SledgeUp/sledge-backend/tar.gz/258d29e8c0cfe6160dfba48241e255a100a0e1fd#path:/packages/consumer-contracts':
     dependencies:
       zod: 3.25.76
 

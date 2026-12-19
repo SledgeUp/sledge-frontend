@@ -58,7 +58,7 @@ export default async function PoolPage({ params }: Props) {
             </p>
           </>
         ) : (
-          <h1>Pool not found</h1>
+          <><h1>Private or unavailable pool</h1><p>Open the link with your group account to check access.</p><a className="button primary" href={"/app#pool="+encodeURIComponent(address)}>Open in Sledge</a></>
         )}
       </div>
     </main>

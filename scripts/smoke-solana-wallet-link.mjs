@@ -17,7 +17,7 @@ const session = { access_token: "local-ui-fixture-token", refresh_token: "local-
 const link = { id: "159c2676-507a-41d5-aa28-8e27193041c3", namespace: "solana", network: "devnet", address: wallet };
 const browser = await chromium.launch({ headless: true, executablePath: process.env.B4_CHROMIUM_PATH || undefined });
 try {
-  const page = await browser.newPage({ viewport: { width: 1280, height: 850 } });
+  const page = await browser.newPage({ colorScheme: process.env.SLEDGE_QA_THEME || "light", viewport: { width: Number(process.env.WALLET_QA_WIDTH || 1280), height: 850 } });
   const errors = [];
   page.on("pageerror", e => errors.push(e.message));
   let loginCalls = 0;
@@ -56,6 +56,7 @@ try {
   await page.route(authOrigin + "/auth/**", (route) => {
     const path = new URL(route.request().url());
     if (route.request().method() === "OPTIONS") return json(route, {});
+    if (path.pathname.endsWith("/settings")) return json(route, {external:{google:false}});
     if (path.pathname.endsWith("/token") && path.searchParams.get("grant_type") === "web3") {
       loginCalls++;
       return json(route, session);
@@ -72,6 +73,8 @@ try {
     if (path === "/me") return req.headers().authorization
       ? data(profile)
       : json(route, {ok:false,error:{code:"AUTH_REQUIRED",message:"Sign in."}},401);
+    if (path === "/account/details" || path === "/account/portfolio")
+      return json(route,{ok:false,error:{code:"UNAVAILABLE",message:"Account details unavailable in this wallet fixture."}},503);
     if (path === "/wallets") return data(links);
     if (path === "/wallets/challenge") {
       challengeCalls++;
@@ -85,12 +88,12 @@ try {
       return data(link);
     }
     if (path === "/catalog") return data({provenance:"fixture",items:[]});
-    if (path === "/explore") return data({rooms:[],pools:[],parlays:[],streams:[],scores:[]});
+    if (path === "/explore") return data({live:[],rooms:[],pools:[],parlays:[],streams:[],scores:[]});
     if (path === "/care/settings") return data({onboardingDismissed:true});
     return data([]);
   });
 
-  await page.goto(origin, { waitUntil: "domcontentloaded" });
+  await page.goto(origin + "/app", { waitUntil: "domcontentloaded" });
   const openSignIn = () => page.getByRole("button", {name:"Sign in",exact:true}).filter({visible:true}).first().click();
   const dialog = page.getByRole("dialog");
   const pick = () => dialog.getByRole("button", {name:"QA Solana Wallet"}).click();
@@ -98,12 +101,17 @@ try {
   await pick();
   await page.getByRole("alert").filter({hasText:"Signed in, but your Solana wallet could not be linked."}).waitFor();
   await page.locator(".product-header").getByRole("button", {name:"Account",exact:true}).click();
-  await page.getByRole("button", {name:"Link a wallet",exact:true}).click();
+  if (page.viewportSize().width <= 850) {
+    await page.getByRole("combobox", {name:"Account section"}).selectOption({label:"Wallets"});
+  } else {
+    await page.getByRole("button",{name:"Wallets",exact:true}).click();
+  }
+  await page.getByRole("button", {name:"Link wallet",exact:true}).click();
   await pick();
   await dialog.getByRole("alert").filter({hasText:"Wallet proof is invalid or expired."}).waitFor();
   await pick();
   await page.getByRole("status").filter({hasText:"Solana wallet linked."}).waitFor();
-  await page.getByText("Solana devnet · ownership verified", {exact:true}).waitFor();
+  await page.locator(".account-wallet-row").filter({hasText:wallet}).waitFor();
   assert.equal(loginCalls, 1, "link recovery should not sign in again");
   assert.equal(challengeCalls, 3);
   assert.equal(verifyCalls, 2);

@@ -1,6 +1,7 @@
 "use client";
 // Engineer A: Solana-settled pools inside groups. Money only moves in transactions the user's
 // wallet signs; the Sledge relayer pays the network fees, so nobody needs SOL.
+import {isOpen} from "../lib/open-pool";
 import { PaymentRecovery, useRecovery, operationNotice, type PreparedMeta } from "./transaction-recovery";
 import { PersonalSettlements } from "./operations-dashboard";
 import { Select, minuteOptions } from "./select";
@@ -34,6 +35,7 @@ import {
 } from "../lib/solana-wallet";
 import { winningPoolReturn } from "../lib/pool-return";
 import { InterfaceIcon } from "./interface-icon";
+import { scene } from "./event-photo";
 import { OddsChart } from "./odds-chart";
 import { ShareCard } from "./share-card";
 import { eventPhoto, photoClass } from "./event-photo";
@@ -56,7 +58,7 @@ export const parseMoney = (text: string) => {
 };
 export const short = (a: string) => a.slice(0, 4) + "…" + a.slice(-4);
 export function until(iso: string, now: number) {
-  const s = Math.round((Date.parse(iso) - now) / 1000);
+  const s = Math.ceil((Date.parse(iso) - now) / 1000);
   if (s <= 0) return null;
   if (s < 90) return `${s}s`;
   if (s < 5400) return `${Math.round(s / 60)} min`;
@@ -66,8 +68,10 @@ export function until(iso: string, now: number) {
 export function useNow(ms = 1000) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    const t = window.setInterval(() => setNow(Date.now()), ms);
-    return () => window.clearInterval(t);
+    const sync=()=>{if(!document.hidden)setNow(Date.now())};
+    const t = window.setInterval(sync, ms);
+    document.addEventListener("visibilitychange",sync);
+    return () => {window.clearInterval(t);document.removeEventListener("visibilitychange",sync)};
   }, [ms]);
   return now;
 }
@@ -277,18 +281,18 @@ export function WalletChip({ wallet, onConnect, busy }: { wallet: ReturnType<typ
 
 // ------------------------------------------------------------------ pools in a group
 
-export function SledgePools({ group, profile, roomId, compact }: { group: GroupDetail; profile: Profile; roomId?: string; compact?: boolean }) {
+export function SledgePools({ group, profile, roomId, compact, fromChat }: { fromChat?:string; group: GroupDetail; profile: Profile; roomId?: string; compact?: boolean }) {
   const [all, setPools] = useState<MarketPoolSummary[]>([]);
   const pools = roomId ? all.filter((p) => p.roomId === roomId) : all;
   const [linked, setLinked] = useState<WalletLink[]>([]);
   const [openPool, setOpenPool] = useState<{ id: string; side?: "yes" | "no" } | null>(null);
   const setOpen = (id: string | null, side?: "yes" | "no") => setOpenPool(id ? { id, side } : null);
-  const [creating, setCreating] = useState<{ source?: MarketPool } | null>(null);
+  const [creating, setCreating] = useState<{ source?: MarketPool;question?:string } | null>(()=>fromChat?{question:fromChat}:null);
   const [picking, setPicking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [refreshError, setRefreshError] = useState("");
-  const now = useNow(5000);
+  const now = useNow(1000);
   const canCreate = group.role === "owner" || group.role === "host";
   const refreshLinked = useCallback(async () => setLinked(await request<WalletLink[]>("/wallets")), []);
   const wallet = useSolanaWallet(linked, refreshLinked);
@@ -386,6 +390,7 @@ export function SledgePools({ group, profile, roomId, compact }: { group: GroupD
         <CreatePoolSheet
           group={group}
           rematch={creating.source}
+          initialQuestion={creating.question}
           initialRoomId={roomId}
           wallet={wallet}
           onConnect={() => startConnect(wallet, () => setPicking(true))}
@@ -441,10 +446,11 @@ export function MarketCard({
   const empty = yes + no === 0n;
   const pct = yesStakeShare(yes, no);
   const left = until(pool.closeAt, now);
-  const open = pool.status === "open" && !!left;
+  const open = isOpen(pool,now);
   return (
     <article className={"pm-card" + (compact ? " compact" : "")} data-pool-id={pool.id}>
       <div className="pm-top">
+        <span className="pulse-thumb" aria-hidden="true" style={{backgroundImage:"url(/pulse/"+scene(pool.question,pool.category)+".jpg)"}}/>
         <span className="pm-cat">
           {groupName && <b className="pm-group">{groupName}</b>}
           {pool.category}
@@ -456,20 +462,20 @@ export function MarketCard({
       <button className="pm-title" onClick={onOpen}>
         {pool.question}
       </button>
-      <div className="market-stake-split">
+      {(!open || !onBack) && <div className="market-stake-split">
         <div className="spread small">
           <span>{empty ? "No stakes yet" : "Yes stake share"}</span>
           {!empty && <b>{pct}%</b>}
         </div>
         <Bar yes={yes} no={no} />
-      </div>
+      </div>}
       {open && onBack ? (
         <div className="pm-buttons">
           <button className="pm-yes" onClick={() => onBack("yes")} aria-label={`Back YES on ${pool.question}`}>
-            Back Yes
+            <span>Yes</span><i><i style={{width:(empty?0:pct)+"%"}}/></i><strong>{empty?"—":pct+"%"}</strong>
           </button>
           <button className="pm-no" onClick={() => onBack("no")} aria-label={`Back NO on ${pool.question}`}>
-            Back No
+            <span>No</span><i><i style={{width:(empty?0:100-pct)+"%"}}/></i><strong>{empty?"—":(100-pct)+"%"}</strong>
           </button>
         </div>
       ) : (
@@ -514,6 +520,7 @@ const kickoffLabel = (iso: string) =>
   new Date(iso).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 export function CreatePoolSheet({
+  initialQuestion,
   group,
   initialRoomId,
   rematch,
@@ -525,6 +532,7 @@ export function CreatePoolSheet({
 }: {
   group: GroupDetail;
   initialRoomId?: string;
+  initialQuestion?:string;
   rematch?: MarketPool;
   matchdayStart?: string;
   wallet: ReturnType<typeof useSolanaWallet>;
@@ -537,7 +545,7 @@ export function CreatePoolSheet({
   const [category, setCategory] = useState<"Other" | "Cricket" | "Football">(
     rematch?.category === "Cricket" || rematch?.category === "Football" ? rematch.category : "Other",
   );
-  const [question, setQuestion] = useState(priorRule ? "" : rematch?.question ?? "");
+  const [question, setQuestion] = useState(priorRule ? "" : rematch?.question ?? initialQuestion ?? "");
   const [criteria, setCriteria] = useState(priorRule ? "" : rematch?.criteria ?? "");
   const [source, setSource] = useState(priorRule ? "" : rematch?.source ?? "");
   const [closeIn, setCloseIn] = useState<number | null>(rematch ? null : 120);
@@ -589,7 +597,7 @@ export function CreatePoolSheet({
       .catch(() => { if (active) setFixtureError(true); });
     return () => { active = false; };
   }, [auto, fixtures, fixtureError, rematch]);
-  const now = useNow(5000);
+  const now = useNow(1000);
   const previousMatchId = priorRule?.type === "football_match_result" ? priorRule.matchId : null;
   const latestClose = matchdayStart ? Date.parse(matchdayStart) : Infinity;
   const upcomingMatches = (fixtures?.matches ?? []).filter((match) =>
@@ -801,6 +809,9 @@ export function CreatePoolSheet({
       </>
       )}
       </section><section className="market-order"><h3>Entry settings</h3>
+        {!auto && <aside className="call-preview"><small className="race-kicker">Friends will see</small>
+          <h4>{question.trim()||"Your question"}</h4><p>{criteria.trim()||"Explain Yes, No and what happens in a draw, delay or cancellation."}</p>
+          <small>You propose the result using {source.trim()||"your chosen source"}. Friends can object.</small></aside>}
       <div className="sledge-row">
         {!auto && (
           <label className="field">
@@ -1044,7 +1055,7 @@ export function PoolSheet({
   const min = BigInt(pool.minStake);
   const max = BigInt(pool.maxStake);
   const inRange = stake >= min && stake <= max && stake > 0n;
-  const canStake = pool.status === "open" && !!until(pool.closeAt, now);
+  const canStake = isOpen(pool,now);
   const presets = ["1", "5", "10", "25"].filter((value) => parseMoney(value) >= min && parseMoney(value) <= max);
   const displayAmount = (value: bigint) => money(value, 6).replace(/\.?0+$/, "");
   const myYes = BigInt(pool.myStake.yes);
@@ -1059,7 +1070,7 @@ export function PoolSheet({
             .reduce((total, position) => total + winningPoolReturn(
               BigInt(position.stake), pool.outcome === "yes" ? yes : no,
               pool.outcome === "yes" ? no : yes, pool.feeBps), 0n);
-  const share = encodeURIComponent(`${pool.question} Back YES or NO on Sledge: ${pool.shareUrl}`);
+  const share = encodeURIComponent(`Open this prediction on Sledge · ${pool.shareUrl}`);
   return (
     <SledgeSheet className={"market-screen market-photo" + photoClass(eventPhoto(`${pool.question} ${pool.criteria} ${pool.source}`, pool.category))} title={pool.kind === "live" ? "Live pool" : "Pool"} onClose={onClose} error={error} busy={busy}>
       <div className="market-layout"><section className="market-heading">
@@ -1133,9 +1144,10 @@ export function PoolSheet({
             <p className="small" id="pool-stake-limits">Allowed per entry: {displayAmount(min)}–{displayAmount(max)} test USDC.</p>
             {inRange && (
               <div className="stake-review">
+                <time dateTime={pool.closeAt}>Entries close · {new Date(pool.closeAt).toLocaleString()}</time>
                 <div><span>Est. return if {side === "yes" ? "Yes" : "No"} wins</span><b>{money(gross)} test USDC</b></div>
                 <div><span>Max loss</span><b>{displayAmount(stake)} test USDC</b></div>
-                <p className="small">Includes your stake and the current fee. The return changes as others enter.</p>
+                <p className="small">Includes your stake after the {Number(pool.feeBps)/100}% fee. The return changes as others enter.</p>
               </div>
             )}
             {wallet.address ? (
@@ -1207,7 +1219,7 @@ export function PoolSheet({
         {pool.status === "proposed" && (
           <div className="callout sledge-resolve">
             <p>
-              Proposed result: <b>{pool.proposed.toUpperCase()}</b>. {objectionLeft ? `Objections close in ${objectionLeft}.` : "Finalizing…"}
+              Proposed result: <b>{pool.proposed.toUpperCase()}</b>. {objectionLeft ? "Objections close "+new Date(pool.objectionEndsAt!).toLocaleString()+" ("+objectionLeft+")." : "Finalizing…"}
             </p>
             {pool.canObject && !objecting && (
               <button className="button ghost" disabled={busy || pendingOperation || !!unrecorded} onClick={() => setObjecting(true)}>
@@ -1319,7 +1331,7 @@ export function PoolSheet({
 
 // ------------------------------------------------------------------ receipts
 
-export function SledgeReceipts() {
+export function SledgeReceipts({filter="All"}:{filter?:"All"|"In play"|"Finished"}) {
   const [rows, setRows] = useState<MarketReceipt[] | null>(null);
   const [error, setError] = useState("");
   const load = useCallback(async () => {
@@ -1332,6 +1344,7 @@ export function SledgeReceipts() {
     }
   }, []);
   useEffect(() => { void load(); }, [load]);
+  const visible=rows?.filter(row=>filter==="All" || (filter==="Finished")===(row.status==="final"));
   if (!solanaConfigured) return null;
   return (
     <section className="subsection sledge-section">
@@ -1339,7 +1352,8 @@ export function SledgeReceipts() {
       {error && <div className="feed-feedback" role="alert"><p>{error}</p><button className="button small" onClick={() => void load()}>Retry receipts</button></div>}
       {!rows && !error && <p className="small muted" role="status">Loading pool receipts…</p>}
       {rows && !rows.length && <p className="small muted">No stakes yet. Open a group and back a side.</p>}
-      {rows?.map((r) => (
+      {rows && rows.length>0 && !visible?.length && <p className="small muted">No receipts in this view.</p>}
+      {visible?.map((r) => (
         <details className="practice-receipt" key={r.id}>
           <summary>
           <div>
@@ -1352,6 +1366,7 @@ export function SledgeReceipts() {
             <span className="badge">Solana receipt</span>
           </summary>
           <div className="receipt-actions">
+            <time className="small muted" dateTime={r.createdAt}>Entered · {new Date(r.createdAt).toLocaleString()}</time>
             <a className="button ghost" href={r.explorerUrl} target="_blank" rel="noreferrer">
               View stake transaction
             </a>

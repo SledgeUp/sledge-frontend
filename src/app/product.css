@@ -109,11 +109,11 @@
   .feature-pick .feature-crest { inset-inline: 62% 4%; }
 }
 .feature-pick[data-art="intro"] {
-  background-image: linear-gradient(90deg, #081410f5 0%, #081410d4 40%, #08141026 100%), url("/match-night.jpg");
+  background-image: linear-gradient(90deg, #081410f5 0%, #081410d4 40%, #08141026 100%), url("/pulse/crowd.jpg");
   background-position: center, center 43%;
 }
 .feature-pick[data-art="cricket"] {
-  background-image: linear-gradient(90deg, #091126f5 0%, #091126eb 38%, #0911263d 100%), url("/featured/cricket.jpg");
+  background-image: linear-gradient(90deg, #091126f5 0%, #091126eb 38%, #0911263d 100%), url("/pulse/cricket.jpg");
   background-position: center, 68% 50%;
 }
 .feature-pick[data-art="arsenal"] { --crest: url("/featured/arsenal.png"); --club-color: #a52c37; background-color: #450e18; }
@@ -581,14 +581,14 @@ dialog.sheet.market-screen.market-photo {
   --veil-mid: light-dark(#f6f7eff2, #050505d4);
   background:
     linear-gradient(180deg, var(--veil-top) 0, var(--veil-mid) 440px, var(--main) 780px),
-    var(--event-photo, url("/match-night.jpg")) center 30% / cover no-repeat,
+    var(--event-photo, url("/pulse/crowd.jpg")) center 30% / cover no-repeat,
     var(--main);
 }
 /* Event photos: original AI-generated images, no crests, logos or real players. */
-.photo-cricket { --event-photo: url("/events/cricket-night.jpg"); }
-.photo-football { --event-photo: url("/events/football-night.jpg"); }
-.photo-europe { --event-photo: url("/events/football-europe.jpg"); }
-.photo-watch { --event-photo: url("/events/watch-along.jpg"); }
+.photo-cricket { --event-photo: url("/pulse/cricket.jpg"); }
+.photo-football { --event-photo: url("/pulse/field.jpg"); }
+.photo-europe { --event-photo: url("/pulse/crowd.jpg"); }
+.photo-watch { --event-photo: url("/pulse/gaming.jpg"); }
 
 /* Live stage with no stream: the event photo behind the empty-state card. */
 .stage-photo {
@@ -596,7 +596,7 @@ dialog.sheet.market-screen.market-photo {
   border-radius: 10px; overflow: hidden; color-scheme: dark;
   background:
     linear-gradient(180deg, #05050570 0%, #050505c2 100%),
-    var(--event-photo, url("/events/watch-along.jpg")) center 40% / cover no-repeat,
+    var(--event-photo, url("/pulse/gaming.jpg")) center 40% / cover no-repeat,
     #050505;
 }
 .stage-photo .stage-empty {
