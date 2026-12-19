@@ -157,7 +157,9 @@ Run the extended `scripts/smoke-run-it-back.mjs` check using the local fixture c
 
 The landing preview runs locally in React. Its fictional pools, charts, picks and three starter bookmarks are separate from Explore. No wallet, browser storage or backend data is used for example predictions. The Premier League example shows how a shared parlay combines picks and a shared ticket divides the cost and any payout between two to five owners. The bar and range input both change the allocation. Win, loss, refund and missed cutoff illustrate distinct outcomes.
 
-Explore shows public pools, real stake totals, a ranked list, and photographic event cards. Featured stake bars become a trend only after different shares have been observed while viewing the same question. They do not imply historical odds. The card photographs illustrate categories and do not identify participants or provide result evidence. See [photo sources](public/pulse/credits.txt).
+The landing page also includes The Sunday Club, an interactive group preview. Create an example group, RSVP to a sample fixture, post in chat, publish a custom pool, make a pick or join a simulated watch-along. All preview state resets on reload and stays separate from live groups and transactions.
+
+Explore opens with a photographic carousel of public pools, then shows In play and Most played before the full market grid. The carousel uses current stake shares, and Most played ranks open pools by the combined Yes and No participant counts. The card photographs illustrate categories and do not provide result evidence. See [photo sources](public/pulse/credits.txt).
 
 In a group, Clubhouse puts recent room picks and a shortcut to Shared slips beside the conversation. On mobile, use the room tabs and group navigation. Open a published parlay in Shared slips to choose picks, review contributions, approve and fund with each owner's verified wallet.
 

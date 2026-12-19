@@ -4,6 +4,8 @@ import { CrowdRipple } from "../features/crowd-ripple";
 import { LandingForward } from "../features/landing-forward";
 import { SledgeLogo } from "../features/rally-logo";
 import { ThemeToggle } from "../features/theme-toggle";
+import { Face, Faces } from "../features/example-pools";
+import { GroupPreview } from "../features/group-preview";
 import { Playground } from "../features/playground";
 import { DOCS_URL } from "../lib/docs-url";
 import "./landing.css";
@@ -46,26 +48,79 @@ export default function Landing() {
         <section className="orange">
           <CrowdRipple />
           <div className="pulse-hero wrap">
-            <h1>
-              Predict with
-              <br />
-              your people.
-            </h1>
-            <p>
-              Make a call, build a parlay with friends
-              <br className="desktop" /> and share a ticket on your terms.
-            </p>
-            <div className="flex actions">
-              <a className="btn black" href="#pools">
-                Try Sledge →
-              </a>
-              <a className="link" href="#tickets">
-                Split a ticket
-              </a>
+            <div className="clubhouse-intro">
+              <Faces count={5} />
+              <h1>
+                Predict with
+                <br />
+                your people.
+              </h1>
+              <p>
+                Make a call, build a parlay with friends and share a ticket on
+                your terms.
+              </p>
+              <div className="flex actions">
+                <a className="btn black" href="#pools">
+                  Try Sledge →
+                </a>
+                <a className="link" href="#tickets">
+                  Split a ticket
+                </a>
+              </div>
             </div>
+            <article
+              className="clubhouse-example"
+              aria-label="Example pool conversation"
+            >
+              <div className="clubhouse-fixture">
+                <span>Premier League · Example pool</span>
+                <div className="clubhouse-crests">
+                  <img
+                    src="/featured/arsenal.png"
+                    alt=""
+                    width={29}
+                    height={29}
+                  />
+                  <img
+                    src="/featured/liverpool.png"
+                    alt=""
+                    width={29}
+                    height={29}
+                  />
+                </div>
+                <h2>Will Arsenal beat Liverpool?</h2>
+              </div>
+              <div className="clubhouse-banter">
+                <div>
+                  <Face index={1} />
+                  <p>
+                    <b>Mira</b>I’m taking Arsenal. Who’s in?
+                  </p>
+                </div>
+                <div className="clubhouse-reply">
+                  <Face index={2} />
+                  <p>
+                    <b>Jay</b>Save that message. I’ll need it at full time.
+                  </p>
+                </div>
+              </div>
+              <a
+                className="clubhouse-split"
+                href="#pools"
+                aria-label="Try the example pool"
+              >
+                <span>
+                  Yes <b>64%</b>
+                </span>
+                <span>
+                  No <b>36%</b>
+                </span>
+              </a>
+            </article>
           </div>
         </section>
         <Playground />
+        <GroupPreview />
         <section className="wrap rules">
           <h2>Before you play</h2>
           {[

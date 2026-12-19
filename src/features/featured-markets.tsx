@@ -1,7 +1,7 @@
 "use client";
 
 import { isOpen } from "../lib/open-pool";
-import { useRef, useState, useEffect } from "react";
+import { useRef, useState } from "react";
 import type { ExplorePool } from "@vertigo/consumer-contracts";
 import { rallyTagline } from "../lib/rally";
 import { InterfaceIcon } from "./interface-icon";
@@ -74,13 +74,14 @@ export function FeaturedMarkets({
   const market = slides[current];
 
   const title = market?.question ?? rallyTagline;
+  const total = market ? BigInt(market.yesTotal) + BigInt(market.noTotal) : 0n;
   const move = (by: number) =>
     setMarketId(
       slides[(current + by + slides.length) % slides.length]?.id ?? null,
     );
   return (
     <section
-      className="pulse-feature"
+      className="pulse-feature panorama-feature"
       aria-label="Featured markets"
       aria-roledescription="carousel"
       tabIndex={slides.length > 1 ? 0 : undefined}
@@ -93,7 +94,7 @@ export function FeaturedMarkets({
       }}
     >
       <div
-        className="pulse-focus"
+        className="pulse-focus panorama-focus"
         style={{
           backgroundImage:
             "url(/pulse/" +
@@ -161,13 +162,19 @@ export function FeaturedMarkets({
               <button onClick={() => onOpen(market)}>{title}</button>
             </h2>
             <p>
-              {until(market.closeAt, now)} left ·{" "}
-              {money(
-                (BigInt(market.yesTotal) + BigInt(market.noTotal)).toString(),
-              )}{" "}
-              test USDC · Split by stake
+              {until(market.closeAt, now)} left · {money(total.toString())} test
+              USDC · Split by stake
             </p>
-            <StakeSides market={market} key={market.id} onOpen={onOpen} />
+            <StakeSides market={market} onOpen={onOpen} />
+            <aside className="panorama-group">
+              <span>
+                <InterfaceIcon name="groups" /> Hosted by
+              </span>
+              <b>{market.groupName}</b>
+              <button onClick={() => onOpen(market)}>
+                Pool details <InterfaceIcon name="chevron" />
+              </button>
+            </aside>
           </>
         ) : (
           <>
@@ -179,6 +186,32 @@ export function FeaturedMarkets({
           </>
         )}
       </div>
+      {slides.length > 1 && (
+        <div
+          className="panorama-slides"
+          role="group"
+          aria-label="Featured questions"
+        >
+          {slides.map((pool, index) => (
+            <button
+              key={pool.id}
+              aria-pressed={index === current}
+              onClick={() => setMarketId(pool.id)}
+            >
+              <img
+                src={`/pulse/${scene(pool.question, pool.category)}.jpg`}
+                alt=""
+                width={52}
+                height={44}
+              />
+              <span>
+                <small>{pool.groupName}</small>
+                <b>{pool.question}</b>
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
       <span className="sr-only" aria-live="polite" aria-atomic="true">
         {title}
       </span>
@@ -186,8 +219,6 @@ export function FeaturedMarkets({
   );
 }
 
-// Explore has current balances only. A short in-memory history starts with the
-// first nonempty observation and resets on slide change.
 function StakeSides({
   market,
   onOpen,
@@ -195,64 +226,21 @@ function StakeSides({
   market: ExplorePool;
   onOpen: (pool: ExplorePool, side: "yes" | "no") => void;
 }) {
-  const yes = BigInt(market.yesTotal),
-    no = BigInt(market.noTotal);
+  const yes = BigInt(market.yesTotal);
+  const no = BigInt(market.noTotal);
   const share = yes + no > 0n ? yesStakeShare(yes, no) : null;
-  const [series, record] = useState<number[]>([]);
-  useEffect(() => {
-    record((points) =>
-      share === null
-        ? []
-        : points.at(-1) === share
-          ? points
-          : [...points.slice(-29), share],
-    );
-  }, [share]);
   return (
-    <div className="pulse-sides">
+    <div className="panorama-sides">
       {(["yes", "no"] as const).map((side) => {
-        const y = side === "yes";
-        const pct = share === null ? null : y ? share : 100 - share;
+        const isYes = side === "yes";
+        const pct = share === null ? null : isYes ? share : 100 - share;
         return (
           <button
             key={side}
-            className={"pulse-" + side}
+            className={"panorama-" + side}
             onClick={() => onOpen(market, side)}
           >
-            <span>
-              Pick {y ? "Yes" : "No"} <span aria-hidden="true">↗</span>
-            </span>
-            <strong>{pct === null ? "—" : pct + "%"}</strong>
-            {series.length > 1 ? (
-              <svg
-                role="img"
-                aria-label="Stake share changes since opening this question"
-                viewBox="0 0 200 40"
-                preserveAspectRatio="none"
-              >
-                <polyline
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  vectorEffect="non-scaling-stroke"
-                  points={series
-                    .map(
-                      (v, i) =>
-                        (i * 200) / (series.length - 1) +
-                        "," +
-                        (2 + 0.36 * (y ? 100 - v : v)),
-                    )
-                    .join(" ")}
-                />
-              </svg>
-            ) : (
-              <span className="pulse-meter">
-                <i style={{ width: (pct ?? 0) + "%" }} />
-              </span>
-            )}
-            <small>
-              {money(y ? market.yesTotal : market.noTotal)} test USDC
-            </small>
+            {isYes ? "Yes" : "No"} {pct !== null && <strong>{pct}%</strong>}
           </button>
         );
       })}

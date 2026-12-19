@@ -120,10 +120,88 @@ try {
         if (route === "/") {
           assert.equal(
             await p
-              .locator(".pulse-hero p")
+              .locator(".clubhouse-intro p")
               .evaluate((el) => getComputedStyle(el).color),
             "rgb(16, 15, 14)",
           );
+          assert.deepEqual(
+            await p.locator(".clubhouse-banter b").allTextContents(),
+            ["Mira", "Jay"],
+          );
+          const room = p.getByRole("region", {
+            name: "A home for your group.",
+          });
+          const groupNav = room.getByRole("navigation", {
+            name: "Example group sections",
+          });
+          await room.getByRole("button", { name: "I’m going" }).click();
+          await room.getByText("1 pool · 7 going").waitFor();
+          await groupNav
+            .getByRole("button", { name: "Chat", exact: true })
+            .click();
+          await room
+            .getByRole("textbox", { name: "Message your group" })
+            .fill("See you at kickoff!");
+          await room.getByRole("button", { name: "Send", exact: true }).click();
+          await room
+            .getByText("See you at kickoff!", { exact: true })
+            .waitFor();
+          await groupNav.getByRole("button", { name: "Custom pools" }).click();
+          await room.getByRole("button", { name: "New pool" }).click();
+          await room
+            .getByLabel("Question", { exact: true })
+            .fill("Will there be a goal in stoppage time?");
+          await room
+            .getByLabel("Resolution rule")
+            .fill("Use the official match report.");
+          await room
+            .getByRole("button", { name: "Publish example pool" })
+            .click();
+          const newPool = room.getByRole("group", {
+            name: "Will there be a goal in stoppage time?",
+          });
+          await newPool
+            .getByRole("button", { name: "No", exact: true })
+            .click();
+          await room
+            .getByRole("status")
+            .getByText("Example pick saved · No")
+            .waitFor();
+          await groupNav
+            .getByRole("button", { name: "Watch together" })
+            .click();
+          await room
+            .getByRole("button", { name: "Join watch preview" })
+            .click();
+          await room
+            .getByRole("status")
+            .getByText("You joined the example watch-along.")
+            .waitFor();
+          await room.getByRole("button", { name: "Leave preview" }).click();
+          await groupNav.getByRole("button", { name: "Matchdays" }).click();
+          await room.getByText("2 pools · 7 going").waitFor();
+          if (process.env.SHOTS)
+            await room.screenshot({
+              path: process.env.SHOTS + "/" + width + theme + "group.png",
+            });
+          await room
+            .getByRole("button", { name: "Create a group", exact: true })
+            .click();
+          await room.getByLabel("Group name").fill("Wednesday League");
+          await room.getByLabel("Visibility").selectOption("public");
+          await room
+            .getByRole("button", { name: "Create example group" })
+            .click();
+          await room.getByText("Wednesday League", { exact: true }).waitFor();
+          await room
+            .getByText("Created by you · Public", { exact: true })
+            .waitFor();
+          await groupNav
+            .getByRole("button", { name: "Chat", exact: true })
+            .click();
+          await room
+            .getByText("Send the first message to your group.")
+            .waitFor();
           const preview = p.locator("#pools");
           await preview.getByRole("navigation").getByText("Saved").click();
           const cards = preview.locator(".market");
@@ -191,14 +269,29 @@ try {
           await p.getByText("Reset example").click();
           assert.equal(await bar.getAttribute("aria-valuenow"), "50");
           if (process.env.SHOTS)
-            await p
-              .locator("#tickets")
-              .screenshot({
-                path: process.env.SHOTS + "/" + width + theme + "ticket.png",
-              });
+            await p.locator("#tickets").screenshot({
+              path: process.env.SHOTS + "/" + width + theme + "ticket.png",
+            });
         }
         if (route === "/app#/explore") {
           assert.equal(await p.locator(".pm-card[data-pool-id]").count(), 8);
+          const feature = p.getByRole("region", { name: "Featured markets" });
+          await feature.getByRole("button", { name: "Yes 60%" }).waitFor();
+          const choices = feature.getByRole("group", {
+            name: "Featured questions",
+          });
+          await choices.getByRole("button").nth(1).click();
+          await feature.getByRole("heading", { name: /India/ }).waitFor();
+          assert.ok(
+            await p.evaluate(
+              () =>
+                document
+                  .querySelector(".panorama")
+                  .compareDocumentPosition(
+                    document.querySelector(".panorama-most"),
+                  ) & Node.DOCUMENT_POSITION_FOLLOWING,
+            ),
+          );
           await p.getByRole("button", { name: "Next question" }).click();
           await p.getByRole("button", { name: "Results", exact: true }).click();
           assert.equal(await p.locator(".pm-card[data-pool-id]").count(), 11);
