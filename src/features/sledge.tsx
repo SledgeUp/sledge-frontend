@@ -340,8 +340,8 @@ export function SledgePools({ group, profile, roomId, compact, fromChat }: { fro
   };
   if (!solanaConfigured) return null;
   return (
-    <section className={"subsection sledge-section" + (compact ? " compact" : "")}>
-      <div className="spread">
+    <section className={"subsection sledge-section group-market-list" + (compact ? " compact" : "")}>
+      <div className="spread group-page-heading">
         <div>
           <h3>{compact ? "Pools in this room" : "Pools · on Solana"}</h3>
           {!compact && <p className="small muted">Back Yes or No. Winners split the losing side. No house.</p>}

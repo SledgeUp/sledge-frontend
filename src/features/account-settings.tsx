@@ -130,7 +130,11 @@ const notificationOptions = [
     "Shared tickets waiting for your contribution.",
   ],
   ["results", "Results", "Final results for your recent predictions."],
-  ["payouts", "Payout updates", "Payout and refund updates for your predictions."],
+  [
+    "payouts",
+    "Payout updates",
+    "Payout and refund updates for your predictions.",
+  ],
   [
     "activityReminders",
     "Activity reminders",
@@ -531,9 +535,22 @@ export function AccountSettings({
   return (
     <div className="account-page">
       <header className="account-intro">
-        <div>
-          <h1>Account</h1>
-          <p>Your profile, predictions and preferences.</p>
+        <div className="account-intro-identity">
+          <div className="account-avatar" aria-hidden="true">
+            {profilePic}
+          </div>
+          <div>
+            <h1>Account</h1>
+            <p>
+              {profile.displayName}
+              {details?.username && (
+                <>
+                  {" "}
+                  · <span>@{details.username}</span>
+                </>
+              )}
+            </p>
+          </div>
         </div>
         <button
           type="button"
@@ -546,19 +563,7 @@ export function AccountSettings({
       </header>
       <div className="account-layout">
         <aside className="account-nav" aria-label="Account settings">
-          <div className="account-avatar-row">
-            <div className="account-avatar" aria-hidden="true">
-              {profilePic}
-            </div>
-            <div>
-              <strong>{profile.displayName}</strong>
-              <span>
-                {details?.username
-                  ? "@" + details.username
-                  : "Personal account"}
-              </span>
-            </div>
-          </div>
+          <p className="account-nav-title">Settings</p>
           <nav className="account-menu" aria-label="Settings sections">
             {sections.map((group) => (
               <div className="account-nav-group" key={group.label}>

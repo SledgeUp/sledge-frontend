@@ -242,7 +242,7 @@ export function HostDashboard({
     ) ?? [];
   return (
     <section className="ops-workspace" aria-label="Host dashboard">
-      <header className="ops-heading">
+      <header className="ops-heading group-page-heading">
         <div>
           <h2>Host dashboard</h2>
           <p>Track results, objections and payouts for {group.name}.</p>

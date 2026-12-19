@@ -1517,18 +1517,18 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
       <div className="pad">
         <div className={"stage-photo" + photoClass(eventPhoto(`${group.name} ${group.description ?? ""}`, null, "watch"))}>
         <div className="stage-empty">
-          <span className="stage-icon" aria-hidden>
-            ▷
+          <span className="stage-icon" aria-hidden="true">
+            <InterfaceIcon name="play" />
           </span>
           <h2>{canHost ? "Go live for your group" : "No one is live right now"}</h2>
           <p className="muted">
             {canHost
-              ? "Stream your camera or commentary, fire quick bets and call them live. Your group backs them on Solana."
-              : "When a host goes live, the stream shows up here and in #general."}
+              ? "Start a stream with your camera or commentary. Friends can chat and back live pools while they watch."
+              : "Live streams appear here and in group chat."}
           </p>
           {canHost && (
             <button className="button primary" onClick={() => setStudio({ group })}>
-              🔴 Go live
+              Go live
             </button>
           )}
         </div>
@@ -2064,9 +2064,9 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
         <ProductNav nav={nav} profile={profile} checking={checking} unread={unreadInbox} go={go} onLogin={login}
           onCreate={() => profile ? setModal("create-group") : login()} />
         <div className="nav-drawer" id="sledge-navigation" ref={drawerRef}>
-          <Rail
+          {!inGroup && <Rail
             groups={myGroups}
-            currentGroupId={inGroup?.groupId ?? null}
+            currentGroupId={null}
             homeActive={nav.view === "home"}
             discoverActive={nav.view === "discover"}
             heads={heads.state}
@@ -2074,7 +2074,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
             onDiscover={() => go({ view: "discover" })}
             onCreate={() => (profile ? setModal("create-group") : login())}
             onGroup={selectGroup}
-          />
+          />}
           <aside className="side" aria-label={shownGroup ? shownGroup.name + " channels" : "Sledge"}>
             {inGroup ? (
               shownGroup ? (
@@ -2085,6 +2085,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
                   studioLive={!!studioLive && studio?.group.id === shownGroup.id}
                   practiceEnabled={practiceEnabled}
                   onChannel={(channel) => go({ view: "group", groupId: shownGroup.id, channel })}
+                  onGroups={() => go({ view: "discover" })}
                   onInvite={() => openGroupSheet("invite")}
                   onEdit={() => openGroupSheet("edit-group")}
                   onCreateRoom={() => openGroupSheet("create-room")}
@@ -2139,7 +2140,10 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
               )}
             </div>
           </header>
-          <div className={"chan-body" + (bleed ? " bleed" : "")}>
+          <div
+            className={"chan-body" + (bleed ? " bleed" : "")}
+            data-group-view={shownGroup?.role ? inGroup?.channel.kind : undefined}
+          >
             {profile && solanaConfigured && nav.view !== "activity" && !(nav.view==="predictions" && receiptView==="Needs you") && <div className="ops-global-banner"><PaymentRecovery compact pendingOnly /></div>}
             {entry ? <SocialEntryScreen entry={entry} signedIn={!!profile} checking={checking} busy={busy} error={entryError} onContinue={()=>void continueEntry()} onDismiss={()=>{discardEntry();go({view:"home"});}} onChange={updateEntry}/> : content}
             {studio && profile && (

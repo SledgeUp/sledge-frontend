@@ -323,12 +323,8 @@ button.feature-ticket:hover { background: var(--elev2); border-color: var(--acce
 .group-workspace .channel-cat { text-transform: none; letter-spacing: 0; font-weight: 700; }
 @media (min-width: 761px) {
   .product-shell.group-workspace { grid-template-columns: 250px minmax(0, 1fr) auto; }
-  .group-workspace .nav-drawer { display: flex; flex-direction: column-reverse; min-height: 0; border-right: 1px solid var(--border); }
+  .group-workspace .nav-drawer { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--border); }
   .group-workspace .nav-drawer .side { flex: 1; border-right: 0; }
-  .group-workspace .rail { flex-direction: row; gap: 6px; padding: 9px 12px; overflow-x: auto; border-top: 1px solid var(--border); }
-  .group-workspace .rail-item { width: 36px; height: 36px; border-radius: 6px; font-size: .72rem; }
-  .group-workspace .rail-item::before,
-  .group-workspace .rail :is(.rail-home,.rail-divider,.rail-create,.rail-discover) { display: none; }
 }
 .product-shell .group-cover {
   display: flex; align-items: center; flex-wrap: wrap; gap: 12px;
@@ -453,14 +449,6 @@ button.feature-ticket:hover { background: var(--elev2); border-color: var(--acce
 .chan-title { flex: 0 0 auto; }
 .chan-topic { white-space: nowrap; text-overflow: ellipsis; }
 
-/* Group switcher under the channel list: only when there is more than one group, and labelled. */
-@media (min-width: 761px) {
-  .group-workspace .rail:not(:has(.rail-group ~ .rail-group)) { display: none; }
-  .group-workspace .rail::before {
-    content: "Groups"; flex-shrink: 0; align-self: center; margin-right: 2px;
-    color: var(--muted); font-size: .7rem; font-weight: 700;
-  }
-}
 /* Groups directory: avatar lines up with the title; the chevron stays centred. */
 .groups-directory .group-item { align-items: flex-start; }
 .groups-directory .group-item > :last-child { align-self: center; }

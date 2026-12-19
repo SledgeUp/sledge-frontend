@@ -120,8 +120,8 @@ export function SledgeParlays({ group, profile, onSharedSlips, onProposals }: { 
   }, [parlays]);
   if (!solanaConfigured) return null;
   return (
-    <section className="subsection sledge-section">
-      <div className="spread">
+    <section className="subsection sledge-section group-market-list">
+      <div className="spread group-page-heading">
         <div>
           <h3>Parlays · on Solana</h3>
           <p className="small muted">Play solo or split a ticket with friends. The host sets the winning rule.</p>

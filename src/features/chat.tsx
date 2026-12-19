@@ -2,7 +2,7 @@
 // Group chat channels (#general and one per room), Discord-style. Messages are polled with a cursor
 // every few seconds. Sledge posts cards into the feed for new pools, parlays, go-live and results;
 // pool cards take live odds from the group's pool list and back a side without leaving the chat.
-import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { Fragment, useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import {
   request,
   type ChatMessage,
@@ -24,6 +24,11 @@ const initials = (s: string) =>
     .slice(0, 2)
     .map((x) => x[0]?.toUpperCase())
     .join("") || "?";
+const dayKey = (iso: string) => new Date(iso).toDateString();
+const dayLabel = (iso: string) => {
+  if (dayKey(iso) === new Date().toDateString()) return "Today";
+  return new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
+};
 const stamp = (iso: string) => {
   const d = new Date(iso);
   const today = new Date().toDateString() === d.toDateString();
@@ -246,59 +251,70 @@ export function ChatChannel({
         </div>}
         {error && <p className="sheet-error">{error}</p>}
         {!loaded && !error && <p className="small muted chat-loading">Loading messages…</p>}
+        {loaded && !error && !messages.length && (
+          <div className="chat-empty">
+            <b>No messages yet</b>
+            <p>{member && canPost ? "Start the conversation with a pick or a question." : "New messages will appear here."}</p>
+          </div>
+        )}
         {messages.map((m, i) => {
           const prev = messages[i - 1];
+          const newDay = !prev || dayKey(prev.createdAt) !== dayKey(m.createdAt);
           const grouped =
-            !!prev &&
+            !!prev && !newDay &&
             !!m.author &&
             prev.author?.userId === m.author.userId &&
             m.kind === "text" &&
             prev.kind === "text" &&
             Date.parse(m.createdAt) - Date.parse(prev.createdAt) < 5 * 60_000;
           return (
-            <div key={m.id} className={"chat-msg" + (grouped ? " grouped" : "") + (m.author ? "" : " bot")} data-kind={m.kind}>
-              {!grouped && (
-                <span className={"chat-avatar" + (m.author ? "" : " bot")} aria-hidden>
-                  {m.author ? initials(m.author.displayName) : "S"}
-                </span>
-              )}
-              <div className="chat-body">
+            <Fragment key={m.id}>
+              {newDay && <div className="chat-day"><time dateTime={m.createdAt}>{dayLabel(m.createdAt)}</time></div>}
+              <div className={"chat-msg" + (grouped ? " grouped" : "") + (m.author ? "" : " bot")}
+                data-kind={m.kind} data-own={m.author?.userId === profile.id}>
                 {!grouped && (
-                  <div className="chat-meta">
-                    <b className={"chat-name role-" + (m.author?.role ?? (m.author ? "guest" : "bot"))}>{m.author?.displayName ?? "Sledge"}</b>
-                    {!m.author && <span className="bot-tag">BOT</span>}
-                    {m.author?.role === "owner" && <span className="role-tag">owner</span>}
-                    {m.author?.role === "host" && <span className="role-tag host">host</span>}
-                    <time dateTime={m.createdAt}>{stamp(m.createdAt)}</time>
+                  <span className={"chat-avatar" + (m.author ? "" : " bot")} aria-hidden>
+                    {m.author ? initials(m.author.displayName) : "S"}
+                  </span>
+                )}
+                <div className="chat-body">
+                  {!grouped && (
+                    <div className="chat-meta">
+                      <b className={"chat-name role-" + (m.author?.role ?? (m.author ? "guest" : "bot"))}>{m.author?.displayName ?? "Sledge"}</b>
+                      {!m.author && <span className="bot-tag">BOT</span>}
+                      {m.author?.role === "owner" && <span className="role-tag">owner</span>}
+                      {m.author?.role === "host" && <span className="role-tag host">host</span>}
+                      <time dateTime={m.createdAt}>{stamp(m.createdAt)}</time>
+                    </div>
+                  )}
+                  {m.kind === "text" ? (
+                    <><p className="chat-text">{m.body}</p>
+                    {onTurnIntoPool && m.author?.userId===profile.id && (group.role==="host"||group.role==="owner") &&
+                      <button className="make-call" onClick={()=>onTurnIntoPool(m.body.slice(0,160))}>Turn into pool ↗</button>}</>
+                  ) : (
+                    <Card
+                      m={m}
+                      pool={m.refId ? pools.get(m.refId) : undefined}
+                      now={now}
+                      compactPool={roomTabs || showRoomRail}
+                      onBack={(side) => (m.refId ? setStake({ poolId: m.refId, side }) : undefined)}
+                      onOpenParlays={() => {
+                        if (m.refId) sessionStorage.setItem("sledge-open-slip", m.refId);
+                        onOpenParlays();
+                      }}
+                      onWatch={onWatch}
+                    />
+                  )}
+                </div>
+                {m.canDelete && (
+                  <div className="chat-actions">
+                    <button className="icon small" aria-label="Delete message" title="Delete message" onClick={() => void remove(m)}>
+                      🗑
+                    </button>
                   </div>
                 )}
-                {m.kind === "text" ? (
-                  <><p className="chat-text">{m.body}</p>
-                  {onTurnIntoPool && m.author?.userId===profile.id && (group.role==="host"||group.role==="owner") &&
-                    <button className="make-call" onClick={()=>onTurnIntoPool(m.body.slice(0,160))}>Turn into pool ↗</button>}</>
-                ) : (
-                  <Card
-                    m={m}
-                    pool={m.refId ? pools.get(m.refId) : undefined}
-                    now={now}
-                    compactPool={roomTabs || showRoomRail}
-                    onBack={(side) => (m.refId ? setStake({ poolId: m.refId, side }) : undefined)}
-                    onOpenParlays={() => {
-                      if (m.refId) sessionStorage.setItem("sledge-open-slip", m.refId);
-                      onOpenParlays();
-                    }}
-                    onWatch={onWatch}
-                  />
-                )}
               </div>
-              {m.canDelete && (
-                <div className="chat-actions">
-                  <button className="icon small" aria-label="Delete message" title="Delete message" onClick={() => void remove(m)}>
-                    🗑
-                  </button>
-                </div>
-              )}
-            </div>
+            </Fragment>
           );
         })}
       </div>
@@ -322,6 +338,10 @@ export function ChatChannel({
             <button className="button primary small" aria-label="Send message" disabled={sending || !text.trim()} onClick={() => void send()}>
               Send
             </button>
+          </div>
+        ) : member ? (
+          <div className="chat-locked">
+            <span className="muted">{error ? "Chat is temporarily unavailable." : loaded ? "This conversation is read-only." : "Connecting to chat…"}</span>
           </div>
         ) : (
           <div className="chat-locked">

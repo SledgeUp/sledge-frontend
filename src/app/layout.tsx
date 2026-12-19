@@ -11,6 +11,7 @@ import "./mono.css";
 import "./thread.css";
 import "./pulse.css";
 import "./workspace-pages.css";
+import "./group-workspace.css";
 
 const sans = localFont({
   src: [

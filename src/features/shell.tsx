@@ -263,6 +263,7 @@ export function ChannelSidebar({
   studioLive,
   practiceEnabled,
   onChannel,
+  onGroups,
   onInvite,
   onEdit,
   onCreateRoom,
@@ -273,6 +274,7 @@ export function ChannelSidebar({
   studioLive: boolean;
   practiceEnabled: boolean;
   onChannel: (c: Channel) => void;
+  onGroups: () => void;
   onInvite: () => void;
   onEdit: () => void;
   onCreateRoom: () => void;
@@ -297,6 +299,9 @@ export function ChannelSidebar({
   return (
     <div className="side-scroll">
       <div className="group-identity">
+        <button className="group-directory-link" type="button" onClick={onGroups}>
+          <InterfaceIcon name="chevron" /> All groups
+        </button>
         <div className="side-header group-header">
           <span className="group-emblem" aria-hidden="true">{initials(group.name)}</span>
           <span className="group-identity-copy">
@@ -308,7 +313,7 @@ export function ChannelSidebar({
           </span>
         </div>
       </div>
-      <div className="channel-list">
+      <nav className="channel-list" aria-label="Group destinations">
         {ch(GENERAL, "#", "Group chat")}
         {solanaConfigured && (
           <>
@@ -371,7 +376,7 @@ export function ChannelSidebar({
             )}
           </section>
         )}
-      </div>
+      </nav>
     </div>
   );
 }

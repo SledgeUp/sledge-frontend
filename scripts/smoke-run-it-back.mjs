@@ -238,6 +238,11 @@ async function rehearsal(role, viewport) {
           : user,
       }),
     );
+    const messages = [{
+      id: randomUUID(), groupId: gid, roomId: null, seq: 1, kind: "text",
+      author: member, body: "Who’s calling the derby?", refId: null, embed: null,
+      createdAt: past, canDelete: true,
+    }];
     await page.route(
       "https://sledge-api.vercel.app/api/v1/**",
       async (route) => {
@@ -269,7 +274,35 @@ async function rehearsal(role, viewport) {
             },
           ]);
         if (path === "/groups") return reply([group]);
+        if (path === "/community/groups") return reply({groups: [], nextOffset: null});
         if (path === "/groups/" + gid) return reply(group);
+        if (path === "/groups/" + gid + "/stream") return reply(null);
+        if (path === roomRoot + "/standings") {
+          const season = new Date(past).getUTCFullYear();
+          return reply({ season, seasons: [season], matchdays: 1, pools: 2,
+            rows: [{ rank: 1, userId: uid, displayName: member.displayName, correct: 1, settled: 2 }],
+          });
+        }
+        if (path === "/groups/" + gid + "/host-queue") {
+          return reply({ asOf: past, items: [], counts: {} });
+        }
+        if (path === "/groups/" + gid + "/messages") {
+          const room = date.searchParams.get("roomId");
+          if (method === "POST") {
+            const input = route.request().postDataJSON();
+            const message = {
+              ...messages[0], id: randomUUID(), seq: messages.length + 1, roomId: input.roomId,
+              body: input.body, createdAt: new Date().toISOString(),
+            };
+            messages.push(message);
+            return reply(message);
+          }
+          const after = Number(date.searchParams.get("after") ?? 0);
+          return reply({
+            messages: messages.filter(message => message.roomId === room && message.seq > after),
+            cursor: messages.at(-1).seq, removed: [], canPost: true,
+          });
+        }
         if (path === "/explore")
           return reply({
             pools: [],
@@ -683,6 +716,66 @@ async function rehearsal(role, viewport) {
       page.goto(origin + "/app#/g/" + gid + "/" + channel);
     const pageButton = (name) =>
       page.getByRole("button", { name, exact: true });
+    async function inspectWorkspace() {
+      await view("general");
+      const chat = page.getByRole("log", { name: "Messages in #general" });
+      await chat.getByText("Who’s calling the derby?").waitFor();
+      const text = page.getByRole("textbox", { name: "Message #general" });
+      await text.fill("I’m ready for kickoff.");
+      await pageButton("Send message").click();
+      await chat.getByText("I’m ready for kickoff.").waitFor();
+      assert.equal(await page.locator("#sledge-navigation > .rail").count(), 0);
+      const folder = process.env.WORKSPACE_QA_SCREENSHOTS;
+      const snap = name => folder ? page.screenshot({path: `${folder}/${name}-${viewport.width}-${role}.png`}) : undefined;
+      await snap("chat");
+
+      const destinations = page.getByRole("navigation", { name: "Group destinations" });
+      async function open(label) {
+        if (viewport.width <= 760) await pageButton("Open menu").click();
+        const link = destinations.getByRole("button", { name: label, exact: true });
+        await link.click();
+      }
+      const routes = [
+        ["Matchdays", "matchdays", () => page.getByRole("region", {name:"Matchday hub"})],
+        ["Season standings", "standings", () => page.getByRole("region", {name:"Group season standings"})],
+        ["Competitions", "competitions", () => page.getByRole("region", {name:"Group competitions"})],
+        ["Pools", "pools", () => page.locator(".group-market-list")],
+        ["Parlays", "parlays", () => page.locator(".group-market-list")],
+        ["Parlay proposals", "parlay-proposals", () => page.getByRole("region", {name:"Parlay proposals"})],
+        ["Shared slips", "slips", () => page.getByRole("region", {name:"Collaborative parlay workspace"})],
+        ["Derby room", "room", () => page.getByRole("tablist", {name:"Room views"})],
+        ["Watch together", "live", () => page.locator(".stage-empty")],
+        ["Group settings", "settings", () => page.locator(".pad.settings")],
+        ...(role === "member" ? [] : [
+          ["Host dashboard", "host", () => page.getByRole("region", {name:"Host dashboard"})],
+        ]),
+      ];
+      for (const [label, kind, surface] of routes) {
+        await open(label);
+        await page.locator(`[data-group-view="${kind}"]`).waitFor();
+        await surface().waitFor();
+        assert.ok(await page.locator(`[data-group-view="${kind}"]`).evaluate(el => el.scrollWidth <= el.clientWidth + 1), `${label} overflows`);
+        if (kind === "room") {
+          await page.getByRole("tab", {name:"Pools", exact:true}).click();
+          await page.getByRole("heading", {name:"Pools in this room"}).waitFor();
+          await page.getByRole("tab", {name:"Chat", exact:true}).click();
+          await page.getByRole("textbox", {name:"Message #Derby room"}).waitFor();
+        }
+        if (folder && role !== "member") await snap(kind);
+      }
+      if (role !== "member") {
+        for (const label of ["Create room", "Invite people", "Edit group"]) {
+          await open(label);
+          await page.getByRole("dialog", { name: label, exact: true }).waitFor();
+          await close();
+        }
+      }
+      if (viewport.width <= 760) await pageButton("Open menu").click();
+      await page.locator(".group-directory-link").click();
+      await page.getByRole("region", { name: "Group discovery" }).waitFor();
+      console.log(role, viewport.width, "sidebar destinations and chat passed");
+    }
+
     async function proposal() {
       pools.push(...opens);
       await view("parlay-proposals");
@@ -749,6 +842,7 @@ async function rehearsal(role, viewport) {
       await page.getByText(opens[0].question, { exact: true }).waitFor();
       assert.equal(draftParlay.id, proposals[0].publishedId);
     }
+    await inspectWorkspace();
     await page.goto(origin + "/app#/g/" + gid + "/pools");
     await page
       .getByRole("button", { name: manualPool.question, exact: true })
