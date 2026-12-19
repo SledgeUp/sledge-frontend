@@ -1,10 +1,10 @@
 # Sledge frontend
 
-The Next.js web app for Sledge, a social prediction market on **Solana devnet with test USDC**. Use Sign in with Solana to join public or private groups, switch between Chat and Pools in match rooms, back Yes or No, split parlay tickets with friends, and join watch-alongs with scorecards and reactions.
+The Next.js web app for Sledge, a social prediction market on **Solana devnet with test USDC**. Sign in with Google or a Solana wallet to join public or private groups, switch between Chat and Pools in match rooms, back Yes or No, split parlay tickets with friends, and join watch-alongs with scorecards and reactions.
 
-[Try Sledge](https://sledgeup.vercel.app/app) · [User Guide](https://sledgeup.mintlify.site/guide/first-prediction) · [Technical Docs](https://sledgeup.mintlify.site/technical/architecture) · [Technical walkthrough](https://gist.github.com/ManiBAJPAI22/37969499448b5dad114098309824e5bb) · [Program on Solana Explorer](https://explorer.solana.com/address/6r2eQFQed2DD9PzfgQ3cf5SUkQC5JS4tsfgLw1xkaQR3?cluster=devnet)
+[Try Sledge](https://sledge.live/app) · [App tour](https://sledgeup.mintlify.site/guide/app-tour) · [User Guide](https://sledgeup.mintlify.site/guide/first-prediction) · [Technical Docs](https://sledgeup.mintlify.site/technical/architecture) · [Technical walkthrough](https://gist.github.com/ManiBAJPAI22/37969499448b5dad114098309824e5bb) · [Program on Solana Explorer](https://explorer.solana.com/address/6r2eQFQed2DD9PzfgQ3cf5SUkQC5JS4tsfgLw1xkaQR3?cluster=devnet)
 
-![Public markets and a featured parlay in Sledge Explore](https://raw.githubusercontent.com/SledgeUp/sledge-frontend/e07f1f7b6e1a99a37f69d83c54d8cdb64f796c95/explore.jpg)
+![Explore with a featured pool, a photo selector and the In play section](docs/images/explore-panorama.jpg)
 
 ## Submission walkthrough
 
@@ -18,7 +18,7 @@ Start in Explore or open a [public pool](https://sledgeup.vercel.app/pool/3GTcEo
 
 | Path | What it is |
 | --- | --- |
-| `src/features/` | Screens: `consumer-app.tsx` (state and views), `shell.tsx` (Discord-style rail, channel list, members panel, hash routes), `chat.tsx` (group chat channels with pool announcements and group chat), `practice*.tsx` and `parlay.tsx` (B), `sledge.tsx` (Solana pools), `sledge-live.tsx` (public Explore feed and live match rooms), `sledge-stream.tsx` (group live streams: host studio with quick bets, viewer with chat, reactions, win alerts and leaderboard), `sledge-parlays.tsx` (on-chain parlays; it recomputes each parlay's leg fingerprint against the one stored on Solana). B's practice slips are hidden when Solana is configured |
+| `src/features/` | Screens: `consumer-app.tsx` (state and views), `shell.tsx` (main navigation, group sidebar, members panel and hash routes), `chat.tsx` (group chat channels with pool announcements and group chat), `practice*.tsx` and `parlay.tsx` (B), `sledge.tsx` (Solana pools), `sledge-live.tsx` (public Explore feed and live match rooms), `sledge-stream.tsx` (group live streams: host studio with quick bets, viewer with chat, reactions, win alerts and leaderboard), `sledge-parlays.tsx` (on-chain parlays; it recomputes each parlay's leg fingerprint against the one stored on Solana). B's practice slips are hidden when Solana is configured |
 | `src/lib/api.ts` | Points the shared `request()` client at `NEXT_PUBLIC_API_URL` with the user's token |
 | `src/lib/solana-wallet.ts` | Wallet Standard wallets (Phantom, Solflare, ...), plus a localnet-only burner for development |
 | `src/app/pool/[address]`, `src/app/api/og/pool/[address]`, `src/app/actions.json` | Public share page, live card image, and the Blink mapping to the backend's Actions |
@@ -41,12 +41,15 @@ node scripts/check-consumer-isolation.mjs
 
 ## Layout
 
-- **Explore.** The featured pool shows the current stake split and direct Yes/No picks. Search public pools by question, group, or category. Save open pools in this browser to revisit them from Saved.
-- **Groups.** Open public groups and your private groups from the directory. Inside a group, use the sidebar for chat, pools, parlays, and watch-alongs. Hosts manage invites and room settings from the group menu.
-- **Predictions and activity.** Review entries and receipts or open updates from your groups. Linked wallets and support tools are in Account.
-- **Market cards.** The split reflects tokens staked on each side. The stake form calculates an estimated return after fees for the chosen amount.
-- **Links.** Hash routes open groups, rooms, and streams directly. Older pool, slip, stream, and invite links still work.
-- **Mobile.** The main destinations sit in a bottom bar. The menu in group views opens the group sidebar, and the member button opens the member list.
+- **Landing page.** Try Explore sample pools, shared ticket splits and The Sunday Club group preview. Preview actions stay in the browser session.
+- **Explore.** The photo carousel shows current stake splits and direct Yes/No picks. **In play** comes before **Most played** and the open pool grid. Search, filter or use this browser’s **Saved** list.
+- **Groups.** **Discover** lists public groups and **My groups** lists memberships. Inside a group, the sidebar opens chat, matchdays, standings, competitions, pools, parlays, proposals, shared slips, rooms, Watch together and settings. Use **All groups** at the top to return to the directory. Owners and hosts see role-specific management actions.
+- **Pool and parlay detail.** Both use the same responsive dialog layout. Review a pool’s stake split and rules or a parlay’s legs, ticket price, pick progress and co-owner shares before signing.
+- **My predictions and Activity.** Filter and expand pool or parlay receipts to see transactions. Activity separates requests that need a response from other updates.
+- **Account.** Open the profile icon for wallet balances, transactions, funding wallets, sign-in and security, notifications, play controls, data preferences and support. Use the Settings section menu on mobile.
+- **Mobile.** The main destinations sit in a bottom bar. In a group, use the channel menu to open the sidebar and the members control to open the roster. The light and dark themes are available from the header.
+
+See the [app tour](https://sledgeup.mintlify.site/guide/app-tour) for the user-facing navigation and current screenshots.
 
 ## Care and privacy
 
