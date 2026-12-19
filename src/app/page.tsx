@@ -70,10 +70,10 @@ export default function Landing() {
             </div>
             <article
               className="clubhouse-example"
-              aria-label="Example pool conversation"
+              aria-label="Pool conversation"
             >
               <div className="clubhouse-fixture">
-                <span>Premier League · Example pool</span>
+                <span>Premier League</span>
                 <div className="clubhouse-crests">
                   <img
                     src="/featured/arsenal.png"
@@ -107,7 +107,7 @@ export default function Landing() {
               <a
                 className="clubhouse-split"
                 href="#pools"
-                aria-label="Try the example pool"
+                aria-label="Try the featured pool"
               >
                 <span>
                   Yes <b>64%</b>
@@ -121,35 +121,38 @@ export default function Landing() {
         </section>
         <Playground />
         <GroupPreview />
-        <section className="wrap rules">
-          <h2>Before you play</h2>
-          {[
-            [
-              "How does a pool work?",
-              "Set a Yes or No question, an entry deadline and a source for the result. Share it privately or open it to a public group. Winners split the losing side in proportion to their stakes, after any fee. Void and one-sided pools refund stakes.",
-            ],
-            [
-              "How do we play together?",
-              "Create a group and invite friends. Suggest open pools as questions for a shared parlay, then review your picks and each person’s contribution. The parlay has its own pot. Each owner approves the ticket and pays their own share.",
-            ],
-            [
-              "Does every pick have to win?",
-              "Check the parlay rules. Some require every pick to hit. Others reward the highest score and split the pot between tied winners.",
-            ],
-            [
-              "Who decides the result?",
-              "The creator proposes the result for custom pools. Supported football pools use official match or table data. Check the evidence and object within the stated window if something looks wrong. Disputed results go to an arbiter.",
-            ],
-            [
-              "Do I need funds?",
-              "Sledge runs on Solana devnet. Eligible wallets can receive test USDC when entering. The tokens have no cash value and Sledge covers network fees.",
-            ],
-          ].map(([q, a]) => (
-            <details key={q}>
-              <summary>{q}</summary>
-              <p>{a}</p>
-            </details>
-          ))}
+        <section className="orange" aria-labelledby="before-you-play">
+          <CrowdRipple />
+          <div className="wrap rules">
+            <h2 id="before-you-play">Before you play</h2>
+            {[
+              [
+                "How does a pool work?",
+                "Set a Yes or No question, an entry deadline and a source for the result. Share it privately or open it to a public group. Winners split the losing side in proportion to their stakes, after any fee. Void and one-sided pools refund stakes.",
+              ],
+              [
+                "How do we play together?",
+                "Create a group and invite friends. Suggest open pools as questions for a shared parlay, then review your picks and each person’s contribution. The parlay has its own pot. Each owner approves the ticket and pays their own share.",
+              ],
+              [
+                "Does every pick have to win?",
+                "Check the parlay rules. Some require every pick to hit. Others reward the highest score and split the pot between tied winners.",
+              ],
+              [
+                "Who decides the result?",
+                "The creator proposes the result for custom pools. Supported football pools use official match or table data. Check the evidence and object within the stated window if something looks wrong. Disputed results go to an arbiter.",
+              ],
+              [
+                "Do I need funds?",
+                "Sledge runs on Solana devnet. Eligible wallets can receive test USDC when entering. The tokens have no cash value and Sledge covers network fees.",
+              ],
+            ].map(([q, a]) => (
+              <details key={q}>
+                <summary>{q}</summary>
+                <p>{a}</p>
+              </details>
+            ))}
+          </div>
         </section>
       </main>
       <footer className="wrap flex between">

@@ -12,7 +12,7 @@ import {
 
 const results = ["Win", "Loss", "Refund", "Missed cutoff"] as const;
 const reasons = {
-  Win: "This example ticket receives 24 test USDC. The actual payout depends on the pot and the other winning tickets.",
+  Win: "This example ticket receives 24 USDC. The actual payout depends on the pot and the other winning tickets.",
   Loss: "A losing ticket pays zero. Each owner loses only their contribution.",
   Refund: "A full refund returns each contribution to its owner.",
   "Missed cutoff":
@@ -193,7 +193,7 @@ export function TicketExample({
         </div>
         <div className="ledger">
           <div className="between flex">
-            <b>10 test USDC ticket</b>
+            <b>10 USDC ticket</b>
             <div className="flex">
               {results.map((r) => (
                 <button

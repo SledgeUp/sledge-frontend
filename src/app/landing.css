@@ -1194,6 +1194,9 @@
   max-width: 920px;
   padding: clamp(50px, 6vw, 90px) 0;
 }
+.pulse .orange .rules details {
+  border-color: rgb(16 15 14 / 35%);
+}
 .pulse .rules h2 {
   font-size: clamp(36px, 4vw, 62px);
   margin-bottom: 26px;

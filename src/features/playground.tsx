@@ -28,7 +28,7 @@ const previewSlides = [0, 3, 2, 5].map((id) => {
     title: pool[0],
     category: pool[1],
     image: `/pulse/${pool[2]}.jpg`,
-    detail: `${pool[6]} left · ${pool[4]} test USDC · Split by stake`,
+    detail: `${pool[6]} left · ${pool[4]} USDC · Split by stake`,
     groupName: id === 0 ? "The Sunday Club" : pool[9],
     yesShare: pool[3],
   };
@@ -95,7 +95,7 @@ export function Playground() {
           <button onClick={() => open(i)}>
             <b>{q[0]}</b>
             <span className="meta">
-              {q[5]} players · {q[4]} test USDC · {q[6]}
+              {q[5]} players · {q[4]} USDC · {q[6]}
             </span>
           </button>
           {mark(i)}
@@ -403,7 +403,7 @@ export function Playground() {
         {receipt ? (
           <>
             <h3>
-              {stake} test USDC on {yes ? "Yes" : "No"}
+              {stake} USDC on {yes ? "Yes" : "No"}
             </h3>
             <p>
               If your side wins, you share the pot with everyone who backed it.
@@ -429,7 +429,7 @@ export function Playground() {
                 </button>
               ))}
             </div>
-            <b>Stake · test USDC</b>
+            <b>Stake · USDC</b>
             <div className="flex chips">
               {[1, 5, 10, 25].map((x) => (
                 <button
