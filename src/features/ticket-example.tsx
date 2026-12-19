@@ -1,5 +1,6 @@
 "use client";
 import { useState, type PointerEvent } from "react";
+import { useHydrated } from "../lib/use-hydrated";
 import { CrowdRipple } from "./crowd-ripple";
 import {
   Face,
@@ -41,6 +42,7 @@ export function TicketExample({
 }) {
   const [share, set] = useState(50);
   const [result, show] = useState<(typeof results)[number]>("Win");
+  const interactive = useHydrated();
   const parts = allocate(owners, share);
   function adjust(x: number) {
     set(Math.max(10, Math.min(90, Math.round(x))));
@@ -52,7 +54,7 @@ export function TicketExample({
   return (
     <section className="orange" id="tickets" aria-label="Try a shared ticket">
       <CrowdRipple />
-      <div className="wrap split">
+      <div className="wrap split" inert={!interactive}>
         <div className="flex between">
           <b className="kicker">Sunday Club / Premier League</b>
           <button
