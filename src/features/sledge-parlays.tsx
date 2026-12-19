@@ -25,8 +25,9 @@ import {
 } from "@vertigo/consumer-contracts";
 import { signAndSend, solanaAccountRef, solanaCluster, solanaConfigured } from "../lib/solana-wallet";
 import { scene } from "./event-photo";
+import { InterfaceIcon } from "./interface-icon";
 import { ShareCard } from "./share-card";
-import { SledgeSheet, WalletChip, WalletPicker, startConnect, errText, money, amountInput, parseMoney, post, until, useNow, useSolanaWallet, objectionLabels } from "./sledge";
+import { SledgeSheet, WalletChip, WalletPicker, startConnect, errText, money, amountInput, parseMoney, post, until, useNow, useSolanaWallet, objectionLabels, receiptStatusText } from "./sledge";
 
 type Wallet = ReturnType<typeof useSolanaWallet>;
 type Leg = { question: string; criteria: string; copiedFrom?: { id: string; closeAt: string } };
@@ -962,23 +963,23 @@ export function SledgeParlayReceipts({filter="All"}:{filter?:"All"|"In play"|"Fi
   const visible=rows?.filter(row=>filter==="All" || (filter==="Finished")===(row.status==="final"));
   if (!solanaConfigured) return null;
   return (
-    <section className="subsection sledge-section">
-      <h3>Parlay tickets</h3>
+    <section className="subsection sledge-section prediction-receipt-section">
+      <h3><InterfaceIcon name="picks" /> Parlay tickets</h3>
       {error && <div className="feed-feedback" role="alert"><p>{error}</p><button className="button small" onClick={() => void load()}>Retry receipts</button></div>}
       {!rows && !error && <p className="small muted" role="status">Loading ticket receipts…</p>}
       {rows && !rows.length && <p className="small muted">No tickets yet. Open a group and pick a parlay.</p>}
       {rows && rows.length>0 && !visible?.length && <p className="small muted">No receipts in this view.</p>}
       {visible?.map((r) => (
-        <details className="practice-receipt" key={r.id}>
+        <details className="practice-receipt prediction-receipt" key={r.id}>
           <summary>
-          <div>
-            <b>{r.title}</b>
-            <p className="small muted">
-              {r.kind === "ticket" ? "Ticket" : "Share"} {money(r.amount)} test USDC ·{" "}
-              {r.status === "final" ? "Resolved · check settlement on-chain" : r.status}
-            </p>
-          </div>
-            <span className="badge">Solana receipt</span>
+            <div className="prediction-receipt-copy">
+              <b>{r.title}</b>
+              <span className="prediction-receipt-meta">
+                <strong>{r.kind === "ticket" ? "Ticket" : "Share"}</strong>
+                <span>{money(r.amount)} test USDC</span>
+              </span>
+            </div>
+            <span className="prediction-receipt-state" data-status={r.status}>{receiptStatusText[r.status]}</span>
           </summary>
           <div className="receipt-actions">
             <time className="small muted" dateTime={r.createdAt}>Entered · {new Date(r.createdAt).toLocaleString()}</time>

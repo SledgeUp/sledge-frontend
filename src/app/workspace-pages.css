@@ -1,0 +1,443 @@
+/* Groups, predictions and notifications share the same page rhythm as Explore. */
+.product-shell .community-directory,
+.product-shell .my-picks,
+.product-shell .activity-page {
+  width: 100%;
+  max-width: 1250px;
+  margin-inline: auto;
+}
+.product-shell .my-picks,
+.product-shell .activity-page {
+  box-sizing: border-box;
+}
+.product-shell .community-directory {
+  gap: 20px;
+}
+.product-shell .community-hero {
+  min-height: clamp(170px, 20vw, 260px);
+  align-items: end;
+  background:
+    linear-gradient(90deg, #0a110dee, #0a110d88 70%, #0a110d40),
+    url(/pulse/crowd.jpg) center 52% / cover;
+}
+.product-shell .community-hero h2,
+.prediction-intro h2,
+.activity-page .activity-panel-heading h2 {
+  font:
+    750 clamp(2rem, 4.4vw, 3.65rem) / 1.04 var(--font-sans),
+    sans-serif;
+  margin: 0;
+  letter-spacing: -0.06em;
+}
+.product-shell .community-hero p {
+  max-width: 39ch;
+  color: #f2f2f2;
+}
+.product-shell .community-hero .button {
+  border-radius: 30px;
+  min-height: 44px;
+}
+.community-controls {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 15px;
+  background: var(--elev);
+}
+.community-controls .community-tabs {
+  border: 0;
+  flex-wrap: wrap;
+}
+.community-controls .community-tabs button {
+  border: 1px solid transparent;
+  border-radius: 24px;
+  min-height: 44px;
+}
+.community-controls .community-tabs button[aria-pressed="true"] {
+  border-color: var(--border);
+  background: var(--ink);
+  color: var(--main);
+}
+.community-controls .community-toolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 250px) minmax(145px, 180px);
+  justify-content: end;
+}
+.community-controls .community-toolbar > .select {
+  min-width: 0;
+}
+.community-controls .community-search {
+  border-radius: 24px;
+  background: var(--main);
+  border-color: var(--border);
+}
+.community-controls .community-search:focus-within {
+  border-color: var(--ink);
+}
+.community-controls .community-search input:focus-visible {
+  outline: 0;
+}
+.community-controls .community-filters {
+  grid-column: 1 / -1;
+}
+.community-controls .community-filters .chip {
+  min-height: 40px;
+}
+.community-results .community-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 264px), 1fr));
+}
+.community-directory .community-card {
+  border-radius: 16px;
+  transition:
+    border-color 0.18s ease,
+    background 0.18s ease;
+}
+.community-directory .community-card:focus-within,
+.community-directory .community-card:hover {
+  border-color: var(--border-strong);
+}
+.community-directory .community-art {
+  cursor: inherit;
+  min-height: 132px;
+  background-color: var(--elev2);
+  border-bottom: 1px solid var(--border);
+}
+.community-directory .community-art:not([class*="photo-"]) {
+  background-image: radial-gradient(
+    ellipse at 0% 100%,
+    #fa501f35,
+    transparent 72%
+  );
+}
+.community-directory .community-art .community-emblem {
+  border-radius: 12px;
+}
+.community-directory .community-art .community-visibility {
+  border-radius: 999px;
+}
+.community-directory .community-info {
+  gap: 10px;
+}
+.community-directory .community-name {
+  align-self: flex-start;
+  font-size: 1.26rem;
+}
+.community-name:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.16em;
+}
+.community-directory .community-categories {
+  font-size: 0.76rem;
+  font-weight: 650;
+}
+.community-directory .community-meta {
+  padding-top: 3px;
+}
+.community-directory .community-next {
+  background: var(--main);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 9px;
+  font-size: 0.8rem;
+}
+.community-next svg {
+  flex: none;
+  color: var(--signal);
+}
+.community-next time {
+  color: var(--muted);
+  font-size: 0.76rem;
+}
+.community-directory .community-open {
+  display: flex;
+  justify-content: space-between;
+  background: var(--main);
+  margin-top: auto;
+  min-height: 44px;
+  width: 100%;
+}
+
+/* Prediction records and performance */
+.product-shell .my-picks {
+  display: grid;
+  gap: 18px;
+}
+.prediction-intro {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 13px 20px;
+  padding: clamp(18px, 3.5vw, 36px);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background:
+    radial-gradient(ellipse at 95% 0%, #fb4d201b, transparent 60%), var(--elev);
+}
+.prediction-intro p,
+.activity-page .activity-panel-heading p {
+  margin: 7px 0 0;
+  color: var(--muted);
+  max-width: 48ch;
+}
+.prediction-intro .button {
+  min-height: 44px;
+}
+.product-shell .my-picks .prediction-tabs {
+  margin: 0;
+  padding: 4px 0;
+  gap: 6px;
+}
+.product-shell .my-picks .prediction-tabs button {
+  min-height: 44px;
+  border: 1px solid var(--border);
+  background: var(--elev);
+  padding-inline: 14px;
+  border-radius: 24px;
+}
+.product-shell .my-picks .prediction-tabs button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--main);
+  border-color: var(--ink);
+}
+.my-picks .prediction-stats {
+  margin: 0;
+  padding: clamp(13px, 2vw, 20px);
+  background: var(--elev);
+  border: 1px solid var(--border);
+  border-radius: 15px;
+}
+.my-picks .prediction-stats .spread {
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.my-picks .prediction-stats .chips {
+  margin: 0;
+}
+.my-picks .prediction-metrics {
+  background: var(--main);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.my-picks .prediction-metrics strong {
+  font-family: var(--font-sans), sans-serif;
+  font-weight: 740;
+  letter-spacing: -0.045em;
+}
+.my-picks .prediction-breakdown {
+  border: 0;
+  padding: 0;
+  background: none;
+}
+.my-picks .prediction-breakdown h4,
+.my-picks .prediction-stats > p {
+  margin: 0;
+}
+.prediction-receipt-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 16px;
+}
+.my-picks .prediction-receipt-section {
+  margin: 0;
+  min-width: 0;
+  padding: clamp(13px, 1.8vw, 18px);
+  border: 1px solid var(--border);
+  border-radius: 15px;
+  background: var(--elev);
+}
+.prediction-receipt-section > h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+.prediction-receipt-section > h3 svg {
+  color: var(--signal);
+}
+.prediction-receipt-section > p {
+  margin-bottom: 0;
+}
+.product-shell .prediction-receipt-section .prediction-receipt {
+  padding: 0;
+  margin: 12px 0 0;
+  border-radius: 12px;
+  background: var(--main);
+}
+.prediction-receipt-section .prediction-receipt summary {
+  min-height: 68px;
+  padding: 12px;
+}
+.prediction-receipt-section .prediction-receipt summary:focus-visible {
+  outline-offset: -3px;
+}
+.prediction-receipt-section .prediction-receipt summary::after {
+  color: var(--muted);
+  flex: none;
+}
+.prediction-receipt-section .prediction-receipt .receipt-actions {
+  margin: 0;
+  padding: 12px;
+}
+.prediction-receipt-copy b {
+  line-height: 1.23;
+}
+.prediction-receipt-meta {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 5px 8px;
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 0.79rem;
+}
+.prediction-receipt-state {
+  max-width: 37%;
+  padding: 4px 7px;
+  border-radius: 7px;
+  color: var(--ink);
+  background: var(--elev2);
+  font-size: 0.72rem;
+  line-height: 1.24;
+  overflow-wrap: anywhere;
+}
+.prediction-receipt-state[data-status="open"] {
+  color: var(--yes);
+  background: var(--yes-soft);
+}
+.prediction-receipt-state[data-status="disputed"] {
+  color: var(--no);
+  background: var(--no-soft);
+}
+
+/* Notifications */
+.product-shell .activity-page .activity-panel,
+.product-shell .activity-page .activity-recovery {
+  max-width: none;
+}
+.activity-page .activity-panel-heading {
+  padding: clamp(18px, 3.5vw, 36px);
+  background:
+    radial-gradient(ellipse at 95% 0%, #fb4d201b, transparent 60%), var(--elev);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+}
+.activity-page .activity-filters {
+  gap: 6px;
+  padding-bottom: 12px;
+}
+.activity-page .activity-filters button {
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  min-height: 43px;
+}
+.activity-page .activity-filters button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--main);
+  border-color: var(--ink);
+}
+.activity-page .activity-section-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 9px;
+}
+.activity-page .activity-section-heading h3 {
+  margin: 0;
+  font-size: 1.06rem;
+  letter-spacing: -0.025em;
+}
+.activity-section-heading > span {
+  border-radius: 20px;
+  padding: 2px 7px;
+  background: var(--elev2);
+  font-size: 0.73rem;
+  font-weight: 700;
+}
+.activity-page .activity-list {
+  display: grid;
+  gap: 8px;
+  overflow: visible;
+  border: 0;
+}
+.product-shell .activity-page .activity-row {
+  margin: 0;
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  padding: 13px clamp(12px, 1.8vw, 20px);
+}
+.product-shell .activity-page .activity-row[data-action="true"] {
+  border-inline-start: 3px solid var(--signal);
+}
+.product-shell .activity-page .activity-row[data-unread="true"] {
+  background: color-mix(in srgb, var(--elev) 95%, var(--signal));
+}
+.activity-page .activity-icon {
+  border-radius: 9px;
+  background: var(--main);
+}
+.activity-page .activity-row[data-action="true"] .activity-icon {
+  color: var(--signal);
+}
+.activity-page .activity-row[data-kind="payout"] .activity-icon {
+  color: var(--yes);
+}
+.activity-category {
+  font-weight: 700;
+  color: var(--ink);
+}
+.activity-page .activity-new {
+  padding: 2px 6px;
+  border-radius: 10px;
+  font-weight: 650;
+  background: var(--elev2);
+}
+.activity-page .activity-actions .button {
+  min-height: 42px;
+  white-space: normal;
+}
+.activity-page .activity-empty {
+  text-align: center;
+  padding: 24px;
+  background: var(--elev);
+  border-radius: 13px;
+}
+@media (max-width: 980px) {
+  .community-controls {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .community-controls .community-toolbar {
+    grid-template-columns: minmax(0, 1fr) minmax(145px, 180px);
+  }
+}
+@media (max-width: 760px) {
+  .prediction-receipt-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .product-shell .community-hero {
+    gap: 12px;
+  }
+  .my-picks .prediction-metrics > div {
+    padding: 10px;
+  }
+  .prediction-intro {
+    align-items: start;
+  }
+}
+@media (max-width: 600px) {
+  .community-controls .community-toolbar {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .activity-page .activity-actions {
+    row-gap: 5px;
+  }
+  .activity-page .activity-meta {
+    gap: 4px 6px;
+  }
+}

@@ -10,6 +10,7 @@ import "./account.css";
 import "./mono.css";
 import "./thread.css";
 import "./pulse.css";
+import "./workspace-pages.css";
 
 const sans = localFont({
   src: [

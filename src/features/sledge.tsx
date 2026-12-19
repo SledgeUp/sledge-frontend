@@ -1342,6 +1342,15 @@ export function PoolSheet({
 
 // ------------------------------------------------------------------ receipts
 
+export const receiptStatusText = {
+  pending: "Confirming",
+  open: "Open",
+  closed: "Waiting for result",
+  proposed: "Result proposed",
+  disputed: "Disputed",
+  final: "Resolved",
+} satisfies Record<MarketPool["status"], string>;
+
 export function SledgeReceipts({filter="All"}:{filter?:"All"|"In play"|"Finished"}) {
   const [rows, setRows] = useState<MarketReceipt[] | null>(null);
   const [error, setError] = useState("");
@@ -1358,23 +1367,25 @@ export function SledgeReceipts({filter="All"}:{filter?:"All"|"In play"|"Finished
   const visible=rows?.filter(row=>filter==="All" || (filter==="Finished")===(row.status==="final"));
   if (!solanaConfigured) return null;
   return (
-    <section className="subsection sledge-section">
-      <h3>Pool stakes</h3>
+    <section className="subsection sledge-section prediction-receipt-section">
+      <h3><InterfaceIcon name="explore" /> Pool stakes</h3>
       {error && <div className="feed-feedback" role="alert"><p>{error}</p><button className="button small" onClick={() => void load()}>Retry receipts</button></div>}
       {!rows && !error && <p className="small muted" role="status">Loading pool receipts…</p>}
       {rows && !rows.length && <p className="small muted">No stakes yet. Open a group and back a side.</p>}
       {rows && rows.length>0 && !visible?.length && <p className="small muted">No receipts in this view.</p>}
       {visible?.map((r) => (
-        <details className="practice-receipt" key={r.id}>
+        <details className="practice-receipt prediction-receipt" key={r.id}>
           <summary>
-          <div>
-            <b>{r.question}</b>
-            <p className="small muted">
-              <span className={r.side}>{r.side.toUpperCase()}</span> {money(r.amount)} test USDC ·{" "}
-              {r.status === "final" ? "Resolved · "+r.outcome.toUpperCase()+" · check settlement on-chain" : r.status}
-            </p>
-          </div>
-            <span className="badge">Solana receipt</span>
+            <div className="prediction-receipt-copy">
+              <b>{r.question}</b>
+              <span className="prediction-receipt-meta">
+                <strong className={r.side}>{r.side === "yes" ? "Yes" : "No"}</strong>
+                <span>{money(r.amount)} test USDC</span>
+              </span>
+            </div>
+            <span className="prediction-receipt-state" data-status={r.status}>
+              {receiptStatusText[r.status]}{r.status === "final" && r.outcome !== "pending" ? " · " + r.outcome.toUpperCase() : ""}
+            </span>
           </summary>
           <div className="receipt-actions">
             <time className="small muted" dateTime={r.createdAt}>Entered · {new Date(r.createdAt).toLocaleString()}</time>

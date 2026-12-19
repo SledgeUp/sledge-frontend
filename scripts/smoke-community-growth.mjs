@@ -565,6 +565,19 @@ async function run(width, theme) {
     await stats.getByRole("button", { name: "Retry" }).click();
     await stats.getByText("66.7%", { exact: true }).waitFor();
 
+    const predictions = page.getByRole("group", { name: "Filter predictions" });
+    const poolReceipt = page.locator(".prediction-receipt").filter({ hasText: receipts[0].question });
+    await predictions.getByRole("button", { name: "In play" }).click();
+    await poolReceipt.waitFor({ state: "hidden" });
+    await page.getByText("No receipts in this view.", { exact: true }).first().waitFor();
+    await predictions.getByRole("button", { name: "Finished" }).click();
+    await poolReceipt.getByText("Resolved · YES", { exact: true }).waitFor();
+    await predictions.getByRole("button", { name: "All", exact: true }).click();
+    await poolReceipt.waitFor();
+    await stats.getByText("66.7%", { exact: true }).waitFor();
+    await fit(page.locator(".my-picks"));
+    await snap("predictions");
+
     const receipt = page
       .locator(".practice-receipt")
       .filter({ hasText: receipts[0].question });

@@ -45,7 +45,7 @@
   font-size: 0.95rem;
   margin: 0 0 8px;
 }
-.activity-section > div {
+.activity-list {
   border: 1px solid var(--border);
   border-radius: 7px;
   overflow: hidden;

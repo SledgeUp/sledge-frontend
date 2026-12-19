@@ -75,7 +75,7 @@
 @media (min-width: 761px) {
   .open-workspace .nav-drawer { display: none; }
   .explore-workspace .chan-header,
-  .open-workspace:has(.groups-directory) .chan-header {
+  .open-workspace:has(.groups-directory, .my-picks, .activity-page) .chan-header {
     position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; white-space: nowrap;
   }
 }

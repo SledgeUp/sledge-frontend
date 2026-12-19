@@ -59,7 +59,7 @@ function GroupTile({
 }) {
   return (
     <article className="community-card">
-      <button
+      <div
         className={
           "community-art" +
           photoClass(
@@ -69,39 +69,49 @@ function GroupTile({
             ),
           )
         }
-        onClick={onOpen}
-        aria-label={"Open " + group.name}
       >
         <span className="community-emblem">{initials(group.name)}</span>
         <span className="community-visibility">
-          {group.visibility === "private"
-            ? "Invite-only"
-            : group.categories.join(" / ") || "Public group"}
+          {group.visibility === "private" ? "Invite-only" : "Public group"}
         </span>
-      </button>
+      </div>
       <div className="community-info">
         <button className="community-name" onClick={onOpen}>
           {group.name}
         </button>
+        {group.categories.length > 0 && (
+          <p className="community-categories">{group.categories.join(" · ")}</p>
+        )}
         {group.description && <p>{group.description}</p>}
         <div className="community-meta">
           <span>
             {group.members} {group.members === 1 ? "member" : "members"}
           </span>
-          <span>{group.openPools + group.openParlays} open</span>
-          <span>{group.activity7d} entries this week</span>
+          <span>
+            {group.openPools + group.openParlays} open{" "}
+            {group.openPools + group.openParlays === 1
+              ? "prediction"
+              : "predictions"}
+          </span>
         </div>
         {group.nextMatchday && (
           <div className="community-next">
             <InterfaceIcon name="clock" />
             <span>
               <b>{group.nextMatchday.name}</b>
-              <small>{stamp(group.nextMatchday.startsAt)}</small>
+              <time dateTime={group.nextMatchday.startsAt}>
+                {stamp(group.nextMatchday.startsAt)}
+              </time>
             </span>
           </div>
         )}
-        <button className="button wide" onClick={onOpen}>
+        <button
+          className="button community-open"
+          onClick={onOpen}
+          aria-label={(group.role ? "Open " : "View ") + group.name}
+        >
           {group.role ? "Open group" : "View group"}
+          <InterfaceIcon name="chevron" />
         </button>
       </div>
     </article>
@@ -197,79 +207,84 @@ export function CommunityDirectoryView({
       <header className="community-hero">
         <div>
           <h2>Find your people.</h2>
-          <p>Discover groups making predictions together, or start your own.</p>
+          <p>
+            Join a group to make predictions together, or create one for your
+            friends.
+          </p>
         </div>
         <button className="button primary" onClick={onCreate}>
-          Create a group
+          <InterfaceIcon name="plus" /> Create a group
         </button>
       </header>
-      <nav className="community-tabs" aria-label="Group filters">
-        <button
-          className="button ghost"
-          aria-pressed={scope === "public"}
-          onClick={() => chooseScope("public")}
-        >
-          Discover
-        </button>
-        <button
-          className="button ghost"
-          aria-pressed={scope === "mine"}
-          onClick={() => chooseScope("mine")}
-        >
-          My groups
-        </button>
-      </nav>
-      <div className="community-toolbar">
-        <label className="community-search">
-          <InterfaceIcon name="search" />
-          <input
-            aria-label="Search groups"
-            placeholder="Search groups"
-            type="search"
-            value={q}
-            maxLength={100}
-            onChange={(e) => {
-              reset();
-              setQ(e.target.value);
-            }}
-          />
-        </label>
-        <Select
-          ariaLabel="Sort groups"
-          value={sort}
-          onChange={(v) => {
-            if (v !== sort) {
-              reset();
-              setSort(v);
-            }
-          }}
-          options={[
-            { value: "active", label: "Most active" },
-            { value: "upcoming", label: "Upcoming matchdays" },
-            { value: "new", label: "Newest" },
-          ]}
-        />
-      </div>
-      <div
-        className="chips community-filters"
-        role="group"
-        aria-label="Group category"
-      >
-        {tags.map((tag) => (
+      <div className="community-controls">
+        <nav className="community-tabs" aria-label="Group filters">
           <button
-            key={tag}
-            className={"chip" + (tag === category ? " selected" : "")}
-            aria-pressed={tag === category}
-            onClick={() => {
-              if (tag !== category) {
+            className="button ghost"
+            aria-pressed={scope === "public"}
+            onClick={() => chooseScope("public")}
+          >
+            Discover
+          </button>
+          <button
+            className="button ghost"
+            aria-pressed={scope === "mine"}
+            onClick={() => chooseScope("mine")}
+          >
+            My groups
+          </button>
+        </nav>
+        <div className="community-toolbar">
+          <label className="community-search">
+            <InterfaceIcon name="search" />
+            <input
+              aria-label="Search groups"
+              placeholder="Search groups"
+              type="search"
+              value={q}
+              maxLength={100}
+              onChange={(e) => {
                 reset();
-                setCategory(tag);
+                setQ(e.target.value);
+              }}
+            />
+          </label>
+          <Select
+            ariaLabel="Sort groups"
+            value={sort}
+            onChange={(v) => {
+              if (v !== sort) {
+                reset();
+                setSort(v);
               }
             }}
-          >
-            {tag === "all" ? "All" : tag}
-          </button>
-        ))}
+            options={[
+              { value: "active", label: "Most active" },
+              { value: "upcoming", label: "Upcoming matchdays" },
+              { value: "new", label: "Newest" },
+            ]}
+          />
+        </div>
+        <div
+          className="chips community-filters"
+          role="group"
+          aria-label="Group category"
+        >
+          {tags.map((tag) => (
+            <button
+              key={tag}
+              className={"chip" + (tag === category ? " selected" : "")}
+              aria-pressed={tag === category}
+              onClick={() => {
+                if (tag !== category) {
+                  reset();
+                  setCategory(tag);
+                }
+              }}
+            >
+              {tag === "all" ? "All" : tag}
+            </button>
+          ))}
+        </div>
       </div>
       {error && (
         <div className="feed-feedback" role="status">

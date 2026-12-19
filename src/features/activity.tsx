@@ -291,6 +291,8 @@ export function ActivityInbox({
       <article
         key={item.id}
         data-unread={!item.readAt}
+        data-action={item.needsAction}
+        data-kind={item.kind}
         className="activity-row"
         aria-label={labels[item.kind] + ": " + item.title}
       >
@@ -299,7 +301,7 @@ export function ActivityInbox({
         </div>
         <div className="activity-copy">
           <div className="activity-meta">
-            <span>{labels[item.kind]}</span>
+            <span className="activity-category">{labels[item.kind]}</span>
             <time dateTime={item.occurredAt}>
               {new Date(item.occurredAt).toLocaleString(undefined, {
                 month: "short",
@@ -376,7 +378,10 @@ export function ActivityInbox({
       <header className="activity-panel-heading">
         <div>
           <h2>Activity</h2>
-          <p>Invitations, shared slips, and updates on your predictions.</p>
+          <p>
+            Respond to invites, review shared slips and follow results and
+            payouts.
+          </p>
         </div>
         <div className="activity-actions">
           {activity.unread > 0 && (
@@ -457,8 +462,11 @@ export function ActivityInbox({
             className="activity-section"
             aria-label={s.title}
           >
-            <h3>{s.title}</h3>
-            <div>{s.list.map(renderRow)}</div>
+            <div className="activity-section-heading">
+              <h3>{s.title}</h3>
+              <span aria-hidden="true">{s.list.length}</span>
+            </div>
+            <div className="activity-list">{s.list.map(renderRow)}</div>
           </section>
         ))}
     </section>

@@ -1929,21 +1929,27 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
       case "discover":
         return discoverView;
       case "predictions":
-        if(!profile) return <div className="pad"><section className="private-stub">
-          <p>Your tickets, results and receipts are private. Sign in to see them.</p>
-          <button className="button primary" onClick={login}>Sign in</button>
-        </section></div>;
+        if (!profile) return (
+          <div className="pad my-picks">
+            <header className="prediction-intro"><h2>My Predictions</h2></header>
+            <section className="private-stub">
+              <p>Sign in to see your picks, payouts and receipts.</p>
+              <button className="button primary" onClick={login}>Sign in</button>
+            </section>
+          </div>
+        );
         return (
           <div className="pad my-picks">
               <>
-                <div className="page-head">
+                <header className="prediction-intro">
                   <div>
-                    <h2>Your receipts</h2>
-                    <p>
-                      Track your picks and check each wallet payment.
-                    </p>
+                    <h2>My Predictions</h2>
+                    <p>Follow your pools and parlays from the first pick to settlement.</p>
                   </div>
-                </div>
+                  <button className="button" onClick={() => go({ view: "home" })}>
+                    <InterfaceIcon name="explore" /> Explore pools
+                  </button>
+                </header>
                 <div className="chips prediction-tabs" role="group" aria-label="Filter predictions">
                   {(["All","Needs you","In play","Finished"] as const).map(label=>
                     <button key={label} aria-pressed={receiptView===label} className={"chip"+(receiptView===label?" selected":"")} onClick={()=>setReceiptView(label)}>{label}</button>)}
@@ -1958,8 +1964,12 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
                 </>}
                 {receiptView==="All" && profile && solanaConfigured && <PersonalPredictionStats key={"stats:"+profile.id}/>}
                 {(receiptView==="All"||receiptView==="Finished") && profile && solanaConfigured && <PersonalSettlements key={"settlement:"+profile.id} />}
-                {receiptView!=="Needs you" && profile && <SledgeReceipts filter={receiptView} key={"sledge-r:" + profile.id} />}
-                {receiptView!=="Needs you" && profile && <SledgeParlayReceipts filter={receiptView} key={"sledge-p:" + profile.id} />}
+                {receiptView !== "Needs you" && solanaConfigured && (
+                  <div className="prediction-receipt-grid">
+                    <SledgeReceipts filter={receiptView} key={"sledge-r:" + profile.id} />
+                    <SledgeParlayReceipts filter={receiptView} key={"sledge-p:" + profile.id} />
+                  </div>
+                )}
                 {profile && practiceEnabled ? (
                   <>
                     <ParlayPredictions
@@ -2007,7 +2017,7 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
           </div>
         );
       case "activity":
-        return <div className="pad">
+        return <div className="pad activity-page">
           {profile ? <ActivityInbox key={profile.id} activity={activity} onJoin={gid=>{
             go({view:"group",groupId:gid,channel:solanaConfigured?{kind:"matchdays"}:GENERAL});
             void refreshGroups();

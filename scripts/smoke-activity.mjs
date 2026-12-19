@@ -471,6 +471,8 @@ try {
     );
   }
   if (process.env.ACTIVITY_SCREENSHOTS) {
+    await activity(b).getByRole("button", { name: "All", exact: true }).click();
+    await b.setViewportSize({ width: 390, height: 850 });
     await b.screenshot({
       path: process.env.ACTIVITY_SCREENSHOTS + "/activity-mobile.png",
     });
