@@ -84,6 +84,11 @@ try {
           ...pool, creatorName: "QA Host", minStake: "2000000", maxStake: "25000000", feeBps: 100,
           positions: [], myStake: { yes: "0", no: "0" }, settlement: "pending", paidOut: "0",
           criteria: "Use the official scorecard.", source: "Fixture", explorerUrl: "https://explorer.solana.com/",
+          history: [
+            { at: new Date(Date.now() - 3600000).toISOString(), side: "yes", amount: "5000000", yes: "5000000", no: "0" },
+            { at: new Date(Date.now() - 1800000).toISOString(), side: "no", amount: "6000000", yes: "5000000", no: "6000000" },
+            { at: new Date(Date.now() - 900000).toISOString(), side: "yes", amount: "4000000", yes: "9000000", no: "6000000" },
+          ],
         } : [];
       return route.fulfill({
         status: route.request().method() === "OPTIONS" ? 200 : missingAuth ? 401 : 200,
@@ -136,8 +141,22 @@ try {
     await poolSheet.getByText("2.000001 test USDC", {exact:true}).waitFor();
     await poolSheet.getByRole("textbox", {name:"Amount"}).fill("5");
     await poolSheet.getByText("9.05 test USDC", {exact:true}).waitFor();
-    if (process.env.SLEDGE_QA_SCREENSHOTS && width === 390) {
-      await page.screenshot({ path: `${process.env.SLEDGE_QA_SCREENSHOTS}/sledge-pool-${width}.png` });
+    await poolSheet.getByRole("img", { name: "Stake split: Yes 60%, No 40%" }).waitFor();
+    await poolSheet.getByRole("heading", { name: "Yes stake share" }).waitFor();
+    await poolSheet.getByText("How this pool is decided").waitFor();
+    assert.ok(await poolSheet.evaluate(dialog => dialog.scrollWidth <= dialog.clientWidth + 1), `Pool detail overflows at ${width}px`);
+    const order = await poolSheet.getByRole("complementary", { name: "Your stake" }).boundingBox();
+    const cover = await poolSheet.locator(".pool-detail-cover").boundingBox();
+    const chart = await poolSheet.locator(".pool-detail-history").boundingBox();
+    if (width < 760) {
+      assert.ok(order.y >= cover.y + cover.height);
+      assert.ok(chart.y >= order.y + order.height);
+    } else {
+      assert.ok(order.x >= cover.x + cover.width);
+    }
+    if (process.env.SLEDGE_QA_SCREENSHOTS) {
+      await poolSheet.evaluate(dialog => dialog.scrollTop = 0);
+      await page.screenshot({ path: `${process.env.SLEDGE_QA_SCREENSHOTS}/sledge-pool-${width}-${process.env.SLEDGE_QA_THEME || "light"}.png` });
     }
     if (width === 1440) {
       await poolSheet.getByRole("button", { name: "Close" }).click();

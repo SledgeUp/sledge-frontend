@@ -38,7 +38,6 @@ import { InterfaceIcon } from "./interface-icon";
 import { scene } from "./event-photo";
 import { OddsChart } from "./odds-chart";
 import { ShareCard } from "./share-card";
-import { eventPhoto, photoClass } from "./event-photo";
 
 export const post = <T,>(path: string, data: unknown = {}) => request<T>(path, { method: "POST", body: JSON.stringify(data) });
 export const errText = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong.");
@@ -1037,7 +1036,7 @@ export function PoolSheet({
   };
   if (!pool)
     return (
-      <SledgeSheet className="market-screen market-photo" title="Pool" onClose={onClose} error={loadError}>
+      <SledgeSheet className="market-screen pool-detail" title="Pool" onClose={onClose} error={loadError}>
         {loadError ? <button className="button" onClick={() => void load()}>Retry pool</button> : <p className="muted" role="status">Loading from Solana…</p>}
       </SledgeSheet>
     );
@@ -1072,28 +1071,34 @@ export function PoolSheet({
               pool.outcome === "yes" ? no : yes, pool.feeBps), 0n);
   const share = encodeURIComponent(`Open this prediction on Sledge · ${pool.shareUrl}`);
   return (
-    <SledgeSheet className={"market-screen market-photo" + photoClass(eventPhoto(`${pool.question} ${pool.criteria} ${pool.source}`, pool.category))} title={pool.kind === "live" ? "Live pool" : "Pool"} onClose={onClose} error={error} busy={busy}>
-      <div className="market-layout"><section className="market-heading">
-        <div className="spread">
-          <span className="small muted">
-            {pool.category} · by {pool.creatorName}
-          </span>
-          <StatusChip status={pool.status} outcome={pool.outcome} closeAt={pool.closeAt} now={now} />
-        </div>
-        <h3 className="sledge-question">{pool.question}</h3>
+    <SledgeSheet className="market-screen pool-detail" title={pool.kind === "live" ? "Live pool" : "Pool"} onClose={onClose} error={error} busy={busy}>
+      <div className="market-layout">
+        <section className="market-heading">
+          <header className="pool-detail-cover" style={{
+            backgroundImage: `linear-gradient(180deg, #090d12b8, #090d12df 70%, #090d12f5), url(/pulse/${scene(pool.question, pool.category)}.jpg)`,
+          }}>
+            <div className="pool-detail-byline">
+              <span>{pool.category} · Hosted by {pool.creatorName}</span>
+              <StatusChip status={pool.status} outcome={pool.outcome} closeAt={pool.closeAt} now={now} />
+            </div>
+            <h3 className="sledge-question">{pool.question}</h3>
+          </header>
+          <section className="pool-detail-split" aria-label="Pool stakes">
+            <div className="pool-detail-pot">
+              <span>Total staked</span>
+              <strong>{money(yes + no)} <small>test USDC</small></strong>
+            </div>
+            <Bar yes={yes} no={no} large />
+            <div className="pool-detail-side-totals">
+              <span className="yes">Yes <b>{money(yes)}</b></span>
+              <span className="no">No <b>{money(no)}</b></span>
+            </div>
+          </section>
         {onRematch && pool.status === "final" && (
           <div className="actions">
             <button className="button" disabled={busy || pendingOperation} onClick={() => onRematch(pool)}>Run it back</button>
           </div>
         )}
-        <p className="market-total"><b>{money(yes + no)} test USDC</b> in the pool</p>
-        <Bar yes={yes} no={no} large />
-        <div className="spread">
-          <b className="yes">YES {money(yes)}</b>
-          <span className="small muted">{pool.yesPeople + pool.noPeople} in</span>
-          <b className="no">NO {money(no)}</b>
-        </div>
-        <OddsChart history={pool.history} yesTotal={yes} noTotal={no} />
         {notice && <p className="sledge-notice" role="status">{notice}</p>}
         {loadError && <p className="callout" role="status">Pool data could not refresh. <button className="button small" onClick={() => void load()}>Retry</button></p>}
         <PaymentRecovery compact resourceId={id} />
@@ -1119,7 +1124,11 @@ export function PoolSheet({
         )}
 
         </section>
-        <aside className="market-order" aria-label="Your stake"><h3>Your stake</h3>
+        <aside className="market-order" aria-label="Your stake">
+        <header className="pool-detail-order-header">
+          <h3>{canStake ? "Place a stake" : "Your stake"}</h3>
+          {canStake && <time dateTime={pool.closeAt}>Closes {new Date(pool.closeAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</time>}
+        </header>
         {canStake && (
           <div className="sledge-stake">
             <div className="sledge-sides">
@@ -1144,8 +1153,7 @@ export function PoolSheet({
             <p className="small" id="pool-stake-limits">Allowed per entry: {displayAmount(min)}–{displayAmount(max)} test USDC.</p>
             {inRange && (
               <div className="stake-review">
-                <time dateTime={pool.closeAt}>Entries close · {new Date(pool.closeAt).toLocaleString()}</time>
-                <div><span>Est. return if {side === "yes" ? "Yes" : "No"} wins</span><b>{money(gross)} test USDC</b></div>
+                <div className="pool-detail-return"><span>Est. return if {side === "yes" ? "Yes" : "No"} wins</span><b>{money(gross)} test USDC</b></div>
                 <div><span>Max loss</span><b>{displayAmount(stake)} test USDC</b></div>
                 <p className="small">Includes your stake after the {Number(pool.feeBps)/100}% fee. The return changes as others enter.</p>
               </div>
@@ -1167,10 +1175,11 @@ export function PoolSheet({
                 ◎ Connect wallet to stake
               </button>
             )}
-            <p className="small muted">Sledge pays the network fee. Eligible wallets receive test USDC if needed.</p>
+            <p className="small muted pool-detail-fees">Sledge covers network fees. Eligible wallets receive test USDC if needed.</p>
           </div>
         )}
 
+        <section className="pool-detail-positions">
         <h4 className="sledge-subhead">Your positions</h4>
         {pool.positions.some(p=>p.mine) ? (
           <ul className="sledge-positions">
@@ -1187,8 +1196,10 @@ export function PoolSheet({
           <p className="small muted">You have not staked on this pool.</p>
         )}
 
+        </section>
         </aside>
         <section className="market-column" aria-label="Result and pool rules">
+        {pool.history && <div className="pool-detail-history"><OddsChart history={pool.history} yesTotal={yes} noTotal={no} /></div>}
         {pool.status === "final" && <PersonalSettlements kind="pool" resourceId={id} />}
         {pool.status === "closed" && (
           <div className="callout sledge-resolve">

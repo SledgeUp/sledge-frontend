@@ -1103,3 +1103,228 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Pool detail keeps photography in the question and the stake form on a solid surface. */
+dialog.sheet.market-screen.pool-detail {
+  inset: 0;
+  width: min(calc(100% - 48px), 1160px);
+  height: auto;
+  max-height: calc(100dvh - 48px);
+  margin: auto;
+  padding: 0 clamp(18px, 2.6vw, 32px) 28px;
+  color: var(--ink);
+  background: var(--main);
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  box-shadow: 0 28px 96px #0005;
+  scrollbar-gutter: auto;
+}
+.pool-detail::backdrop {
+  background: #07090bd0;
+}
+.product-shell .pool-detail > .sheet-header {
+  min-height: 60px;
+  margin-bottom: 18px;
+  background: var(--main);
+}
+.product-shell .pool-detail .sheet-header h2 {
+  font-size: 1rem;
+}
+.pool-detail .sheet-header .icon {
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--elev);
+}
+.market-screen.pool-detail > .sheet-error {
+  top: 60px;
+}
+.pool-detail .market-layout {
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  gap: 14px clamp(16px, 2vw, 26px);
+}
+.pool-detail .market-heading,
+.pool-detail .market-column,
+.pool-detail .market-order {
+  gap: 14px;
+}
+.pool-detail-cover {
+  display: grid;
+  align-content: space-between;
+  gap: clamp(20px, 4vw, 44px);
+  min-height: 204px;
+  padding: clamp(16px, 2.7vw, 30px);
+  color: #fff;
+  background-color: #15221d;
+  background-size: cover;
+  background-position: center;
+  border-radius: 17px;
+}
+.pool-detail-byline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.8rem;
+  color: #f4f4f4;
+}
+.pool-detail-cover .sledge-chip {
+  min-height: 29px;
+  background: #121718e8;
+  border: 1px solid #ffffff50;
+  color: #fff;
+  font-size: 0.75rem;
+}
+.market-screen.pool-detail .sledge-question {
+  max-width: 25ch;
+  margin: 0;
+  color: #fff;
+  font-family: var(--font-sans), sans-serif;
+  font-size: clamp(1.65rem, 3.2vw, 3rem);
+  font-weight: 750;
+  line-height: 1.08;
+}
+.pool-detail-split,
+.pool-detail-history,
+.pool-detail .market-column > .sledge-rules {
+  background: var(--elev);
+  border: 1px solid var(--border);
+  border-radius: 15px;
+  padding: clamp(13px, 1.5vw, 18px);
+}
+.pool-detail-split {
+  display: grid;
+  gap: 10px;
+}
+.pool-detail-pot,
+.pool-detail-side-totals {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.pool-detail-pot > span {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.pool-detail-pot strong,
+.pool-detail-side-totals b {
+  font-variant-numeric: tabular-nums;
+}
+.pool-detail-pot strong {
+  font-size: 1.25rem;
+  line-height: 1.28;
+}
+.pool-detail-pot small {
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.pool-detail-side-totals span {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  font-size: 0.84rem;
+}
+.pool-detail .market-order {
+  padding: clamp(15px, 2vw, 23px);
+  border: 1px solid var(--border);
+  background: var(--elev);
+  border-radius: 17px;
+}
+.pool-detail-order-header h3 {
+  margin: 0;
+  font-size: 1.22rem;
+  letter-spacing: -0.035em;
+}
+.pool-detail-order-header time {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.pool-detail .market-order .sledge-stake {
+  gap: 12px;
+}
+.pool-detail .sledge-side {
+  min-width: 0;
+  min-height: 46px;
+  border-radius: 10px;
+  border-color: var(--border-strong);
+}
+.pool-detail .sledge-side.yes.active {
+  border-color: var(--yes);
+}
+.pool-detail .sledge-side.no.active {
+  border-color: var(--no);
+}
+.pool-detail .sledge-amounts .chip {
+  min-height: 40px;
+  min-width: 42px;
+  font-variant-numeric: tabular-nums;
+}
+.pool-detail .stake-review {
+  padding: 13px;
+  border: 1px solid var(--border);
+  background: var(--elev2);
+}
+.pool-detail .stake-review > .pool-detail-return {
+  align-items: baseline;
+  padding-bottom: 7px;
+  margin-bottom: 2px;
+  border-bottom: 1px solid var(--border);
+}
+.pool-detail .pool-detail-return b {
+  font-family: var(--font-sans), sans-serif;
+  font-size: 1.08rem;
+}
+.pool-detail .stake-review p,
+.pool-detail-fees {
+  margin: 0;
+  color: var(--muted);
+}
+.pool-detail .sledge-stake > .button.primary {
+  min-height: 46px;
+}
+.pool-detail-positions {
+  display: grid;
+  gap: 8px;
+  border-top: 1px solid var(--border);
+  padding-top: 14px;
+}
+.pool-detail-positions > p {
+  margin: 0;
+}
+.pool-detail-history .odds-chart {
+  margin: 0;
+}
+.pool-detail .market-column > .sledge-rules {
+  padding-block: 13px;
+}
+.pool-detail .market-column > .sledge-rules summary {
+  margin-top: 0;
+}
+@media (max-width: 760px) {
+  dialog.sheet.market-screen.pool-detail {
+    width: 100%;
+    height: 100dvh;
+    max-height: none;
+    padding: 0 12px max(24px, env(safe-area-inset-bottom));
+    border: 0;
+    border-radius: 0;
+  }
+  .product-shell .pool-detail > .sheet-header {
+    min-height: 54px;
+    margin-bottom: 10px;
+  }
+  .market-screen.pool-detail > .sheet-error {
+    top: 54px;
+  }
+  .pool-detail .market-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .pool-detail-cover {
+    min-height: 0;
+    gap: 15px;
+  }
+}
