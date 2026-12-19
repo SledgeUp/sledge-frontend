@@ -118,6 +118,19 @@ try {
               ".png",
           });
         if (route === "/") {
+          const toggle = p
+            .getByRole("button", { name: "Dark mode", exact: true })
+            .first();
+          await toggle.click();
+          await p.waitForFunction(
+            (expected) => document.documentElement.dataset.theme === expected,
+            theme === "dark" ? "light" : "dark",
+          );
+          await toggle.click();
+          await p.waitForFunction(
+            (expected) => document.documentElement.dataset.theme === expected,
+            theme,
+          );
           assert.equal(
             await p
               .locator(".clubhouse-intro p")

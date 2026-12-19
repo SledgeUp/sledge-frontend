@@ -133,6 +133,12 @@
   font-size: 0.76rem;
   font-weight: 650;
 }
+.community-directory .community-description {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
 .community-directory .community-meta {
   padding-top: 3px;
 }

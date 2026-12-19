@@ -82,7 +82,7 @@ function GroupTile({
         {group.categories.length > 0 && (
           <p className="community-categories">{group.categories.join(" · ")}</p>
         )}
-        {group.description && <p>{group.description}</p>}
+        {group.description && <p className="community-description">{group.description}</p>}
         <div className="community-meta">
           <span>
             {group.members} {group.members === 1 ? "member" : "members"}

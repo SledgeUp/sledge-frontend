@@ -2021,7 +2021,12 @@ export function ConsumerApp({ practiceEnabled }: { practiceEnabled: boolean }) {
           {profile ? <ActivityInbox key={profile.id} activity={activity} onJoin={gid=>{
             go({view:"group",groupId:gid,channel:solanaConfigured?{kind:"matchdays"}:GENERAL});
             void refreshGroups();
-          }}/> : <Empty title="Sign in to see your activity"/>}
+          }}/> : (
+            <section className="private-stub">
+              <p>Sign in to see your activity.</p>
+              <button className="button primary" onClick={login}>Sign in</button>
+            </section>
+          )}
           {profile&&solanaConfigured&&<div className="activity-recovery"><PaymentRecovery/></div>}
           {profile&&practiceEnabled&&<PracticePreferences key={profile.id} profile={profile}/>}
         </div>;

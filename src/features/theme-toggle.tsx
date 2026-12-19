@@ -6,6 +6,9 @@ import { InterfaceIcon } from "./interface-icon";
 
 const systemDark = "(prefers-color-scheme: dark)";
 const themeChange = "sledge-themechange";
+const subscribeToHydration = () => () => {};
+const clientSnapshot = () => true;
+const serverSnapshot = () => false;
 
 function isDark() {
   const theme = document.documentElement.dataset.theme;
@@ -31,9 +34,10 @@ function subscribe(onChange: () => void) {
 }
 
 export function ThemeToggle() {
-  const dark = useSyncExternalStore(subscribe, isDark, () => false);
+  const dark = useSyncExternalStore(subscribe, isDark, serverSnapshot);
+  const interactive = useSyncExternalStore(subscribeToHydration, clientSnapshot, serverSnapshot);
   return (
-    <button type="button" className="theme-toggle" aria-label="Dark mode" aria-pressed={dark}
+    <button type="button" className="theme-toggle" aria-label="Dark mode" aria-pressed={dark} disabled={!interactive}
       title={dark ? "Switch to light mode" : "Switch to dark mode"} onClick={() => {
         const theme = isDark() ? "light" : "dark";
         document.documentElement.dataset.theme = theme;
