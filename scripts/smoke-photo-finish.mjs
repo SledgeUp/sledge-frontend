@@ -203,6 +203,27 @@ try {
             .getByText("Send the first message to your group.")
             .waitFor();
           const preview = p.locator("#pools");
+          const sampleCarousel = preview.getByRole("region", {
+            name: "Featured markets",
+          });
+          await sampleCarousel
+            .getByRole("heading", { name: "Will Arsenal beat Liverpool?" })
+            .waitFor();
+          await sampleCarousel
+            .getByRole("button", { name: "Next question" })
+            .click();
+          await sampleCarousel
+            .getByRole("heading", { name: /fifth map/ })
+            .waitFor();
+          await sampleCarousel
+            .getByRole("button", { name: "Previous question" })
+            .click();
+          assert.deepEqual(
+            (
+              await preview.getByRole("heading", { level: 3 }).allTextContents()
+            ).map((text) => text.trim()),
+            ["In play", "Most played", "All pools"],
+          );
           await preview.getByRole("navigation").getByText("Saved").click();
           const cards = preview.locator(".market");
           assert.equal(await cards.count(), 3);

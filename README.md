@@ -155,7 +155,7 @@ Run the extended `scripts/smoke-run-it-back.mjs` check using the local fixture c
 
 ## Pulse, Clubhouse and shared tickets
 
-The landing preview runs locally in React. Its fictional pools, charts, picks and three starter bookmarks are separate from Explore. No wallet, browser storage or backend data is used for example predictions. The Premier League example shows how a shared parlay combines picks and a shared ticket divides the cost and any payout between two to five owners. The bar and range input both change the allocation. Win, loss, refund and missed cutoff illustrate distinct outcomes.
+The landing preview runs locally in React. Its fictional pools, picks and three starter bookmarks are separate from Explore. No wallet, browser storage or backend data is used for example predictions. The Premier League example shows how a shared parlay combines picks and a shared ticket divides the cost and any payout between two to five owners. The bar and range input both change the allocation. Win, loss, refund and missed cutoff illustrate distinct outcomes.
 
 The landing page also includes The Sunday Club, an interactive group preview. Create an example group, RSVP to a sample fixture, post in chat, publish a custom pool, make a pick or join a simulated watch-along. All preview state resets on reload and stays separate from live groups and transactions.
 

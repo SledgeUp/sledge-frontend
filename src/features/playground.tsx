@@ -7,10 +7,10 @@ import {
   Photo,
   members,
   legs,
-  ExampleChart,
   type Picks,
 } from "./example-pools";
 import { InterfaceIcon as Icon } from "./interface-icon";
+import { PanoramaCarousel } from "./panorama-carousel";
 import { ThemeToggle } from "./theme-toggle";
 import { TicketExample } from "./ticket-example";
 import { SledgeLogo } from "./rally-logo";
@@ -21,6 +21,22 @@ const sides = [true, false];
 const ids = pools.map((_, i) => i);
 const bg = (i: number) =>
   ({ "--bg": `url(/pulse/${pools[i]![2]}.jpg)` }) as CSSProperties;
+const previewSlides = [0, 3, 2, 5].map((id) => {
+  const pool = pools[id]!;
+  return {
+    id: String(id),
+    title: pool[0],
+    category: pool[1],
+    image: `/pulse/${pool[2]}.jpg`,
+    detail: `${pool[6]} left · ${pool[4]} test USDC · Split by stake`,
+    groupName: id === 0 ? "The Sunday Club" : pool[9],
+    yesShare: pool[3],
+  };
+});
+const mostPlayed = ids
+  .slice()
+  .sort((a, b) => pools[b]![5] - pools[a]![5])
+  .slice(0, 3);
 const initialPicks = { 0: true, 1: false };
 
 export function Playground() {
@@ -29,8 +45,6 @@ export function Playground() {
     [query, search] = useState("");
   const [sort, order] = useState<(typeof sorts)[number]>("Trending");
   const [saved, save] = useState([0, 2, 3]);
-  const [index, feature] = useState(0),
-    [take, advance] = useState(0);
   const [picks, setPicks] = useState<Picks>(initialPicks),
     [owners, resize] = useState(3);
   const [id, select] = useState(0),
@@ -38,9 +52,7 @@ export function Playground() {
     [stake, amount] = useState(5),
     [receipt, confirm] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
-  const selected = pools[id]!,
-    m = pools[index]!,
-    comment = pools[[0, 3, 2][take]!]!;
+  const selected = pools[id]!;
   const count = Object.keys(picks).length;
   function pick(i: number, value: boolean) {
     setPicks((prev) => ({ ...prev, [i]: value }));
@@ -57,14 +69,19 @@ export function Playground() {
     order(t === "Saved" ? "Saved" : "Trending");
     setCat(c);
   }
+  function toggleSave(id: number) {
+    save((previous) =>
+      previous.includes(id)
+        ? previous.filter((value) => value !== id)
+        : [...previous, id],
+    );
+  }
   const mark = (i: number) => (
     <button
       className={"tool" + (saved.includes(i) ? " marked" : "")}
       aria-label={"Save " + pools[i]![0]}
       aria-pressed={saved.includes(i)}
-      onClick={() =>
-        save(saved.includes(i) ? saved.filter((j) => j !== i) : [...saved, i])
-      }
+      onClick={() => toggleSave(i)}
     >
       <Icon name="bookmark" />
     </button>
@@ -199,106 +216,18 @@ export function Playground() {
               </div>
               {showBoard && (
                 <>
-                  <div className="showcase">
-                    <section className="spot panel" style={bg(index)}>
-                      <div className="flex between">
-                        <strong className="kicker">
-                          <Icon name="explore" />
-                          {m[9]}
-                        </strong>
-                        <div className="flex">
-                          {mark(index)}
-                          {[-1, 1].map((dir) => (
-                            <button
-                              key={dir}
-                              aria-label={
-                                (dir === 1 ? "Next" : "Previous") + " example"
-                              }
-                              onClick={() =>
-                                feature(
-                                  (index + dir + pools.length) % pools.length,
-                                )
-                              }
-                              className="tool"
-                            >
-                              <span
-                                style={{
-                                  transform: dir === 1 ? "" : "rotate(180deg)",
-                                }}
-                              >
-                                <Icon name="chevron" />
-                              </span>
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                      <h2>{m[0]}</h2>
-                      <span className="meta">
-                        {m[5]} players · {m[4]} test USDC · {m[6]} left
-                      </span>
-                      <div className="sides">
-                        {sides.map((y) => (
-                          <button
-                            key={+y}
-                            onClick={() => open(index, y)}
-                            className={y ? "yes" : "no"}
-                          >
-                            <span className="between flex">
-                              <b>{y ? "Yes" : "No"}</b>↗
-                            </span>
-                            <span className="pct">
-                              {y ? m[3] : 100 - m[3]}
-                              <small>%</small>
-                            </span>
-                            <ExampleChart yes={y} id={index} />
-                            <span className="quote">{m[y ? 7 : 8]}</span>
-                            <span className="by">
-                              <Face index={y ? 1 : 2} />
-                              {y ? "Mira" : "Jay"}
-                            </span>
-                          </button>
-                        ))}
-                      </div>
-                    </section>
-                    <div className="social">
-                      <section className="panel takes">
-                        <div className="between flex">
-                          <b className="kicker">
-                            <Icon name="activity" /> Group takes
-                          </b>
-                          <button
-                            className="tool"
-                            onClick={() => advance((take + 1) % 3)}
-                            aria-label="Next take"
-                          >
-                            <Icon name="chevron" />
-                          </button>
-                        </div>
-                        <button onClick={() => open([0, 3, 2][take]!, true)}>
-                          <q>{comment[7]}</q>
-                          <span className="by">
-                            <Face index={take + 1} />
-                            {members[take + 1]} · Yes on {comment[10]}
-                          </span>
-                        </button>
-                      </section>
-                      <section className="panel leaders">
-                        <b className="kicker">
-                          <Icon name="standings" />
-                          Biggest pools
-                        </b>
-                        {[0, 6, 1].map((j, k) => (
-                          <button key={j} onClick={() => open(j)}>
-                            <small>0{k + 1}</small>
-                            <span>{pools[j]![10]}</span>
-                            <b>
-                              {pools[j]![4]} <small>test USDC</small>
-                            </b>
-                          </button>
-                        ))}
-                      </section>
-                    </div>
-                  </div>
+                  <PanoramaCarousel
+                    slides={previewSlides}
+                    saved={saved.map(String)}
+                    onSave={(id) => toggleSave(Number(id))}
+                    onCreateGroup={() => change("Groups")}
+                    onOpen={(id, side) =>
+                      open(
+                        Number(id),
+                        side === undefined ? undefined : side === "yes",
+                      )
+                    }
+                  />
                   <h3>
                     In play <Icon name="chevron" />
                   </h3>
@@ -322,6 +251,12 @@ export function Playground() {
                       </button>
                     ))}
                   </div>
+                  <section className="preview-most">
+                    <h3>Most played</h3>
+                    <div className="markets">
+                      {mostPlayed.map((i) => tile(i))}
+                    </div>
+                  </section>
                 </>
               )}
               {workspace ? (
@@ -422,10 +357,7 @@ export function Playground() {
                   </div>
                   <div className="markets">
                     {matches.length ? (
-                      (showBoard && sort === "Trending"
-                        ? matches.slice(0, 3)
-                        : matches
-                      ).map(tile)
+                      matches.map(tile)
                     ) : (
                       <p>
                         {sort === "Saved" && !query
